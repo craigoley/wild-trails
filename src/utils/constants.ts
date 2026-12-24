@@ -5944,3 +5944,17 @@ export const ONBOARDING = {
 export const PRESS = {
   clickAfterTapMs: 500,
 } as const;
+
+/** How sharp the picture is drawn (see rendering/sharpness.ts). A phone that cannot keep up draws fewer pixels. */
+export const SHARPNESS = {
+  /** Seconds of play that one look at the frame times covers. */
+  windowSec: 4,
+  /** A window whose median frame is longer than this (seconds) is slow: about 41 frames a second. */
+  slowSec: 0.024,
+  /** A frame longer than this (seconds) is a hidden tab or a pause, and is left out. */
+  ignoreSec: 0.25,
+  /** The shares of full sharpness, from sharpest to softest. */
+  steps: [1, 0.8, 0.65, 0.5],
+  /** Room for the frames of one window. A window also ends when this many frames are in it. */
+  maxFrames: 512,
+} as const;

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { Sharpness } from '../sharpness';
+import { SHARPNESS } from '../../utils/constants';
+
+/** Feed `sec` seconds of frames of one length; returns the last share. */
+const play = (s: Sharpness, frameSec: number, sec: number): number => {
+  let share = 1;
+  for (let t = 0; t < sec; t += frameSec) share = s.tick(frameSec);
+  return share;
+};
+
+describe('Sharpness', () => {
+  it('WILDTRAILS-T14 slow frames lower the sharpness step by step', () => {
+    const s = new Sharpness();
+    expect(s.tick(0.03)).toBe(1); // nothing is lowered before a window is over
+    const seen: number[] = [];
+    for (let i = 0; i < SHARPNESS.steps.length + 2; i++) {
+      seen.push(play(s, 0.03, SHARPNESS.windowSec + 0.1));
+    }
+    expect(seen.slice(0, 3)).toEqual([0.8, 0.65, 0.5]);
+    expect(seen.slice(3).every((v) => v === 0.5)).toBe(true); // the softest step is the floor
+    // It never goes up again, even when the frames turn fast.
+    expect(play(s, 1 / 60, 20)).toBe(0.5);
+  });
+
+  it('WILDTRAILS-T14 a pause does not lower the sharpness', () => {
+    const s = new Sharpness();
+    // Smooth frames, broken by long pauses (a hidden tab); the pauses are left out.
+    for (let i = 0; i < 600; i++) {
+      s.tick(1 / 60);
+      if (i % 30 === 0) expect(s.tick(5)).toBe(1);
+    }
+    // Only pauses: no window ever fills.
+    const t = new Sharpness();
+    for (let i = 0; i < 100; i++) expect(t.tick(SHARPNESS.ignoreSec + 0.01)).toBe(1);
+  });
+
+  it('WILDTRAILS-T14 a smooth device stays at full sharpness', () => {
+    const s = new Sharpness();
+    expect(play(s, 1 / 60, 120)).toBe(1);
+    // A few hitches do not move the median.
+    for (let i = 0; i < 2000; i++) expect(s.tick(i % 20 === 0 ? 0.1 : 1 / 60)).toBe(1);
+  });
+});

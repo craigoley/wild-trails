@@ -42,6 +42,8 @@ export class SceneManager {
    *  visualViewport events during an iOS URL-bar animation). */
   private lastW = 0;
   private lastH = 0;
+  /** The share of full sharpness now drawn at (see setSharpness). */
+  private sharpness = 1;
   private readonly background = new Color(PALETTE.background);
   /** Every colour that daylight changes, beside its own full-daylight value. */
   private readonly lit: { color: Color; full: Color }[] = [];
@@ -125,6 +127,16 @@ export class SceneManager {
   /** Colour every light by the time of day (daylight.ts). No allocation. */
   setDaylight(light: Light): void {
     for (const { color, full } of this.lit) color.setRGB(full.r * light.r, full.g * light.g, full.b * light.b);
+  }
+
+  /** Draw at a share of full sharpness (rendering/sharpness.ts). The pixel ratio becomes min(devicePixelRatio, 2) * share,
+   *  but never below 1 on a screen whose own ratio is 1 or more. Nothing happens when the share has not changed. */
+  setSharpness(share: number): void {
+    if (share === this.sharpness) return;
+    this.sharpness = share;
+    const full = Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(full >= 1 ? Math.max(1, full * share) : full * share);
+    if (this.lastW > 0 && this.lastH > 0) this.renderer.setSize(this.lastW, this.lastH);
   }
 
   render(): void {

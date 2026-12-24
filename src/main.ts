@@ -54,6 +54,7 @@ import { loadSettings, saveSettings } from './state/Settings';
 import { createAutosaver, foundCount, isFound, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
+import { Sharpness } from './rendering/sharpness';
 import {
   createOnboarding,
   calmInReach,
@@ -359,10 +360,13 @@ let prevEncounterActive = false;
 let prevShakeIndex = 0;
 // L2: one-shot guard so the first-frame-ready signal fires exactly once.
 let renderReadySignalled = false;
+// How sharp to draw: steps down on a device that cannot keep up (rendering/sharpness.ts).
+const sharpness = new Sharpness();
 
 function frame(nowMs: number): void {
   let dt = (nowMs - lastMs) / 1000;
   lastMs = nowMs;
+  const realDt = dt; // before the clamp: Sharpness reads the true length of the frame and drops a pause itself
   dt = Math.min(dt, MAX_FRAME_DT);
 
   // Tracking puzzle (Plan #8b): the BOUNDARY tells the sim whether a tracking
@@ -597,6 +601,9 @@ function frame(nowMs: number): void {
   // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
   // exponential ease never settles — the screenshot would drift forever). No effect on play.
   scene.updateFollow(game, alpha, dt, l2Frozen);
+  // A phone that cannot keep up draws fewer pixels. Not while a panel is open (those frames are not play) and
+  // not under ?freeze=1 (the stored pictures need one fixed size).
+  if (!l2Frozen && !modalOpen) scene.setSharpness(sharpness.tick(realDt));
   scene.render();
   hud.update(game);
   // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),
