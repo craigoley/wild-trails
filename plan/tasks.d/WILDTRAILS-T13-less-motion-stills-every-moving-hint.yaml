@@ -26,5 +26,6 @@
       proof: "unit test: WILDTRAILS-T13 each animation has a still version"
     - claim: "invariant:fade-kept the touch hint still fades out."
       proof: "unit test: WILDTRAILS-T13 the touch hint still fades out"
+      kind: guard
   rationale: |
     Roadmap goal 2 (decided): it plays for everyone, on a phone and on a computer.
