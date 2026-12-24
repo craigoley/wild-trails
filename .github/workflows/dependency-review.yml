@@ -21,14 +21,20 @@ permissions:
   contents: read
   pull-requests: write # post the review summary comment
 
+# A newer push to a pull request cancels the older scan. Runs on main and on the schedule always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   dependency-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Dependency Review
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # Advisory only — surfaces findings without ever failing the run (the
           # auto-merge pipeline must not be walled). Findings live in the summary

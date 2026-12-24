@@ -17,22 +17,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The container must hold the browser that the installed @playwright/test asks for. Reading the version from the lockfile
+  # keeps the two together: a fixed tag stayed at 1.61.0 while Dependabot moved the package on, so no scene ran from August to December 2026.
+  playwright-version:
+    name: Read the Playwright version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: read
+        run: echo "version=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
   validation:
     name: Live bug-hunt (pinned container)
+    needs: playwright-version
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
     continue-on-error: true # report-only — never blocks
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci
       - name: Pure-Node bug-hunt (data + sim soak)
         run: npm run validate:node
       - name: Live browser bug-hunt (console / interaction / D2 soak)
         run: npm run test:e2e:validation
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validation-report
           path: |
