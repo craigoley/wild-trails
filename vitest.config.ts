@@ -6,5 +6,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // Vitest hands out an empty string for a style sheet unless it is listed here (hud-contrast.test.ts reads this one).
+    css: { include: [/src\/style\.css/] },
   },
 });
