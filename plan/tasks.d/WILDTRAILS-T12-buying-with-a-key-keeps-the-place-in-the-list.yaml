@@ -1,0 +1,35 @@
+- id: WILDTRAILS-T12
+  title: "panels: buying or starting research with a key keeps the place in the list"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  depends_on: [WILDTRAILS-T3]
+  priority: 0.7
+  files:
+    - src/utils/press.ts
+    - src/rendering/ShopPanel.ts
+    - src/rendering/ResearchPanel.ts
+    - src/rendering/__tests__/keep-focus.test.ts
+  design: |
+    A press on a price or on a research button draws the whole list again, so the focused button is removed and the focus
+    falls back to the page. A key user who buys three baits must find the row again after each one.
+    1. src/utils/press.ts exports `keepFocus(list: HTMLElement, redraw: () => void): void`. When document.activeElement is
+       a button inside list, it notes its place among the buttons in list, runs redraw, and focuses the button at the same
+       place. When that button is disabled or gone, it focuses the nearest enabled button in list, if there is one. When
+       the focus is anywhere else, it only runs redraw.
+    2. The press handlers in ShopPanel.ts (equip and buy) and ResearchPanel.ts (start and complete) call their refresh
+       through keepFocus. Change nothing else in them.
+    INVARIANT touch-unchanged: a tap never moves the focus, because the button does not have it.
+  acceptance:
+    - claim: "The focus stays on the same row after a purchase by key."
+      proof: "unit test: WILDTRAILS-T12 buying with a key keeps the focus on the row"
+    - claim: "When the row can no longer be pressed, the focus goes to a button that can."
+      proof: "unit test: WILDTRAILS-T12 a full row passes the focus on"
+    - claim: "invariant:touch-unchanged a tap does not move the focus."
+      proof: "unit test: WILDTRAILS-T12 a tap leaves the focus alone"
+  rationale: |
+    Roadmap goal 2 (decided): every control works by touch, by key and with a screen reader.

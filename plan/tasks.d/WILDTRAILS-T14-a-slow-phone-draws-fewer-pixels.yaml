@@ -1,0 +1,41 @@
+- id: WILDTRAILS-T14
+  title: "rendering: a phone that can't keep up draws fewer pixels and stays smooth"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 0.7
+  files:
+    - src/utils/constants.ts
+    - src/main.ts
+    - src/rendering/SceneManager.ts
+    - src/rendering/sharpness.ts
+    - src/rendering/__tests__/sharpness.test.ts
+  design: |
+    SceneManager draws at min(devicePixelRatio, 2) for as long as the page is open. On a real computer the game holds
+    60 frames a second, but nothing helps a phone that is slower.
+    1. src/rendering/sharpness.ts exports a pure `class Sharpness` with `tick(frameSec: number): number`, which returns the
+       share of full sharpness to draw at. It starts at 1. It looks at a window of SHARPNESS.windowSec seconds (4). When
+       the median frame in a window is longer than SHARPNESS.slowSec (0.024), the share goes to the next lower step of
+       SHARPNESS.steps (1, 0.8, 0.65, 0.5). It never goes up again in the same visit, so it cannot swing to and fro.
+       A frame longer than SHARPNESS.ignoreSec (0.25) is a hidden tab or a pause, and it is left out.
+       Use one buffer of a fixed size. Allocate nothing per frame, except for the sort at the end of a window.
+    2. SceneManager gets `setSharpness(share: number): void`. It sets the pixel ratio to
+       min(devicePixelRatio, 2) * share, but never below 1 on a screen whose own ratio is 1 or more, and applies the size
+       again. It does nothing when the share has not changed.
+    3. src/main.ts ticks one Sharpness with the real time of each frame, and only while no panel is open. It does not do
+       this with `?freeze=1`, because the stored pictures need one fixed size.
+    INVARIANT smooth-stays-sharp: a device that holds 60 frames a second always draws at full sharpness.
+  acceptance:
+    - claim: "A device with slow frames draws fewer pixels, one step at a time."
+      proof: "unit test: WILDTRAILS-T14 slow frames lower the sharpness step by step"
+    - claim: "A pause or a hidden tab does not count as slow."
+      proof: "unit test: WILDTRAILS-T14 a pause does not lower the sharpness"
+    - claim: "invariant:smooth-stays-sharp a smooth device keeps full sharpness."
+      proof: "unit test: WILDTRAILS-T14 a smooth device stays at full sharpness"
+  rationale: |
+    Roadmap: the game is for someone with a phone and ten quiet minutes. A play on a real computer on 2026-12-24 held 60
+    frames a second and could say nothing about a slow phone.
