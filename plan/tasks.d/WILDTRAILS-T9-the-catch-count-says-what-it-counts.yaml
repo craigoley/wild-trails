@@ -1,0 +1,27 @@
+- id: WILDTRAILS-T9
+  title: "screen text: the catch count says that it counts this visit"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 0.7
+  files:
+    - src/rendering/HUD.ts
+    - src/rendering/__tests__/hud-status.test.ts
+  design: |
+    A returning player with five animals in the journal reads "Caught 0", because the line shows state.sessionCatches. It
+    looks as if the journal was lost.
+    1. src/rendering/HUD.ts exports `caughtLine(count: number): string`, which returns `Caught this visit: <count>`, and
+       update() uses it for the status line.
+    Do not change what is counted.
+    INVARIANT same-number: the number shown is still state.sessionCatches.
+  acceptance:
+    - claim: "The line says that the count is for this visit."
+      proof: "unit test: WILDTRAILS-T9 the catch count names this visit"
+    - claim: "invariant:same-number the line still shows the session's catches."
+      proof: "grep: caughtLine(state\\.sessionCatches) in src/rendering/HUD.ts"
+  rationale: |
+    Roadmap goal 1 (decided): the journal is never lost, and the screen must not suggest that it was.
+    Settled by lookup: does the journal keep the animals? -> yes; only this line starts at 0 on each visit.
