@@ -10,8 +10,10 @@ const PLAY_MS = 60_000;
 const STEP_MS = 80;
 /** From here on the phone player walks slowly, so as not to be noticed. */
 const SNEAK_FROM = 9;
-/** A light push on the stick: slow enough to count as sneaking (STEALTH.sneakSpeedFrac). */
-const SNEAK_PUSH = 0.4;
+/** A light push on the stick: inside its inner ring, so the player sneaks. */
+const SNEAK_PUSH = TOUCH.sneakEdge * 0.8;
+/** A patient player holds still this long at most for the ring under the animal to fill. */
+const RING_MS = 6000;
 /** An animal that isn't caught after this long is left alone. */
 const PATIENCE_MS = 12_000;
 
@@ -20,6 +22,8 @@ interface Seen {
   biome: string;
   season: string;
   dayPhase: string;
+  /** How full the ring under the animal in reach is, 0..1. */
+  settled: number;
   animals: { species: string; x: number; y: number; aiState: string }[];
 }
 const look = (page: Page) => page.evaluate(() => (window as unknown as { __wildTrails: () => Seen }).__wildTrails());
@@ -139,6 +143,7 @@ for (const player of players) {
         let target = '';
         let targetSince = 0;
         let tries = 0;
+        let fullRings = 0;
         while (Date.now() < until) {
           if (await leavePanel(page, recorder)) {
             targetSince = 0;
@@ -158,6 +163,13 @@ for (const player of players) {
           }
           if (await catchButton.evaluate((button) => !button.classList.contains('disabled'))) {
             await walk(0, 0, 0);
+            if (player.sneaks) {
+              const from = Date.now();
+              const ready = () => catchButton.evaluate((button) => !button.classList.contains('disabled'));
+              while (Date.now() - from < RING_MS && (await look(page)).settled < 1 && (await ready())) await page.waitForTimeout(STEP_MS);
+              if (!(await ready())) continue; // it walked off
+              if ((await look(page)).settled === 1) fullRings++;
+            }
             if (tries === 0) await recorder.shot(`about to catch a ${next.animal.species}`);
             try {
               await player.press(page);
@@ -184,6 +196,7 @@ for (const player of players) {
         await recorder.shot('after a minute');
         const species = await found(page);
         facts['tries to catch'] = tries;
+        if (player.sneaks) facts['tries with a full ring'] = fullRings;
         facts['animals caught'] = (await page.locator('.hud-status').textContent())?.replace(/\D/g, '') || '0';
         facts['species found'] = species.join(', ') || 'none';
 

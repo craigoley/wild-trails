@@ -35,6 +35,9 @@ export interface Encounter {
   shakes: ShakeOutcome[];
   caught: boolean;
   critical: boolean;
+  /** Was the animal running, and how far had it settled, when the player tried? For the words after a miss. */
+  fleeing: boolean;
+  settled: number;
   /** Beat currently playing (index into `shakes` while phase === 'shaking'). */
   shakeIndex: number;
   /** Seconds left in the current beat. */
@@ -50,6 +53,8 @@ export interface AttemptInputs {
   tool: ToolId;
   bait: BaitState;
   rng: Rng;
+  /** How far the target has settled, 0..1. Left out = 0. */
+  settled?: number;
 }
 
 /**
@@ -73,6 +78,7 @@ export function startEncounter(input: AttemptInputs): Encounter | null {
     biome: input.biome,
     correctBait: isCorrectBaitFor(def, input.bait),
     fleeing: animal.aiState === 'flee',
+    settled: input.settled,
   });
   const res = resolveCatch(chance, shakeCountForTier(def.tier), input.rng);
 
@@ -83,6 +89,8 @@ export function startEncounter(input: AttemptInputs): Encounter | null {
     shakes: res.shakes,
     caught: res.caught,
     critical: res.critical,
+    fleeing: animal.aiState === 'flee',
+    settled: input.settled ?? 0,
     shakeIndex: 0,
     beatTimer: CATCH.shakeBeatSec,
     phase: 'shaking',

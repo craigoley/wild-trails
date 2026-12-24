@@ -4,9 +4,9 @@
  * input, so src/game/ stays Node-testable.
  *
  * Scheme:
- *  - Desktop: WASD / arrow keys move; SPACE/F = catch; B = deploy bait; 1/2/3 =
+ *  - Desktop: WASD / arrow keys move, SHIFT held sneaks; SPACE/F = catch; B = deploy bait; 1/2/3 =
  *    select bait (the tray); Q = cycle bait (fallback).
- *  - Mobile: an on-screen JOYSTICK (drag anywhere), CATCH / BAIT buttons, and a
+ *  - Mobile: an on-screen JOYSTICK (drag anywhere; a small drag sneaks), CATCH / BAIT buttons, and a
  *    always-visible BAIT TRAY — tap a chip to select that bait.
  *
  * Keyboard and touch are at PARITY: both write the SAME axes / edge flags onto
@@ -18,13 +18,13 @@ import {
   ACTION_KEYS,
   baitIndexForKey,
   createIntent,
-  dragAxes,
-  keyAxes,
+  paceKeys,
+  stickAxes,
   type InputIntent,
 } from '../game/Input';
 import type { BaitState } from '../game/Bait';
 import { isBaitSelectable } from '../game/Bait';
-import { BAIT_DISPLAY, TOUCH } from '../utils/constants';
+import { BAIT_DISPLAY, SNEAK_PACE, TOUCH } from '../utils/constants';
 import {
   ICON_BAIT,
   ICON_JOURNAL,
@@ -51,8 +51,16 @@ export function isRoamTouchTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLCanvasElement;
 }
 
+/** Does this player mainly use a finger? A laptop with a touch screen still has a mouse and keys, so it doesn't count. */
+export function prefersTouch(): boolean {
+  if (typeof window.matchMedia === 'function') return window.matchMedia('(pointer: coarse)').matches;
+  return 'ontouchstart' in window;
+}
+
 export class Controls {
   readonly intent: InputIntent = createIntent();
+  /** Which controls the hints name. */
+  readonly isTouch = prefersTouch();
 
   private readonly pressed = new Set<string>();
 
@@ -66,6 +74,9 @@ export class Controls {
   // Action-button handles, so the render loop can reflect game state on them
   // (CATCH arms + shows the chance; a first-time "try bait" hint).
   private readonly catchBtn: HTMLButtonElement;
+  /** The live chance, on its own line under CATCH. */
+  private readonly catchChance: HTMLSpanElement;
+  private lastChance = -1;
   private readonly baitBtn: HTMLButtonElement;
   /** Badge on the BAIT button showing the currently-selected bait (icon + count). */
   private readonly baitCurrent: HTMLSpanElement;
@@ -83,6 +94,7 @@ export class Controls {
     target.addEventListener('touchcancel', this.onTouchEnd);
 
     this.stickBase = Controls.makeStick('touch-stick-base');
+    this.stickBase.style.setProperty('--sneak-edge', `${TOUCH.sneakEdge * 100}%`);
     this.stickThumb = Controls.makeStick('touch-stick-thumb');
     target.append(this.stickBase, this.stickThumb);
     this.hideStick();
@@ -91,6 +103,9 @@ export class Controls {
     this.catchBtn = this.makeActionButton(target, 'CATCH', 'action-catch', () => {
       this.intent.catchPressed = true;
     });
+    this.catchChance = document.createElement('span');
+    this.catchChance.className = 'catch-chance';
+    this.catchBtn.appendChild(this.catchChance);
     this.baitBtn = this.makeActionButton(target, 'BAIT', 'action-bait', () => {
       this.intent.baitDeploy = true;
     });
@@ -140,12 +155,11 @@ export class Controls {
     this.baitHint.style.display = 'none';
     target.appendChild(this.baitHint);
 
-    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     const hint = document.createElement('div');
     hint.className = 'touch-hint';
-    hint.textContent = isTouch
-      ? 'Drag to roam · CATCH · BAIT'
-      : 'WASD roam · Space catch · B bait · E/1/2/3 pick bait';
+    hint.textContent = this.isTouch
+      ? 'Drag to walk · a little to sneak'
+      : 'WASD walk · Shift sneak · Space catch · B bait';
     target.appendChild(hint);
   }
 
@@ -207,7 +221,10 @@ export class Controls {
    *  out-of-range dims it (so the player learns range by watching it "arm"). */
   setCatchState(armed: boolean, chance: number): void {
     this.catchBtn.classList.toggle('disabled', !armed);
-    this.catchBtn.textContent = armed ? `CATCH ${Math.round(chance * 100)}%` : 'CATCH';
+    const percent = armed ? Math.round(chance * 100) : -1;
+    if (percent === this.lastChance) return;
+    this.lastChance = percent;
+    this.catchChance.textContent = armed ? `${percent}%` : '';
   }
 
   /** Show/hide the first-time "try bait" affordance. */
@@ -270,7 +287,7 @@ export class Controls {
    *  active — see onTouchMove). */
   private syncKeyAxes(): void {
     if (this.moveTouchId !== null) return; // a touch drag owns the axes
-    const a = keyAxes(this.pressed);
+    const a = paceKeys(this.pressed);
     this.intent.moveX = a.moveX;
     this.intent.moveY = a.moveY;
   }
@@ -300,10 +317,13 @@ export class Controls {
     e.preventDefault();
     const dx = t.clientX - this.moveOX;
     const dy = t.clientY - this.moveOY;
-    const a = dragAxes(dx, dy, TOUCH.stickRange);
+    const a = stickAxes(dx, dy, TOUCH.stickRange);
     this.intent.moveX = a.moveX;
     this.intent.moveY = a.moveY;
-    this.updateThumb(a.moveX * TOUCH.stickRange, a.moveY * TOUCH.stickRange);
+    const pace = Math.hypot(a.moveX, a.moveY);
+    this.stickBase.classList.toggle('is-sneaking', pace > 0 && pace <= SNEAK_PACE);
+    const keep = Math.min(1, TOUCH.stickRange / Math.max(1, Math.hypot(dx, dy))); // the thumb stays on the stick
+    this.updateThumb(dx * keep, dy * keep);
   };
 
   private onTouchEnd = (e: TouchEvent): void => {
@@ -328,6 +348,7 @@ export class Controls {
   private showStick(cx: number, cy: number): void {
     this.stickBase.style.display = 'block';
     this.stickThumb.style.display = 'block';
+    this.stickBase.classList.remove('is-sneaking');
     this.stickBase.style.left = `${cx}px`;
     this.stickBase.style.top = `${cy}px`;
   }

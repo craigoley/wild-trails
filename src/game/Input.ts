@@ -10,11 +10,12 @@
  * listeners, the on-screen joystick) lives in src/input/Controls.ts and only
  * WRITES onto an InputIntent; the sim only READS it.
  *
- * Components are in [-1, 1]; magnitude may exceed 1 on the diagonal, so Player
- * normalizes after rotating.
+ * Components are in [-1, 1]. The magnitude is the PACE: below 1 the player moves
+ * slower (a sneak), and above 1 (two keys on the diagonal) it counts as 1.
  */
 
-import { clamp } from '../utils/math';
+import { SNEAK_PACE, TOUCH } from '../utils/constants';
+import { clamp, lerp } from '../utils/math';
 
 export interface InputIntent {
   /** Horizontal move axis: -1 = left, +1 = right, 0 = none (screen space). */
@@ -116,13 +117,29 @@ export function keyAxes(pressed: ReadonlySet<string>): MoveAxes {
   return { moveX: x, moveY: y };
 }
 
-/** Raw screen-space move axes from a touch-joystick drag offset (px) and the
- *  full-deflection range (px). Up-screen drag (dy < 0) yields moveY < 0,
- *  matching the up keys — so touch and keyboard produce the SAME axes for the
- *  same direction. */
-export function dragAxes(dx: number, dy: number, range: number): MoveAxes {
-  return {
-    moveX: clamp(dx / range, -1, 1),
-    moveY: clamp(dy / range, -1, 1),
-  };
+/** The keys that turn a walk into a sneak while held (the light half of the stick, on a keyboard). */
+export const SNEAK_KEYS = ['shift'] as const;
+
+/** Raw screen-space move axes from the set of currently-held keys. A held sneak key slows the same direction. Pure. */
+export function paceKeys(pressed: ReadonlySet<string>): MoveAxes {
+  const axes = keyAxes(pressed);
+  const len = Math.hypot(axes.moveX, axes.moveY);
+  if (len === 0 || !has(SNEAK_KEYS, pressed)) return axes;
+  return { moveX: (axes.moveX / len) * SNEAK_PACE, moveY: (axes.moveY / len) * SNEAK_PACE };
+}
+
+/** The pace (0..1 of the top speed) for how far the stick is pushed (0..1 of its range): rest, sneak, then up to a run. */
+export function stickPace(push: number): number {
+  if (push < TOUCH.rest) return 0;
+  if (push <= TOUCH.sneakEdge) return SNEAK_PACE;
+  return lerp(SNEAK_PACE, 1, clamp((push - TOUCH.sneakEdge) / (TOUCH.runAt - TOUCH.sneakEdge), 0, 1));
+}
+
+/** Move axes from a joystick drag (px) over the stick's full range (px), in its two gears (stickPace). Dragging up gives
+ *  moveY < 0, as the up keys do, so touch and keyboard walk the same way. */
+export function stickAxes(dx: number, dy: number, range: number): MoveAxes {
+  const far = Math.hypot(dx, dy);
+  if (far === 0) return { moveX: 0, moveY: 0 };
+  const pace = stickPace(far / range);
+  return { moveX: (dx / far) * pace, moveY: (dy / far) * pace };
 }

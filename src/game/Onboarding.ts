@@ -83,6 +83,11 @@ export function tickOnboarding(s: OnboardState, sit: OnboardSituation, dt: numbe
   return s.step !== prev && s.step !== 'done' ? (s.step as PromptStep) : null;
 }
 
+/** The words for a step, naming only the controls this player has. */
+export function onboardingPrompt(step: PromptStep, isTouch: boolean): string {
+  return (isTouch ? ONBOARDING.touchPrompts : ONBOARDING.prompts)[step];
+}
+
 /** Skip the rest of onboarding (the start-screen Skip / a returning player). */
 export function skipOnboarding(s: OnboardState): void {
   s.active = false;

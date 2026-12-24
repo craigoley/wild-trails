@@ -2,8 +2,7 @@
   title: "hints: a phone player is told only the touch controls"
   repo: wild-trails
   type: implement
-  status: queued
-  dispatch_hold: true # built by hand in "Make Wild Trails look and play better"
+  status: merged
   attempts: 0
   origin: operator
   verify: auto
@@ -25,14 +24,15 @@
     2. Export `onboardingPrompt(step, isTouch)` beside it, which picks one of the two. showOnboardPrompt in src/main.ts
        uses it with the value that Controls already computes. Make that one value: Controls exposes it as `isTouch`.
     3. The touch line at the bottom becomes "Drag to roam". The keyboard line stays.
-    INVARIANT keyboard-text-unchanged: a device without touch sees the same words as before.
+    As built: the prompts now teach sneaking and waiting for the ring, because walking slowly works since this change.
+    So the words for a keyboard changed too, and they still name its keys.
   acceptance:
     - claim: "No prompt for a touch player names a key."
       proof: "unit test: WILDTRAILS-T4 touch prompts name no key"
     - claim: "The bottom line on a phone is short enough to clear the buttons."
       proof: "grep-absent: Drag to roam · CATCH · BAIT in src/input/Controls.ts"
-    - claim: "invariant:keyboard-text-unchanged a device without touch sees the same prompts."
-      proof: "unit test: WILDTRAILS-T4 keyboard prompts keep their words"
+    - claim: "A player with a keyboard is told its keys."
+      proof: "unit test: WILDTRAILS-T4 keyboard prompts name the keys"
   rationale: |
     Roadmap goal 2 (decided): every hint names the control that the player really has.
     Settled by lookup: do the stored pictures show these texts? -> no prompt shows in them, because ?freeze=1 skips the

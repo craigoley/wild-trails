@@ -102,8 +102,10 @@ export function updatePlayer(
     player.facingY = mdy;
   }
 
-  const targetVx = hasInput ? mdx * TUNING.maxSpeed : 0;
-  const targetVy = hasInput ? mdy * TUNING.maxSpeed : 0;
+  // A light push of the stick, or Shift, asks for less than the top speed. Without this a sneak was a run.
+  const targetSpeed = TUNING.maxSpeed * Math.min(1, len);
+  const targetVx = mdx * targetSpeed;
+  const targetVy = mdy * targetSpeed;
   const rate = hasInput ? TUNING.accel : TUNING.friction;
   approachVelocity(player, targetVx, targetVy, rate * dt);
 

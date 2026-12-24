@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   createOnboarding,
+  onboardingPrompt,
   skipOnboarding,
   tickOnboarding,
   type OnboardSituation,
+  type PromptStep,
 } from '../Onboarding';
 import { createJournal, recordCatch, foundCount } from '../../state/Journal';
 import { ONBOARDING } from '../../utils/constants';
@@ -86,5 +88,17 @@ describe('Onboarding — skip suppresses the remaining prompts', () => {
     expect(s.active).toBe(false);
     expect(tickOnboarding(s, sit({ catchArmed: true }), 1)).toBeNull();
     expect(tickOnboarding(s, sit({ caughtAny: true }), 1)).toBeNull();
+  });
+});
+
+describe('Onboarding: the words name the controls this player has', () => {
+  const steps = Object.keys(ONBOARDING.prompts) as PromptStep[];
+
+  it('WILDTRAILS-T4 touch prompts name no key', () => {
+    for (const step of steps) expect(onboardingPrompt(step, true)).not.toMatch(/WASD|arrow|Shift|Space|press|\b[JM]\b/i);
+  });
+
+  it('WILDTRAILS-T4 keyboard prompts name the keys', () => {
+    for (const step of steps) expect(onboardingPrompt(step, false)).toMatch(/WASD|Shift|Space|\b[JM]\b/);
   });
 });

@@ -52,6 +52,7 @@ import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
 import {
   createOnboarding,
+  onboardingPrompt,
   skipOnboarding,
   tickOnboarding,
   type PromptStep,
@@ -292,7 +293,7 @@ const onboarding = createOnboarding(firstRun);
 let hasMoved = false;
 const onboardSit = { moved: false, animalNearby: false, catchArmed: false, caughtAny: false };
 const showOnboardPrompt = (step: PromptStep): void => {
-  game.notice = { text: ONBOARDING.prompts[step], timer: ONBOARDING.beatSec, ttl: ONBOARDING.beatSec };
+  game.notice = { text: onboardingPrompt(step, controls.isTouch), timer: ONBOARDING.beatSec };
 };
 // The warm title splash: dismissing it begins play (+ the first prompt on a first
 // run); Skip suppresses the contextual prompts. Closeable (overlayDismiss).
@@ -506,7 +507,7 @@ function frame(nowMs: number): void {
   // Reflect the catch target on the UI: arm the CATCH button + show the live
   // chance, and surface the first-time "try bait" hint.
   controls.setCatchState(game.catchArmed, game.targetChance);
-  controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver);
+  controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver && game.settled === 1 && game.targetChance < 1);
   controls.setCurrentBait(game.bait);
 
   // Field Journal toggle (UI-only edge action; consumed at the boundary, not the

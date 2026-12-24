@@ -280,6 +280,12 @@ body.modal-open .touch-stick-thumb {
   border-radius: 6px;
   background: var(--hud-backing);
 }
+/* On a phone it goes under the labels at the left, and clear of the sun's path. */
+@media (max-width: 600px) {
+  .hud-bait-notice {
+    top: 226px;
+  }
+}
 
 /* Mission/unlock banner — top-centre, fades via inline opacity from main. The
  * mission toast is modest; the unlock banner is larger + brighter (the payoff). */
@@ -339,6 +345,11 @@ body.modal-open .touch-stick-thumb {
   bottom: 96px;
   width: 92px;
   height: 92px;
+}
+.catch-chance {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0;
 }
 .action-bait {
   right: 132px;
@@ -1247,6 +1258,21 @@ body.modal-open .touch-stick-thumb {
   border: 2px solid rgba(255, 179, 71, 0.4);
   background: rgba(255, 255, 255, 0.04);
 }
+/* The inner ring is where a sneak ends and a run begins. It lights up while the player sneaks. */
+.touch-stick-base::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--sneak-edge);
+  height: var(--sneak-edge);
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+}
+.touch-stick-base.is-sneaking::before {
+  border: 2px solid #9ff0a8;
+  background: rgba(159, 240, 168, 0.16);
+}
 
 .touch-stick-thumb {
   width: 56px;
@@ -1264,8 +1290,7 @@ body.modal-open .touch-stick-thumb {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  max-width: min(78vw, 360px);
-  text-align: center;
+  white-space: nowrap;
   padding: 7px 14px;
   border-radius: 999px;
   background: rgba(8, 18, 12, 0.66);
