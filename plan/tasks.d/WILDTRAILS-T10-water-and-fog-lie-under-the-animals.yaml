@@ -1,0 +1,30 @@
+- id: WILDTRAILS-T10
+  title: "pictures: water and fog lie under the player and the animals"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 0.6
+  files:
+    - src/rendering/WorldRenderer.ts
+    - src/rendering/__tests__/ground-layers.test.ts
+  design: |
+    three draws every transparent material after every opaque one. The player and the animals are opaque, so a transparent
+    plane on the ground is painted over them. Winter snow had this fault and PR 255 fixed it. The pond and sea discs
+    (addWater) and the fog over a locked land still have it: a player who stands at the edge is tinted by the water or the
+    fog that is really behind them.
+    1. Turn snowMaterial() into one helper for every see-through ground layer (colour and opacity in, material out), and use
+       it for the snow, the water and the fog.
+    2. Give each layer a renderOrder above 0 and below the player and the animals (10). Water keeps its place above the
+       snow, as today.
+    INVARIANT same-colours: no colour, opacity or height changes.
+  acceptance:
+    - claim: "Water and fog are drawn before the player and the animals."
+      proof: "unit test: WILDTRAILS-T10 every see-through ground layer is drawn before the cast"
+    - claim: "invariant:same-colours the water and the fog keep their colour and opacity."
+      proof: "unit test: WILDTRAILS-T10 water and fog keep their colour and opacity"
+  rationale: |
+    Roadmap goal 3 (decided): the player learns by watching animals, so they must be seen, also at the water's edge.
+    Settled by lookup: does depthTest or renderOrder alone fix it? -> no; three sorts transparent materials into a later pass.
