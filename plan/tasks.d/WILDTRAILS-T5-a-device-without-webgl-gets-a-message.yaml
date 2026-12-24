@@ -1,0 +1,37 @@
+- id: WILDTRAILS-T5
+  title: "start-up: a device without WebGL gets a message, not an empty page"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 0.9
+  files:
+    - src/main.ts
+    - src/rendering/startupNotice.ts
+    - src/rendering/__tests__/startup-notice.test.ts
+  design: |
+    When the browser cannot create a WebGL context, `new SceneManager(app)` in src/main.ts throws and the module stops.
+    Checked on main 780a1d4 in Chromium with WebGL off: the page shows CATCH, BAIT and HIDE on a dark page, no button
+    works, and nothing says why.
+    1. src/rendering/startupNotice.ts exports `orStartupNotice<T>(parent: HTMLElement, start: () => T): T`. It returns
+       start(). If start throws, it empties parent, adds one element with role="alert", and throws the same error again, so
+       the console still shows the cause. The text is: "Wild Trails needs WebGL to draw. Turn on hardware acceleration in
+       your browser settings, or open the game in another browser." Style it inline in readable light text, centred. The
+       file imports nothing from three.
+    2. src/main.ts makes the scene with `const scene = orStartupNotice(app, () => new SceneManager(app));`.
+    3. The test runs under jsdom, as the other tests in that folder do.
+    Change nothing else in main.ts.
+    INVARIANT normal-start-unchanged: when start succeeds, its value is returned and nothing is added to the page.
+  acceptance:
+    - claim: "A failed start puts a readable message on the page and keeps the error."
+      proof: "unit test: WILDTRAILS-T5 a failed start shows the notice and throws the same error"
+    - claim: "The game makes its scene through the notice."
+      proof: "grep: orStartupNotice(app, () => new SceneManager in src/main.ts"
+    - claim: "invariant:normal-start-unchanged a good start adds nothing to the page."
+      proof: "unit test: WILDTRAILS-T5 a good start returns its value and adds nothing"
+  rationale: |
+    Roadmap goal 4 (decided): the game always opens or says what is wrong.
+    Settled by lookup: is there a message today? -> no; nothing in src/ handles a failed WebGLRenderer.

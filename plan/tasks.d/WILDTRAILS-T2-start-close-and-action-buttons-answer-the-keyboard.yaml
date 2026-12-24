@@ -1,0 +1,50 @@
+- id: WILDTRAILS-T2
+  title: "controls: Start, Close and the action buttons answer Enter, Space and screen readers"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - src/utils/press.ts
+    - src/rendering/StartScreen.ts
+    - src/rendering/overlayDismiss.ts
+    - src/input/Controls.ts
+    - src/input/__tests__/press.test.ts
+    - src/rendering/__tests__/start-screen.test.ts
+    - src/rendering/__tests__/overlay-close.test.ts
+  design: |
+    Every button listens to `pointerdown` only. A key press or a screen reader sends `click` with no pointerdown, so
+    nothing happens. Checked on main 780a1d4 in Chromium: Enter and Space on the focused Start button do nothing.
+    1. src/utils/press.ts exports `onPress(el: HTMLElement, run: (e: Event) => void): void`. It calls run on pointerdown,
+       as today, with preventDefault first. It also calls run on a click that no pointerdown on the same element came
+       before, so one tap runs once and a key press runs once.
+    2. Use onPress for the Start and Skip buttons (StartScreen.ts), the close button (overlayDismiss.ts) and
+       makeActionButton (Controls.ts). The close button keeps its stopPropagation. Backdrop presses stay on pointerdown.
+    3. Controls.onKeyDown takes Space for a catch and calls preventDefault, which stops the browser from pressing a
+       focused button. When the event target is a button, return before the action keys when the key is Space or Enter.
+       After a pointer press the action buttons do not keep focus, because pointerdown is prevented, so Space still
+       catches for a player who mixes mouse and keys.
+    The panels' own buttons are WILDTRAILS-T3.
+    INVARIANT one-tap-one-action: a tap, which sends pointerdown and then click, runs the action once.
+    INVARIANT space-catches: Space with no button focused still asks for a catch.
+  acceptance:
+    - claim: "A click with no pointer press before it runs the action."
+      proof: "unit test: WILDTRAILS-T2 a click from a key or a screen reader runs the action"
+    - claim: "The Start button starts the game from the keyboard."
+      proof: "unit test: WILDTRAILS-T2 the Start button answers a click with no pointer press"
+    - claim: "The close button closes a panel from the keyboard."
+      proof: "unit test: WILDTRAILS-T2 the close button answers a click with no pointer press"
+    - claim: "The start screen presses its buttons through the shared helper."
+      proof: "grep: onPress( in src/rendering/StartScreen.ts"
+    - claim: "invariant:one-tap-one-action a tap runs the action once."
+      proof: "unit test: WILDTRAILS-T2 a tap runs the action once"
+    - claim: "invariant:space-catches Space asks for a catch unless a button has the focus."
+      proof: "unit test: WILDTRAILS-T2 Space catches unless a button has the focus"
+  rationale: |
+    Roadmap goal 2 (decided): every control works by touch, by key and with a screen reader.
+    Settled by lookup: does Escape already start the game? -> yes, but nothing on the screen says so.
+    Settled by lookup: why pointerdown? -> it answers at once on touch (comment in src/input/Controls.ts), so it stays.

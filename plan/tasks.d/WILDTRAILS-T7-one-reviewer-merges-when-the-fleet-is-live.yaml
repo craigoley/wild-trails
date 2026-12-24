@@ -1,0 +1,37 @@
+- id: WILDTRAILS-T7
+  title: "ci: the Claude review only comments once the fleet merges here"
+  repo: wild-trails
+  type: implement
+  status: queued
+  dispatch_hold: true
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - .github/workflows/claude-review.yml
+    - .github/claude-review/prompt.md
+    - .github/workflows/pr-sweeper.yml
+    - .github/workflows/dependabot-auto-merge.yml
+  design: |
+    HELD until the owner says that the fleet goes live here. A person or a Claude Code session opens this pull request,
+    because the fleet cannot push workflow files.
+    Today the Claude review fixes and merges pull requests, and the sweeper starts it again for old ones.
+    1. The prompt loses its Fix and Merge phases: the review posts one summary comment. The job's contents permission
+       becomes read.
+    2. The sweeper only starts a review. It merges nothing today, so check that this still holds.
+    3. dependabot-auto-merge.yml requires `remudero-review` beside the checks it already waits for. A major or a runtime
+       update waits for the fleet and no longer goes to a review that merges.
+    INVARIANT dependabot-waits: a Dependabot pull request still waits for every check, the browser smoke included.
+  acceptance:
+    - claim: "The review no longer merges."
+      proof: "grep-absent: gh pr merge in .github/claude-review/prompt.md"
+    - claim: "A dependency update waits for the fleet's review."
+      proof: "grep: remudero-review in .github/workflows/dependabot-auto-merge.yml"
+    - claim: "invariant:dependabot-waits the browser smoke is still waited for."
+      kind: guard
+      proof: "grep: E2E smoke (L2) in .github/workflows/dependabot-auto-merge.yml"
+  rationale: |
+    Gap: two reviewers with merge rights on one pull request race each other.
+    Settled by lookup: can the review merge today? -> yes; the prompt's merge phase (.github/claude-review/prompt.md).

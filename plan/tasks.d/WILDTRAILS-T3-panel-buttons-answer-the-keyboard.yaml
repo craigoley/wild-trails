@@ -1,0 +1,35 @@
+- id: WILDTRAILS-T3
+  title: "panels: bait, shop and research buttons answer Enter, Space and screen readers"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  depends_on: [WILDTRAILS-T2]
+  priority: 0.8
+  files:
+    - src/rendering/BaitPanel.ts
+    - src/rendering/ResearchPanel.ts
+    - src/rendering/ShopPanel.ts
+    - src/rendering/__tests__/bait-panel.test.ts
+    - src/rendering/__tests__/research-panel.test.ts
+    - src/rendering/__tests__/shop-panel.test.ts
+  design: |
+    WILDTRAILS-T2 adds onPress in src/utils/press.ts. The buttons inside the three panels still listen to pointerdown only.
+    1. Replace each button's pointerdown listener in the three files with onPress. Keep each handler's body, and keep the
+       touchstart guard in BaitPanel.ts.
+    2. A disabled button must do nothing from a click, as from a press today: buyBait, canStartResearch and the credit
+       check already refuse, so do not remove them.
+    Do not change prices, limits or text.
+    INVARIANT one-press-one-purchase: one tap on a price buys one bait.
+  acceptance:
+    - claim: "The bait list picks a bait from the keyboard."
+      proof: "unit test: WILDTRAILS-T3 a bait row answers a click with no pointer press"
+    - claim: "Research starts from the keyboard."
+      proof: "unit test: WILDTRAILS-T3 a research button answers a click with no pointer press"
+    - claim: "invariant:one-press-one-purchase one tap on a price buys one bait."
+      proof: "unit test: WILDTRAILS-T3 one tap buys one bait"
+  rationale: |
+    Roadmap goal 2 (decided): every control works by touch, by key and with a screen reader.

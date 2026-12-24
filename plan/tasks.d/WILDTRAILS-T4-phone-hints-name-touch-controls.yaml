@@ -1,0 +1,38 @@
+- id: WILDTRAILS-T4
+  title: "hints: a phone player is told only the touch controls"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  depends_on: [WILDTRAILS-T2]
+  priority: 0.8
+  files:
+    - src/utils/constants.ts
+    - src/input/Controls.ts
+    - src/main.ts
+    - src/game/__tests__/onboarding.test.ts
+  design: |
+    On a phone the first prompt says "Drag to roam — or use WASD / arrow keys." and later ones name (Space), (J) and (M).
+    The line at the bottom, "Drag to roam · CATCH · BAIT", wraps on a 390 px screen and touches the BAIT button. The
+    buttons already say CATCH and BAIT.
+    1. In ONBOARDING (src/utils/constants.ts) keep `prompts` as it is for a keyboard and add `touchPrompts` with the same
+       keys: move "Drag anywhere to roam.", approach as today, catch "In range — press CATCH to try a catch.", journal
+       "Caught one! Open your Field Journal (📓) to see your find.", missions "Missions show you what to do next (🎯).".
+    2. Export `onboardingPrompt(step, isTouch)` beside it, which picks one of the two. showOnboardPrompt in src/main.ts
+       uses it with the value that Controls already computes. Make that one value: Controls exposes it as `isTouch`.
+    3. The touch line at the bottom becomes "Drag to roam". The keyboard line stays.
+    INVARIANT keyboard-text-unchanged: a device without touch sees the same words as before.
+  acceptance:
+    - claim: "No prompt for a touch player names a key."
+      proof: "unit test: WILDTRAILS-T4 touch prompts name no key"
+    - claim: "The bottom line on a phone is short enough to clear the buttons."
+      proof: "grep-absent: Drag to roam · CATCH · BAIT in src/input/Controls.ts"
+    - claim: "invariant:keyboard-text-unchanged a device without touch sees the same prompts."
+      proof: "unit test: WILDTRAILS-T4 keyboard prompts keep their words"
+  rationale: |
+    Roadmap goal 2 (decided): every hint names the control that the player really has.
+    Settled by lookup: do the stored pictures show these texts? -> no prompt shows in them, because ?freeze=1 skips the
+    prompts, and they are taken without touch.
