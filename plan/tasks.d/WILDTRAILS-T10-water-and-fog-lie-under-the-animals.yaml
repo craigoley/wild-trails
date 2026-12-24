@@ -2,8 +2,7 @@
   title: "pictures: water and fog lie under the player and the animals"
   repo: wild-trails
   type: implement
-  status: queued
-  dispatch_hold: true # built by hand in "Make Wild Trails look and play better"
+  status: merged
   attempts: 0
   origin: operator
   verify: auto

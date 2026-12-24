@@ -29,7 +29,9 @@ code.
 ## Not now
 
 - Accounts, a server, network calls, ads or purchases. The game keeps player data on the device.
-- A change to catch rates, prices, unlock rules or the look of a land. How the game feels is judged by the owner on a phone.
+- A change to prices, unlock rules or what a saved journal holds. The owner opened the look, the controls and the catching to
+  improvement on 2026-12-24. Such a change keeps the character of the four seasons, shows before and after pictures, and is
+  played on a real device before it merges.
 
 ## For whoever builds a task
 

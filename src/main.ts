@@ -27,6 +27,8 @@ import { WorldRenderer } from './rendering/WorldRenderer';
 import { EntityRenderer } from './rendering/EntityRenderer';
 import { AmbientRenderer } from './rendering/AmbientRenderer';
 import { SpeciesThumbnails } from './rendering/speciesPortrait';
+import { Daylight } from './rendering/daylight';
+import { TrackPrints } from './rendering/TrackPrints';
 import { createThumbnailRenderer } from './rendering/thumbnailRenderer';
 import { TargetChip } from './rendering/TargetChip';
 import { DetailSheet } from './rendering/DetailSheet';
@@ -171,6 +173,8 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 const entities = new EntityRenderer(scene.scene);
+const daylight = new Daylight();
+const trackPrints = new TrackPrints(scene.scene);
 // §4.6 D1c-ii — the seasonal AMBIENT particle layer (bounded, no per-frame alloc, freeze-static). Seeded
 // from the boot seed so a frozen L2 capture is byte-stable. Reads game.season + the current biome.
 const seasonalAmbient = new AmbientRenderer(scene.scene, bootSeed);
@@ -571,6 +575,11 @@ function frame(nowMs: number): void {
   shopWasOpen = shopPanel.isOpen();
 
   // Render the interpolated state. Renderers read prev+current; never mutate.
+  daylight.update(game, dt, l2Frozen);
+  scene.setDaylight(daylight.light);
+  worldRenderer.setDaylight(daylight.light);
+  worldRenderer.moveWater(game.timeSec);
+  trackPrints.update(game);
   entities.sync(game, alpha, dt, l2Frozen); // dt + freeze drive the CJ1 walk cycle (frozen → neutral)
   seasonalAmbient.update(game, alpha, dt, l2Frozen); // §4.6 D1c-ii — seasonal particles (frozen → static, no advance)
   // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
