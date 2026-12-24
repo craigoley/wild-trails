@@ -1,0 +1,60 @@
+- id: WILDTRAILS-T15
+  title: "panels: every research card fits inside the research panel on a phone"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the style sheet and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/style.css
+    - src/rendering/__tests__/research-panel.test.ts
+  design: |
+    On a 390px-wide phone the research cards are wider than the panel, so their right edge is clipped by the panel's
+    hidden overflow, the Start button sits against the panel's border, and the progress line is cut to
+    "Catch the hedgehog ...".
+    Cause: .research-list in src/style.css is `display: grid; gap: 12px` with no column template. Its one implicit column
+    is `auto`, and each grid item (.research-row, .research-area) keeps the default `min-width: auto`, so the column grows
+    to the row's min-content width. That width includes the whole nowrap .research-activity line, the portrait, the gap
+    and the Start button, which together are wider than the 336px the panel leaves for content.
+    1. Give .research-list `grid-template-columns: minmax(0, 1fr)`, so its column can never be wider than the list.
+    2. Give .research-row `min-width: 0`.
+    3. Once the card fits, the info column is narrower still (about 157px beside the portrait and the Start button), so
+       the nowrap line would stay cut. In the existing `@media (max-width: 600px)` block, give .research-activity
+       `white-space: normal`, so "Catch the hedgehog · 0 / 3" wraps onto a second line instead of losing its count.
+       Leave .research-progress-label (the line inside the bar) as it is.
+    4. Change nothing else in the panel: width, padding, fonts and colours stay.
+    5. Add the tests to the existing src/rendering/__tests__/research-panel.test.ts (added by WILDTRAILS-T3); they read
+       src/style.css and check the three declarations, so a later edit that drops one fails. Add no new test file.
+    A person takes new reference pictures for the nightly visual check if the phone picture changes.
+    INVARIANT panel-width: the panel itself keeps `width: min(520px, 94vw)`, so the wide-screen panel looks the same.
+  acceptance:
+    - claim: "The research list's column cannot grow past the list, and a research row may shrink below its content."
+      proof: "unit test: WILDTRAILS-T15 every research card fits a 390px-wide panel"
+    - claim: "On a phone the research progress line wraps instead of being cut, so its count can be read."
+      proof: "unit test: WILDTRAILS-T15 a phone shows the whole research progress line"
+    - claim: "invariant:panel-width the research panel keeps its width rule."
+      proof: "grep: width: min(520px, 94vw) in src/style.css"
+      kind: guard
+  rationale: |
+    note-a3830f0fdca1d7c6. Roadmap goal 2 (decided): it plays on a phone.
+    Seen: in play-17790880372/phone-touch-sneaks-up-8-the-research.jpg the panel's right border is at about x=372, but
+    both research cards ("The Hedgehog at Dusk", "Nocturnal Field Study") and the MEADOW rule run on to about x=375 with
+    no right border or margin, while the journal cards in phone-touch-sneaks-up-6-the-field-journal.jpg stop 18px inside
+    the same panel. The hedgehog card's progress line reads "Catch the hedgehog ..." instead of "Catch the hedgehog · 0 / 3".
+    On the computer (computer-keyboard-runs-up-8-the-research.jpg, 960px) the same cards fit with an 18px margin and the
+    full line "Catch the hedgehog · 0 / 3" shows.
+    Concluded: the cards overflow only on a narrow panel, so a phone player cannot read how far the research has come
+    and sees the cards cut at the edge. Cause read in src/style.css at e9311f545 (.research-list, .research-row,
+    .research-activity) and src/rendering/ResearchPanel.ts (row() builds the card).
+    Settled by lookup: is this already filed? -> no; WILDTRAILS-T3 and T12 cover the research buttons' keys and focus,
+    T8 the contrast, none the layout (plan/tasks.d/WILDTRAILS-*).
+    Settled by lookup: is the text cut on purpose? -> the ellipsis rule on .research-activity is meant for a line that
+    does not fit, but here the card itself is wider than the panel, so the clipped border and button are not intended
+    (src/style.css).
+    Settled by lookup: where does the test go? -> the existing src/rendering/__tests__/research-panel.test.ts, from
+    WILDTRAILS-T3 (merged), so the task adds no new module under src/.
+    Rule 19 span: one claim (the style rules the test reads) needs src/style.css and its test together, so risk high, band span.
