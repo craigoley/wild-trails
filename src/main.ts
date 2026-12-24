@@ -27,6 +27,8 @@ import { WorldRenderer } from './rendering/WorldRenderer';
 import { EntityRenderer } from './rendering/EntityRenderer';
 import { AmbientRenderer } from './rendering/AmbientRenderer';
 import { SpeciesThumbnails } from './rendering/speciesPortrait';
+import { FindCard } from './rendering/FindCard';
+import { vibrate } from './input/haptics';
 import { Daylight } from './rendering/daylight';
 import { TrackPrints } from './rendering/TrackPrints';
 import { createThumbnailRenderer } from './rendering/thumbnailRenderer';
@@ -49,7 +51,7 @@ import { missionBannerMessages, researchBannerMessages } from './rendering/missi
 import { AudioEngine } from './audio/AudioEngine';
 import { AmbientAudio } from './audio/AmbientAudio';
 import { loadSettings, saveSettings } from './state/Settings';
-import { createAutosaver, foundCount, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
+import { createAutosaver, foundCount, isFound, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
 import {
@@ -66,6 +68,7 @@ import { evaluateCatch, reconcileResearchUnlocks, shouldCelebrateWin } from './g
 import { WinScreen } from './rendering/WinScreen';
 import { unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked } from './game/World';
 import {
+  SPECIES_ORDER,
   BAIT_DISPLAY,
   BIOMES,
   MAX_FRAME_DT,
@@ -229,6 +232,7 @@ researchPanel.setThumbnails(thumbUrl);
 // SESSION-only: an in-memory override (tap-to-track in the Missions panel) over a re-computed default;
 // no schema bump. The chip + the near-pulse are display-only — they read mission state + game.animals.
 const targetChip = new TargetChip(app);
+const findCard = new FindCard(app);
 let trackedOverride: string | null = null;
 // ⚠️ A single reused target object — targetForMission fills it each frame (no per-frame allocation).
 const targetScratch: CatchTarget = { species: 'fieldmouse', progress: 0, count: 0 };
@@ -384,12 +388,16 @@ function frame(nowMs: number): void {
     if (enc) {
       if (!prevEncounterActive) {
         audio.shakeBlip(0, enc.shakes[0].passed); // first shake begins
+        findCard.dismiss();
+        banner.dismissHint();
+        vibrate('shake', audio.isMuted());
       } else if (
         enc.phase === 'shaking' &&
         enc.shakeIndex > prevShakeIndex &&
         enc.shakeIndex < enc.shakes.length
       ) {
         audio.shakeBlip(enc.shakeIndex, enc.shakes[enc.shakeIndex].passed);
+        vibrate('shake', audio.isMuted());
       }
       prevShakeIndex = enc.shakeIndex;
       prevEncounterActive = true;
@@ -399,6 +407,7 @@ function frame(nowMs: number): void {
     }
     if (game.lastOutcome === 'caught') audio.catchTone();
     else if (game.lastOutcome === 'escaped') audio.escapeTone();
+    if (game.lastOutcome) vibrate(game.lastOutcome, audio.isMuted());
     if (game.baitJustDeployed) {
       audio.baitBlip();
       controls.pulseBait();
@@ -414,7 +423,9 @@ function frame(nowMs: number): void {
       // PRE-catch journal (so the new-species / biome-complete bonuses see the
       // gap this catch fills), then granted. Separate from rank; persisted (v5).
       addCredits(journal, creditsForCatch(journal, game.lastCaughtSpecies).total);
+      const isNew = !isFound(journal, game.lastCaughtSpecies);
       recordCatch(journal, game.lastCaughtSpecies, Date.now());
+      if (isNew) findCard.show(game.lastCaughtSpecies, thumbUrl(game.lastCaughtSpecies), foundCount(journal), SPECIES_ORDER.length);
       // §4.3 TL1 — a newly-catalogued species may have raised this biome's "thriving"; re-grade
       // the world's warmth (cosmetic, in place). BEFORE any unlock refresh, so a rebuild reads it.
       worldRenderer.setThriving(thrivingByBiome(journal));
@@ -477,7 +488,7 @@ function frame(nowMs: number): void {
 
   // Onboarding (Plan #11): advance the contextual prompt machine from the player's
   // situation. It GUIDES, never gates — the sim above already ran regardless.
-  if (onboarding.active) {
+  if (onboarding.active && !findCard.isOpen) {
     if (Math.abs(controls.intent.moveX) > ONBOARDING.moveThreshold || Math.abs(controls.intent.moveY) > ONBOARDING.moveThreshold) {
       hasMoved = true;
     }
@@ -509,7 +520,8 @@ function frame(nowMs: number): void {
   }
 
   // Fade the mission/unlock banner on real frame time (it's render-side feedback).
-  banner.tick(dt);
+  findCard.tick(dt);
+  banner.tick(dt, findCard.isOpen || game.resultFlash !== null); // after the card and after "Got it!", never under them
 
   // Reflect the catch target on the UI: arm the CATCH button + show the live
   // chance, and surface the first-time "try bait" hint.

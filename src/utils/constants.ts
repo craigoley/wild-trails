@@ -3930,6 +3930,46 @@ export const CATCH_FX = {
   baitMarkerY: 0.04,
 } as const;
 
+/** The net that comes down over the animal during a try, and the sparks of a catch. Render only. */
+export const CATCH_NET = {
+  rimColor: 0xffb347,
+  meshColor: 0xfff1cf,
+  handleColor: 0x8a5a2b,
+  rimTube: 0.05,
+  /** The bag over the rim, as a share of the rim's radius, and the threads that make it. */
+  bagHeight: 1.1,
+  threads: 10,
+  rings: 3,
+  handleLength: 1.5,
+  handleRadius: 0.035,
+  handleTiltRad: 0.5,
+  /** The rim reaches this far past the animal's shadow, and is never smaller than `minRadius`. */
+  margin: 1.35,
+  minRadius: 0.55,
+  /** It falls from this height, and lands after this share of the first beat. */
+  dropHeight: 2.2,
+  dropShare: 0.45,
+  /** How far it rocks while the animal struggles, radians. */
+  rockRad: 0.16,
+  /** On a miss the net tips over this far, and rises this high, as the animal breaks out. */
+  tipRad: 1.5,
+  tipLift: 0.9,
+  sparks: 14,
+  sparkColor: 0xffe27a,
+  sparkSize: 0.085,
+  sparkReach: 1.5,
+  sparkHeight: 1.3,
+} as const;
+
+/** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss (roadmap 6). */
+export const HAPTICS = { shake: [12], caught: [25, 45, 60], escaped: [70] } as const;
+
+/** How long a text stays up so that it can be read during play: a moment to notice it, and then a time for each word. */
+export const READING = { noticeSec: 2, wordSec: 0.25 } as const;
+
+/** The card for an animal that is new in the journal. */
+export const FIND_CARD = { fadeSec: 0.5 } as const;
+
 /** Synth voice frequencies/feel for the catch beats (Web Audio, no files). */
 export const AUDIO = {
   /** Base pitch of a shake blip, Hz; each shake index steps it up by stepHz. */
@@ -4001,7 +4041,7 @@ export const AUDIO = {
  *  Reuses the existing fade-notice pattern (cf. BAIT.noticeSec, CATCH_FX
  *  resultFlashSec); the banner is main-owned (these are boundary events). */
 export const BANNER = {
-  /** A routine "Mission complete" toast stays up this long, seconds. */
+  /** A routine "Mission complete" toast stays up this long, seconds. A hint is longer: it gets its reading time. */
   missionSec: 2.6,
   /** The biome-unlock banner lingers longer — it MUST be felt. */
   unlockSec: 3.8,
