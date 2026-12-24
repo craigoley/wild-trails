@@ -1,0 +1,34 @@
+- id: WILDTRAILS-T8
+  title: "screen text: it can be read on every ground, winter snow included"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  priority: 1
+  files:
+    - src/style.css
+    - src/rendering/__tests__/hud-contrast.test.ts
+  design: |
+    The season follows the real date (src/main.ts), so every player sees winter now. On the pale winter meadow, about
+    rgb(153, 163, 167), the gold prompt and credits have a contrast of about 1.8, white text 2.6 and the target count 1.9.
+    The usual minimum is 4.5. The disabled CATCH button is nearly invisible.
+    1. Put a dark, partly see-through backing behind the text that has none: .hud-biome, .hud-status, .hud-credits,
+       .hud-hidden, .hud-bait-notice and .bait-hint. Use one value for all, as a variable in :root.
+    2. Darken the backing of .hud-target, .action-btn and .action-btn.disabled the same way. The disabled button is dimmed by
+       its colours and not by opacity.
+    3. Keep each text colour, size and place. Do not change a ground colour or a season.
+    4. src/rendering/__tests__/hud-contrast.test.ts reads src/style.css, lays each backing over the winter ground and
+       computes the WCAG contrast of the text on it.
+    A person takes new reference pictures for the nightly visual check, because the picture changes.
+    INVARIANT ground-unchanged: no file but the style sheet and the test changes.
+  acceptance:
+    - claim: "Every text on the play screen has a contrast of at least 4.5 on the winter meadow."
+      proof: "unit test: WILDTRAILS-T8 play screen text reaches 4.5 on the winter meadow"
+    - claim: "The disabled catch button can still be seen there."
+      proof: "unit test: WILDTRAILS-T8 a disabled button reaches 3 on the winter meadow"
+  rationale: |
+    Roadmap goal 2 (decided): it plays on a phone. Found by playing the live game on 2026-12-24.
+    Settled by lookup: is it the season colours? -> they stay as they are; whether to change them is the owner's choice.
