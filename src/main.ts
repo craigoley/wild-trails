@@ -52,6 +52,7 @@ import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
 import {
   createOnboarding,
+  calmInReach,
   onboardingPrompt,
   skipOnboarding,
   tickOnboarding,
@@ -291,7 +292,7 @@ maybeFireWin(); // boot check (a pre-#10 completed save earns its celebration no
 const firstRun = foundCount(journal) === 0;
 const onboarding = createOnboarding(firstRun);
 let hasMoved = false;
-const onboardSit = { moved: false, animalNearby: false, catchArmed: false, caughtAny: false };
+const onboardSit = { moved: false, animalNearby: false, calmInReach: false, caughtAny: false };
 const showOnboardPrompt = (step: PromptStep): void => {
   game.notice = { text: onboardingPrompt(step, controls.isTouch), timer: ONBOARDING.beatSec };
 };
@@ -478,10 +479,12 @@ function frame(nowMs: number): void {
     }
     onboardSit.moved = hasMoved;
     onboardSit.animalNearby = game.animals.some((a) => a.active);
-    onboardSit.catchArmed = game.catchArmed;
+    onboardSit.calmInReach = calmInReach(game);
     onboardSit.caughtAny = game.sessionCatches > 0;
     const step = tickOnboarding(onboarding, onboardSit, dt);
     if (step) showOnboardPrompt(step);
+    // "Hold still" is wrong the moment the animal runs.
+    if (onboarding.step === 'approach' && game.notice?.text === onboardingPrompt('catch', controls.isTouch)) game.notice = null;
   }
 
   // Hide the gameplay HUD while ANY overlay panel is open (mobile layering fix) —

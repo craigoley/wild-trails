@@ -3073,7 +3073,7 @@ export const ANIMAL = {
   fleeReleaseBuffer: 1.5,
   /** WARY: a calm animal this far outside its detection radius stops, looks at the player and gives them time to slow
    *  down. Stealth shrinks this margin with the radius itself. It never changes when an animal flees. World units. */
-  waryMargin: 3,
+  waryMargin: 5,
 } as const;
 
 /**
@@ -3795,6 +3795,13 @@ export const CATCH_FX = {
   ringSegments: 48,
   /** The "!" over an animal that has noticed the player: size (world units), and how far it floats over the back. */
   noticeSize: 0.42,
+  /** The parts of the "!", as shares of its size: the stroke's radius at the top and at the foot, how high the stroke
+   *  stands over the dot, and the dot's radius. */
+  noticeStrokeTop: 0.2,
+  noticeStrokeFoot: 0.1,
+  noticeStrokeLift: 0.85,
+  noticeDot: 0.17,
+  noticeSides: 6,
   /** The dark rim around the "!", as a scale, so that it can be read on snow and on sand. */
   noticeRim: 1.35,
   noticeLift: 0.75,

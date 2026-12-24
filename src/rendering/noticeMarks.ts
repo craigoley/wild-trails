@@ -30,13 +30,13 @@ export class NoticeMarks {
 
   constructor(scene: Scene) {
     const size = CATCH_FX.noticeSize;
-    const stroke = new CylinderGeometry(size * 0.2, size * 0.1, size, 6);
-    const dot = new SphereGeometry(size * 0.17, 6, 5);
+    const stroke = new CylinderGeometry(size * CATCH_FX.noticeStrokeTop, size * CATCH_FX.noticeStrokeFoot, size, CATCH_FX.noticeSides);
+    const dot = new SphereGeometry(size * CATCH_FX.noticeDot, CATCH_FX.noticeSides, CATCH_FX.noticeSides);
     const rim = new MeshBasicMaterial({ color: PALETTE.noticeRim, side: BackSide, depthTest: false });
     for (let i = 0; i < SPAWN.maxAnimals; i++) {
       const mark = new Group();
       const fills: Mesh[] = [];
-      for (const [geometry, y] of [[stroke, size * 0.85], [dot, 0]] as const) {
+      for (const [geometry, y] of [[stroke, size * CATCH_FX.noticeStrokeLift], [dot, 0]] as const) {
         const edge = new Mesh(geometry, rim);
         edge.scale.setScalar(CATCH_FX.noticeRim);
         const fill = new Mesh(geometry, this.wary);

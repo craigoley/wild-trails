@@ -294,6 +294,8 @@ body.modal-open .touch-stick-thumb {
   top: 18%;
   left: 50%;
   transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
   max-width: 92vw;
   text-align: center;
   padding: 10px 18px;
@@ -303,6 +305,12 @@ body.modal-open .touch-stick-thumb {
   pointer-events: none;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
   transition: opacity 0.12s linear;
+}
+/* On a phone it goes under the labels and the notice, so it covers neither. */
+@media (max-width: 600px) {
+  .hud-banner {
+    top: 262px;
+  }
 }
 .banner-mission {
   font-size: 17px;
