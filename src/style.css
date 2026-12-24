@@ -8,6 +8,9 @@
   color-scheme: dark;
   --bg: #0d1f12;
   --player: #ffb347;
+  /* Behind every text and button on the play screen. The ground can be dark, bright or pale with snow, so the text brings
+   * its own contrast (hud-contrast.test.ts holds it at 4.5 or more). */
+  --hud-backing: rgba(8, 18, 12, 0.72);
 }
 
 * {
@@ -75,26 +78,32 @@ body.modal-open .touch-stick-thumb {
  * the banner / result-flash that already live there) and removes the collision. */
 .hud-biome {
   position: fixed;
-  top: 98px;
-  left: 14px;
+  top: 97px;
+  left: 8px;
   color: rgba(255, 255, 255, 0.82);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 
 /* Session status (catch count) — left-aligned, just under the biome label. */
 .hud-status {
   position: fixed;
-  top: 120px;
-  left: 14px;
+  top: 118px;
+  left: 8px;
   color: rgba(255, 255, 255, 0.65);
   font-size: 13px;
   letter-spacing: 0.04em;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 
 /* Credits balance (§12 1a) — a quiet seed-amber readout, last line of the top-left
@@ -102,8 +111,8 @@ body.modal-open .touch-stick-thumb {
  * behind a modal (like the biome/time/status labels). Zero-asset. */
 .hud-credits {
   position: fixed;
-  top: 142px;
-  left: 14px;
+  top: 140px;
+  left: 8px;
   z-index: 20;
   color: #ffd166;
   font-size: 14px;
@@ -111,6 +120,9 @@ body.modal-open .touch-stick-thumb {
   letter-spacing: 0.04em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
   pointer-events: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 
 /* --- Time-of-day indicator (top-left) ----------------------------------- */
@@ -182,7 +194,7 @@ body.modal-open .touch-stick-thumb {
   z-index: 25;
   border: 2px solid rgba(255, 207, 107, 0.5);
   border-radius: 50%;
-  background: rgba(255, 179, 71, 0.18);
+  background: var(--hud-backing);
   color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
   font-weight: 700;
@@ -197,9 +209,8 @@ body.modal-open .touch-stick-thumb {
 /* CATCH disarmed when no animal is in range — dimmed so the player learns range
  * by seeing it "arm" on approach. */
 .action-btn.disabled {
-  opacity: 0.35;
+  color: rgba(255, 255, 255, 0.5);
   border-color: rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.05);
 }
 /* Brief confirmation flash when bait is deployed. */
 .action-bait.pulse {
@@ -213,8 +224,8 @@ body.modal-open .touch-stick-thumb {
 /* First-time "try bait" affordance, near the BAIT button. */
 .bait-hint {
   position: fixed;
-  right: 120px;
-  bottom: 132px;
+  right: 114px;
+  bottom: 130px;
   z-index: 26;
   color: rgba(255, 209, 102, 0.95);
   font-size: 13px;
@@ -223,6 +234,9 @@ body.modal-open .touch-stick-thumb {
   pointer-events: none;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   animation: hint-bob 1s ease-in-out infinite;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 @keyframes hint-bob {
   0%, 100% { transform: translateY(0); }
@@ -235,20 +249,23 @@ body.modal-open .touch-stick-thumb {
  * without overlapping or shifting the always-present buttons. */
 .hud-hidden {
   position: fixed;
-  top: 66px;
-  right: 14px;
+  top: 64px;
+  right: 8px;
   color: #9ff0a8;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
   pointer-events: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 
 /* Bait notice ("Out of …" / "Wrong bait — ignored") — under the status line. */
 .hud-bait-notice {
   position: fixed;
-  top: 62px;
+  top: 59px;
   left: 50%;
   transform: translateX(-50%);
   color: #ffcf6b;
@@ -259,6 +276,9 @@ body.modal-open .touch-stick-thumb {
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.1s linear;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--hud-backing);
 }
 
 /* Mission/unlock banner — top-centre, fades via inline opacity from main. The
@@ -1637,7 +1657,7 @@ body.modal-open .touch-stick-thumb {
   gap: 8px;
   padding: 4px 9px 4px 4px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.32);
+  background: var(--hud-backing);
   border: 1px solid rgba(255, 255, 255, 0.14);
   /* §chip-detail — TAPPABLE: a touch targets the chip (so the canvas-only roam guard skips it →
      the tap is additive, never disturbs drag-to-roam). min-height keeps a ≥44px HIG hit target. */
