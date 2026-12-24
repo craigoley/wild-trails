@@ -11,6 +11,8 @@
  *    moves directly away at the species' baseFleeSpeed. Warier/faster species
  *    (bigger detectionRadius, higher baseFleeSpeed) bolt sooner and quicker.
  *    Hysteresis (ANIMAL.fleeReleaseBuffer) stops state flicker at the threshold.
+ *  - WARY (a flag on WANDER): the player is close but outside the detection radius.
+ *    The animal stands still and looks at them: the warning before a FLEE.
  *  - APPROACH: when the CORRECT bait (matching this species' diet) is active
  *    within lureRadius, the animal moves TOWARD the bait instead of fleeing —
  *    overriding skittishness. Wrong-diet bait is ignored. (Bait, PR #5.)
@@ -22,7 +24,7 @@
 import { ANIMAL, BAIT, ETHOGRAM, SPAWN, TOOLS, WATER_FLEE_BIAS, type BaitId, type SpeciesId, type ToolId } from '../utils/constants';
 import { clampToBiome, isInWater, isOpenBiome, nearestWater, type World } from './World';
 import { getSpecies, speciesBudget } from './Species';
-import { effectiveDetectionRadius } from './Detection';
+import { effectiveDetectionRadius, waryRadius } from './Detection';
 import type { PlayerState } from './Player';
 import type { Rng } from '../utils/rng';
 import type { Vec2 } from '../utils/math';
@@ -104,6 +106,8 @@ export interface Animal {
   /** Is the animal currently in a WATER region (slice W)? Set each step. The dip-net
    *  (B1) hook: an in-water animal is out of the hand net's reach over the water. */
   inWater: boolean;
+  /** Has it noticed the player without running yet? It then stands still and looks at them. Set each step. */
+  wary: boolean;
 }
 
 function makeInactiveAnimal(): Animal {
@@ -123,6 +127,7 @@ function makeInactiveAnimal(): Animal {
     headingY: 0,
     retargetTimer: 0,
     inWater: false,
+    wary: false,
   };
 }
 
@@ -223,6 +228,7 @@ export function spawnAnimal(pool: Animal[], species: SpeciesId, x: number, y: nu
     a.behavior = 'locomote';
     a.behaviorTimer = 0;
     a.inWater = false;
+    a.wary = false;
     return a;
   }
   return null;
@@ -309,6 +315,9 @@ export function updateAnimal(
     }
   }
 
+  // Wary: noticed, not running. It holds still and faces the player until they come closer, slow down or leave.
+  animal.wary = animal.aiState === 'wander' && dist <= waryRadius(def, stealthFactor);
+
   // --- Movement (every branch sets vx/vy) ----------------------------------
   let vx: number;
   let vy: number;
@@ -348,6 +357,13 @@ export function updateAnimal(
     }
     vx = ux * def.baseFleeSpeed;
     vy = uy * def.baseFleeSpeed;
+  } else if (animal.wary) {
+    vx = 0;
+    vy = 0;
+    if (dist > 0) {
+      animal.facingX = -dx / dist;
+      animal.facingY = -dy / dist;
+    }
   } else {
     // --- §D2 (i) the ETHOGRAM: calm only (we reach here iff aiState === 'wander'). Advance the dwell;
     // on expiry roll the next state (seeded). flee/approach never reach here, so the SM is naturally

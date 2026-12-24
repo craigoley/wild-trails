@@ -20,12 +20,12 @@ import {
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
-  TorusGeometry,
   type Scene,
 } from 'three';
 import type { GameState } from '../game/GameState';
 import type { Encounter } from '../game/Encounter';
 import { buildAnimalModel, buildPlayerModel } from './models/builders';
+import { NoticeMarks, modelTop, noticeOf } from './noticeMarks';
 import {
   createWalkState,
   createWalkTransform,
@@ -44,6 +44,20 @@ import {
 import { speciesSignature } from '../game/Species';
 import { CATCH, CATCH_FX, GAIT_PROFILES, HIDE, PALETTE, SIM_DT, SPAWN, SPECIES, SPECIES_ORDER, type SpeciesId } from '../utils/constants';
 import { clamp, lerp } from '../utils/math';
+
+/** The target ring lies over the ground and the snow (0 and 1) and under the player and the animals (10). */
+const RING_ORDER = 4;
+/** The ring starts to fill at the top of the screen, which is a corner of the world under the 45° camera. */
+const RING_START = Math.PI * 0.75;
+/** The bright ring lies this far above the dark one, world units. */
+const RING_GAP = 0.01;
+/** One step of a ring is two triangles. */
+const INDICES_PER_STEP = 6;
+
+/** How many of the ring's steps are bright for a target that has settled this far (0..1). Always at least one. */
+export function ringSteps(settled: number): number {
+  return Math.max(1, Math.round(clamp(settled, 0, 1) * CATCH_FX.ringSegments));
+}
 
 export class EntityRenderer {
   private readonly player: Group;
@@ -71,6 +85,13 @@ export class EntityRenderer {
   private readonly claimed: Record<SpeciesId, number>;
   /** Ring under the current catch target ("who am I catching"). */
   private readonly targetRing: Mesh;
+  /** The dark ring under it, which the bright one fills while the animal settles. */
+  private readonly targetTrack: Mesh;
+  /** The "!" over animals that have noticed the player, and how high it floats for each species. */
+  private readonly notices: NoticeMarks;
+  private readonly noticeY: Record<SpeciesId, number>;
+  /** How far the player has lowered into a sneak, 0..1, eased. */
+  private crouch = 0;
   private readonly targetRingMat: MeshBasicMaterial;
   /** Flat scent-circle under an active bait deployment. */
   private readonly baitMarker: Mesh;
@@ -89,6 +110,7 @@ export class EntityRenderer {
     // Per-species model pools — built once, hidden until claimed.
     this.animalPools = {} as Record<SpeciesId, Group[]>;
     this.claimed = {} as Record<SpeciesId, number>;
+    this.noticeY = {} as Record<SpeciesId, number>;
     for (const id of SPECIES_ORDER) {
       const pool: Group[] = [];
       for (let i = 0; i < SPAWN.maxAnimals; i++) {
@@ -99,16 +121,22 @@ export class EntityRenderer {
       }
       this.animalPools[id] = pool;
       this.claimed[id] = 0;
+      this.noticeY[id] = modelTop(pool[0]) + CATCH_FX.noticeLift;
     }
+    this.notices = new NoticeMarks(scene);
 
-    // Target ring — a flat torus that lies on the ground under the target.
-    const ringR = (CATCH_FX.ringInner + CATCH_FX.ringOuter) / 2;
-    const ringTube = (CATCH_FX.ringOuter - CATCH_FX.ringInner) / 2;
+    // Target ring — two flat rings on the ground under the target: a dark one, and the bright one that fills it.
+    const ring = (): RingGeometry => new RingGeometry(CATCH_FX.ringInner, CATCH_FX.ringOuter, CATCH_FX.ringSegments, 1, RING_START);
     this.targetRingMat = new MeshBasicMaterial({ color: PALETTE.targetArmed });
-    this.targetRing = new Mesh(new TorusGeometry(ringR, ringTube, 8, 32), this.targetRingMat);
-    this.targetRing.rotation.x = -Math.PI / 2;
-    this.targetRing.visible = false;
-    scene.add(this.targetRing);
+    this.targetRing = new Mesh(ring(), this.targetRingMat);
+    this.targetTrack = new Mesh(ring(), new MeshBasicMaterial({ color: PALETTE.targetTrack }));
+    this.targetTrack.renderOrder = RING_ORDER;
+    this.targetRing.renderOrder = RING_ORDER + 1;
+    for (const mesh of [this.targetTrack, this.targetRing]) {
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      scene.add(mesh);
+    }
 
     // Bait scent-circle — a flat ring marking an active lure on the ground.
     this.baitMarker = new Mesh(
@@ -141,9 +169,12 @@ export class EntityRenderer {
     // → neutral pose (the L2 capture is identical to the static capsule).
     const a = stepWalkCycle(this.walk, Math.hypot(p.vx, p.vy), dt, frozen, this.walkOut);
     this.player.position.set(lx, a.bobY, lz);
-    this.player.scale.set(a.scaleXZ, a.scaleY, a.scaleXZ);
+    // A sneak shows: lower, and leaning forward.
+    const sneaks = !frozen && state.stealth.sneaking && (p.vx !== 0 || p.vy !== 0 || state.catchArmed);
+    this.crouch = frozen ? 0 : lerp(this.crouch, sneaks ? 1 : 0, 1 - Math.exp(-CATCH_FX.crouchRate * dt));
+    this.player.scale.set(a.scaleXZ, a.scaleY * lerp(1, CATCH_FX.crouchScaleY, this.crouch), a.scaleXZ);
     EntityRenderer.faceTravel(this.player, p.facingX, p.facingY); // yaw (rotation.y)
-    this.player.rotation.x = a.leanX; // lean (forward pitch) composes with the facing yaw
+    this.player.rotation.x = a.leanX + CATCH_FX.crouchLeanRad * this.crouch; // lean (forward pitch) composes with the facing yaw
     // CJ3 — swing the legs at the hip in OPPOSITION (one fore, one aft), synced to the bob via the
     // shared walkPhase. 0 at idle/freeze (straight legs). The pivots ride the body's bob/lean above.
     this.playerLegL.rotation.x = a.legSwing;
@@ -161,6 +192,7 @@ export class EntityRenderer {
       const a = state.animals[idx];
       if (!a.active) {
         this.animalActivePrev[idx] = false;
+        this.notices.set(idx, 'none', 0, 0, 0);
         continue;
       }
       const model = this.animalPools[a.species][this.claimed[a.species]++];
@@ -196,6 +228,9 @@ export class EntityRenderer {
         model.rotation.x = t.leanX;
         model.rotation.z = sig.rollZ;
       }
+      const caught = enc !== null && enc.animalIndex === idx;
+      const notice = caught ? 'none' : noticeOf(a, idx === state.targetIndex && state.settled > 0);
+      this.notices.set(idx, notice, alx, this.noticeY[a.species], alz);
       this.animalActivePrev[idx] = true;
       model.visible = true;
     }
@@ -226,18 +261,25 @@ export class EntityRenderer {
     if (fx !== 0 || fy !== 0) g.rotation.y = Math.atan2(fx, fy);
   }
 
-  /** Ring under the current target — colour shows baited vs armed, with a gentle
-   *  pulse so it reads as live. Driven entirely by game state. */
+  /** Ring under the current target. It fills as the animal settles, pulses once it is full, and turns green over the
+   *  right bait. During a try it stays full. Driven entirely by game state. */
   private syncTargetRing(state: GameState, alpha: number): void {
     const idx = state.targetIndex;
     if (idx < 0 || !state.animals[idx]?.active) {
       this.targetRing.visible = false;
+      this.targetTrack.visible = false;
       return;
     }
     const a = state.animals[idx];
-    const pulse = 1 + Math.sin(state.timeSec * Math.PI * 2 * CATCH_FX.ringPulseHz) * CATCH_FX.ringPulseAmp;
-    this.targetRing.position.set(lerp(a.prevX, a.x, alpha), CATCH_FX.ringY, lerp(a.prevY, a.y, alpha));
+    const full = state.encounter !== null || state.settled >= 1;
+    const pulse = full ? 1 + Math.sin(state.timeSec * Math.PI * 2 * CATCH_FX.ringPulseHz) * CATCH_FX.ringPulseAmp : 1;
+    const x = lerp(a.prevX, a.x, alpha);
+    const z = lerp(a.prevY, a.y, alpha);
+    this.targetTrack.position.set(x, CATCH_FX.ringY, z);
+    this.targetTrack.visible = true;
+    this.targetRing.position.set(x, CATCH_FX.ringY + RING_GAP, z);
     this.targetRing.scale.set(pulse, pulse, pulse);
+    this.targetRing.geometry.setDrawRange(0, ringSteps(full ? 1 : state.settled) * INDICES_PER_STEP);
     this.targetRingMat.color.setHex(state.targetBaited ? PALETTE.targetBaited : PALETTE.targetArmed);
     this.targetRing.visible = true;
   }

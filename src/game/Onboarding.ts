@@ -13,6 +13,7 @@
  * (journal) is shown before direction (missions), a beat apart.
  */
 
+import type { GameState } from './GameState';
 import { ONBOARDING } from '../utils/constants';
 
 export type OnboardStep = 'move' | 'approach' | 'catch' | 'journal' | 'missions' | 'done';
@@ -33,8 +34,8 @@ export interface OnboardSituation {
   moved: boolean;
   /** Is there an animal around to approach? */
   animalNearby: boolean;
-  /** Is an animal in catch range (CATCH armed)? */
-  catchArmed: boolean;
+  /** Can the ring fill: is a calm animal in reach, or is a try under way? */
+  calmInReach: boolean;
   /** Has the player made at least one catch? */
   caughtAny: boolean;
 }
@@ -57,12 +58,15 @@ export function tickOnboarding(s: OnboardState, sit: OnboardSituation, dt: numbe
       if (sit.moved && sit.animalNearby) s.step = 'approach';
       break;
     case 'approach':
-      if (sit.catchArmed) s.step = 'catch';
+      if (sit.calmInReach) s.step = 'catch';
       break;
     case 'catch':
       if (sit.caughtAny) {
         s.step = 'journal';
         s.beat = ONBOARDING.beatSec;
+      } else if (!sit.calmInReach) {
+        s.step = 'approach'; // it ran: say nothing now, and tell them to hold still at the next calm one
+        return null;
       }
       break;
     case 'journal':
@@ -81,6 +85,18 @@ export function tickOnboarding(s: OnboardState, sit: OnboardSituation, dt: numbe
       break;
   }
   return s.step !== prev && s.step !== 'done' ? (s.step as PromptStep) : null;
+}
+
+/** Is an animal in reach that the player can wait beside? One that runs away is not. */
+export function calmInReach(state: Pick<GameState, 'animals' | 'targetIndex' | 'encounter'>): boolean {
+  if (state.encounter) return true;
+  const target = state.animals[state.targetIndex];
+  return target !== undefined && target.active && target.aiState !== 'flee';
+}
+
+/** The words for a step, naming only the controls this player has. */
+export function onboardingPrompt(step: PromptStep, isTouch: boolean): string {
+  return (isTouch ? ONBOARDING.touchPrompts : ONBOARDING.prompts)[step];
 }
 
 /** Skip the rest of onboarding (the start-screen Skip / a returning player). */

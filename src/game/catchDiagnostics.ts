@@ -14,7 +14,7 @@
  * can never silently drift from the real math.
  */
 
-import { biomeMatch, calmMultiplier, proximityMultiplier } from './Catch';
+import { biomeMatch, calmMultiplier, proximityMultiplier, settledMultiplier } from './Catch';
 import { toolMultiplier, toolReach } from './Tools';
 import { clamp } from '../utils/math';
 import type { BiomeId, SpeciesDef, ToolId } from '../utils/constants';
@@ -37,6 +37,8 @@ export interface BreakdownContext {
   biome: BiomeId;
   correctBait: boolean;
   fleeing: boolean;
+  /** How far the animal had settled, 0..1. Left out = 0. It counts as part of the calm factor. */
+  settled?: number;
 }
 
 /** The session-only diagnostic counters (no persistence). */
@@ -82,7 +84,7 @@ export function computeBreakdown(ctx: BreakdownContext): CatchBreakdown {
     base: ctx.species.baseCatchRate,
     tool: toolMultiplier(ctx.tool),
     proximity: proximityMultiplier(ctx.dist, toolReach(ctx.tool)),
-    calm: calmMultiplier(ctx.correctBait, ctx.fleeing),
+    calm: calmMultiplier(ctx.correctBait, ctx.fleeing) * settledMultiplier(ctx.settled ?? 0),
     biome: biomeMatch(ctx.species, ctx.biome),
   };
 }

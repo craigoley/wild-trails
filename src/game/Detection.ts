@@ -13,7 +13,7 @@
  * standing-still player sneaks, a full-tilt one does not.
  */
 
-import { STEALTH, TUNING, type SpeciesDef } from '../utils/constants';
+import { ANIMAL, STEALTH, TUNING, type SpeciesDef } from '../utils/constants';
 import { clamp } from '../utils/math';
 import type { PlayerState } from './Player';
 
@@ -44,4 +44,12 @@ export function computeStealthFactor(inCover: boolean, sneaking: boolean): numbe
  */
 export function effectiveDetectionRadius(species: SpeciesDef, stealthFactor: number): number {
   return species.detectionRadius * clamp(stealthFactor, 0, 1);
+}
+
+/**
+ * How far out an animal looks up at the player, before it runs: the detection radius plus a margin, both shrunk by
+ * stealth. Between the two radii it is WARY, so a player who slows down in time is forgotten again.
+ */
+export function waryRadius(species: SpeciesDef, stealthFactor: number): number {
+  return effectiveDetectionRadius(species, stealthFactor) + ANIMAL.waryMargin * clamp(stealthFactor, 0, 1);
 }

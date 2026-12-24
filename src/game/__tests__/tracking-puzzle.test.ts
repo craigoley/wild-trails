@@ -116,7 +116,7 @@ describe('Plan #8b — sign hints TEACH, never reset (the §6.5 rule)', () => {
   it('by day the hint is the COLD (wrong-time) teaching line', () => {
     const g = atSign(DAY);
     expect(g.notice?.text).toBe(TRACKING.coldHint);
-    expect(g.notice?.ttl).toBe(NOTICE.trackSec);
+    expect(g.notice?.timer).toBe(NOTICE.trackSec);
   });
 
   it('at night the hint is the FRESH (right-time) line', () => {

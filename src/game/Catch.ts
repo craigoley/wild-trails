@@ -3,7 +3,7 @@
  * halves:
  *
  *  (a) finalCatchChance(species, ctx): the [0,1] odds, composed from independent
- *      multipliers — tool, proximity, calm (bait + spooked), biome match — over
+ *      multipliers — tool, proximity, calm (bait + spooked), settled, biome match — over
  *      the species' baseCatchRate. All curves/factors come from constants.
  *
  *  (b) resolveCatch(chance, shakeCount, rng): runs the multi-shake resolution and
@@ -34,6 +34,8 @@ export interface CatchContext {
   correctBait: boolean;
   /** Is the animal fleeing/spooked (the calm penalty)? */
   fleeing: boolean;
+  /** How far the animal has settled beside a patient player, 0..1 (GameState.settled). Left out = 0. */
+  settled?: number;
 }
 
 /** Closer = better odds: lerp from proximityMax (point-blank) to proximityMin (at the
@@ -52,6 +54,11 @@ export function calmMultiplier(correctBait: boolean, fleeing: boolean): number {
   return baitFactor * fleeFactor;
 }
 
+/** Patience pays: from 1 (just arrived) to CATCH.settledFactor (fully settled). */
+export function settledMultiplier(settled: number): number {
+  return lerp(1, CATCH.settledFactor, clamp(settled, 0, 1));
+}
+
 /** Full odds in the home biome, a penalty out of it. */
 export function biomeMatch(species: SpeciesDef, biome: BiomeId): number {
   return species.biome === biome ? CATCH.biomeMatchBonus : CATCH.biomeMismatchPenalty;
@@ -66,6 +73,7 @@ export function finalCatchChance(species: SpeciesDef, ctx: CatchContext): number
     // constant. Starter reach = CATCH.attemptRadius, so this is byte-for-byte unchanged.
     proximityMultiplier(ctx.dist, toolReach(ctx.tool)) *
     calmMultiplier(ctx.correctBait, ctx.fleeing) *
+    settledMultiplier(ctx.settled ?? 0) *
     biomeMatch(species, ctx.biome);
   return clamp(chance, 0, 1);
 }

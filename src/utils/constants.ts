@@ -31,8 +31,14 @@ export const PALETTE = {
   fog: 0x0a1810,
   /** Boundary wall at the edge of the unlocked region (warm "blocked" amber). */
   boundary: 0xffcf6b,
+  /** The dark ring that the bright one fills. */
+  targetTrack: 0x17414d,
   /** Target ring when armed (bright cyan — "this is your catch target"). */
   targetArmed: 0x66f0ff,
+  /** The "!" over an animal that looks up (wary, amber) and over one that runs (red). */
+  noticeWary: 0xffc233,
+  noticeFlee: 0xff5a3c,
+  noticeRim: 0x14210f,
   /** Target ring when the correct bait is on it (green — "baited, calm"). */
   targetBaited: 0x6dff9b,
   /** Active-bait ground marker (warm seed-amber). */
@@ -3065,6 +3071,9 @@ export const ANIMAL = {
   /** Hysteresis: once fleeing, keep fleeing until the player is detectionRadius +
    *  this buffer away — so an animal at the threshold doesn't flicker state. */
   fleeReleaseBuffer: 1.5,
+  /** WARY: a calm animal this far outside its detection radius stops, looks at the player and gives them time to slow
+   *  down. Stealth shrinks this margin with the radius itself. It never changes when an animal flees. World units. */
+  waryMargin: 5,
 } as const;
 
 /**
@@ -3735,6 +3744,10 @@ export const CATCH = {
   proximityMin: 0.7,
   /** Penalty applied to a FLEEING (spooked) animal — harder to catch. */
   fleePenalty: 0.5,
+  /** PATIENCE: while the player keeps still or sneaks beside a calm animal it settles, and the odds rise to this factor
+   *  over `settleSec`. Running or a bolt starts it again. This is what lets skill, not luck, decide a catch. */
+  settledFactor: 2,
+  settleSec: 1.8,
   /** Biome match: full odds in the species' home biome, a penalty out of it.
    *  (Animals only roam their home biome today, but the factor is in place for
    *  when they don't.) */
@@ -3778,6 +3791,24 @@ export const CATCH_FX = {
   /** ESCAPE break-out: the target pops to this scale on the resolve beat so a
    *  failed catch reads as "it lunged free", not "nothing happened". */
   escapePop: 1.45,
+  /** The ring under the target fills as the animal settles: a dark full ring, and this many steps of bright ring on it. */
+  ringSegments: 48,
+  /** The "!" over an animal that has noticed the player: size (world units), and how far it floats over the back. */
+  noticeSize: 0.42,
+  /** The parts of the "!", as shares of its size: the stroke's radius at the top and at the foot, how high the stroke
+   *  stands over the dot, and the dot's radius. */
+  noticeStrokeTop: 0.2,
+  noticeStrokeFoot: 0.1,
+  noticeStrokeLift: 0.85,
+  noticeDot: 0.17,
+  noticeSides: 6,
+  /** The dark rim around the "!", as a scale, so that it can be read on snow and on sand. */
+  noticeRim: 1.35,
+  noticeLift: 0.75,
+  /** How the player shows a sneak: lower and leaning forward, eased at this rate per second. */
+  crouchScaleY: 0.84,
+  crouchLeanRad: 0.2,
+  crouchRate: 10,
   /** On-screen result flash ("Got it!" / "It got away!") duration, seconds. */
   resultFlashSec: 1.2,
   /** Active-bait ground marker — radius (world units) + a small +y lift. */
@@ -3928,7 +3959,17 @@ export const ISO_YAW = Math.atan2(CAMERA.offsetX, CAMERA.offsetZ);
 export const TOUCH = {
   /** Drag distance (px) for full stick deflection (= max move axis). */
   stickRange: 60,
+  /** The stick has two gears, as fractions of its range. Up to `rest` the thumb only rests; from there to `sneakEdge`
+   *  the player sneaks at one steady pace; past it the pace rises and reaches a run at `runAt`. The inner ring drawn on
+   *  the stick marks `sneakEdge`. */
+  rest: 0.12,
+  sneakEdge: 0.5,
+  runAt: 0.8,
 } as const;
+
+/** The pace of a sneak, as a fraction of the top speed: the light half of the stick, or Shift held with the move keys.
+ *  It stays below STEALTH.sneakSpeedFrac, so moving at this pace always counts as sneaking. */
+export const SNEAK_PACE = 0.42;
 
 /** Key (directional) light position, derived from the camera offset so the
  *  marker's top/sides read against the ground. */
@@ -5592,12 +5633,23 @@ export const SIGN_RENDER = {
 } as const;
 
 /** Generic transient HUD notice timing (Plan #8b generalised the bait notice into
- *  a shared channel). Each notice carries its own ttl so the fade is correct for
- *  any source. */
+ *  a shared channel). */
 export const NOTICE = {
   /** How long a tracking teaching-hint lingers, seconds (a touch longer than a
    *  bait blip — it's a sentence to read). */
   trackSec: 2.4,
+  /** A notice stays fully readable and fades only in this last part of its time, seconds. */
+  fadeSec: 0.6,
+  /** How long the reason for a miss lingers, seconds. */
+  missSec: 3,
+} as const;
+
+/** What the player reads after a miss: the one thing that would have helped most. */
+export const MISS_HINT = {
+  running: 'It was running. Sneak up more slowly.',
+  soon: 'Too soon. Hold still until the ring is full.',
+  bait: 'So close. The food it likes would help.',
+  luck: 'So close. Try again.',
 } as const;
 
 /** Field Researcher rank — a SOFT gate (missions are the hard gate, §5.5).
@@ -5703,8 +5755,8 @@ export const START_SCREEN = {
 /**
  * First-session contextual onboarding (Plan #11). ONE mechanic at a time, each
  * prompt triggered by the player's situation, taught by DOING in the Meadow — the
- * prompts GUIDE, they never gate play. Prompt text names both the touch + keyboard
- * control so it reads on either. Bait is handled by the existing demand-driven
+ * prompts GUIDE, they never gate play. Each kind of player reads only the controls
+ * they have (onboardingPrompt in game/Onboarding.ts picks). Bait is handled by the existing demand-driven
  * baitHint (not duplicated here). Reward (journal) fires before direction (missions).
  */
 export const ONBOARDING = {
@@ -5714,10 +5766,18 @@ export const ONBOARDING = {
    *  teaching). Also the linger before the journal -> missions beat advances. */
   beatSec: 4,
   prompts: {
-    move: 'Drag to roam — or use WASD / arrow keys.',
-    approach: 'An animal is nearby! Move closer to it.',
-    catch: 'In range — press CATCH (or Space) to try a catch.',
-    journal: 'Caught one! Open your Field Journal (J / 📓) to see your find.',
-    missions: 'Missions show you what to do next (M / 🎯).',
+    move: 'Walk with WASD or the arrow keys.',
+    approach: 'Animals run from a rush. Hold Shift to sneak up.',
+    catch: 'Hold still. When the ring is full, press Space.',
+    journal: 'Caught one! Press J to read about it.',
+    missions: 'Press M to see what to do next.',
+  },
+  /** The same steps for a player who touches the screen. */
+  touchPrompts: {
+    move: 'Drag anywhere to walk.',
+    approach: 'Animals run from a rush. Drag a little to sneak.',
+    catch: 'Hold still. When the ring is full, tap CATCH.',
+    journal: 'Caught one! Tap the book to read about it.',
+    missions: 'Tap the flag to see what to do next.',
   },
 } as const;

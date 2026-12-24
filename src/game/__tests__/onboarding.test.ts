@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calmInReach,
   createOnboarding,
+  onboardingPrompt,
   skipOnboarding,
   tickOnboarding,
   type OnboardSituation,
+  type PromptStep,
 } from '../Onboarding';
 import { createJournal, recordCatch, foundCount } from '../../state/Journal';
 import { ONBOARDING } from '../../utils/constants';
@@ -11,7 +14,7 @@ import { ONBOARDING } from '../../utils/constants';
 const sit = (over: Partial<OnboardSituation> = {}): OnboardSituation => ({
   moved: false,
   animalNearby: false,
-  catchArmed: false,
+  calmInReach: false,
   caughtAny: false,
   ...over,
 });
@@ -46,9 +49,9 @@ describe('Onboarding — the step machine advances in order, by situation', () =
     expect(tickOnboarding(s, sit({ moved: true, animalNearby: true }), 1)).toBe('approach');
 
     expect(tickOnboarding(s, sit({ animalNearby: true }), 1)).toBeNull(); // not in range yet
-    expect(tickOnboarding(s, sit({ catchArmed: true }), 1)).toBe('catch');
+    expect(tickOnboarding(s, sit({ calmInReach: true }), 1)).toBe('catch');
 
-    expect(tickOnboarding(s, sit({ catchArmed: true }), 1)).toBeNull(); // no catch yet
+    expect(tickOnboarding(s, sit({ calmInReach: true }), 1)).toBeNull(); // no catch yet
     expect(tickOnboarding(s, sit({ caughtAny: true }), 1)).toBe('journal');
 
     // REWARD first (journal), THEN direction (missions) — a beat apart, not together.
@@ -67,14 +70,14 @@ describe('Onboarding — GUIDES, never gates progress', () => {
     // the machine advances from caughtAny, not from any acknowledgement input.
     const s = createOnboarding(true);
     tickOnboarding(s, sit({ moved: true, animalNearby: true }), 1); // -> approach
-    tickOnboarding(s, sit({ catchArmed: true }), 1); // -> catch
+    tickOnboarding(s, sit({ calmInReach: true }), 1); // -> catch
     const r = tickOnboarding(s, sit({ caughtAny: true }), 1); // -> journal, purely from the catch
     expect(r).toBe('journal');
   });
 
   it('an inactive machine is a no-op (the game loop runs independently)', () => {
     const s = createOnboarding(false);
-    expect(tickOnboarding(s, sit({ caughtAny: true, catchArmed: true }), 1)).toBeNull();
+    expect(tickOnboarding(s, sit({ caughtAny: true, calmInReach: true }), 1)).toBeNull();
   });
 });
 
@@ -84,7 +87,38 @@ describe('Onboarding — skip suppresses the remaining prompts', () => {
     tickOnboarding(s, sit({ moved: true, animalNearby: true }), 1); // mid-sequence
     skipOnboarding(s);
     expect(s.active).toBe(false);
-    expect(tickOnboarding(s, sit({ catchArmed: true }), 1)).toBeNull();
+    expect(tickOnboarding(s, sit({ calmInReach: true }), 1)).toBeNull();
     expect(tickOnboarding(s, sit({ caughtAny: true }), 1)).toBeNull();
+  });
+});
+
+describe('Onboarding: the words name the controls this player has', () => {
+  const steps = Object.keys(ONBOARDING.prompts) as PromptStep[];
+
+  it('WILDTRAILS-T4 touch prompts name no key', () => {
+    for (const step of steps) expect(onboardingPrompt(step, true)).not.toMatch(/WASD|arrow|Shift|Space|press|\b[JM]\b/i);
+  });
+
+  it('WILDTRAILS-T4 keyboard prompts name the keys', () => {
+    for (const step of steps) expect(onboardingPrompt(step, false)).toMatch(/WASD|Shift|Space|\b[JM]\b/);
+  });
+});
+
+describe('Onboarding — "hold still" is only for a calm animal', () => {
+  const near = (aiState: 'wander' | 'flee') =>
+    ({ animals: [{ active: true, aiState }], targetIndex: 0, encounter: null }) as unknown as Parameters<typeof calmInReach>[0];
+
+  it('an animal that runs away does not count', () => {
+    expect(calmInReach(near('wander'))).toBe(true);
+    expect(calmInReach(near('flee'))).toBe(false);
+    expect(calmInReach({ ...near('wander'), targetIndex: -1 })).toBe(false);
+  });
+
+  it('comes back at the next calm animal when the first one ran', () => {
+    const s = createOnboarding(true);
+    tickOnboarding(s, sit({ moved: true, animalNearby: true }), 1);
+    expect(tickOnboarding(s, sit({ calmInReach: true }), 1)).toBe('catch');
+    expect(tickOnboarding(s, sit(), 1)).toBeNull(); // it ran: no new words over the red mark
+    expect(tickOnboarding(s, sit({ calmInReach: true }), 1)).toBe('catch');
   });
 });

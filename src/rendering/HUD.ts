@@ -15,7 +15,7 @@ import { getSpecies } from '../game/Species';
 import { effectiveDetectionRadius } from '../game/Detection';
 import { catchSuccessRate, type CatchBreakdown } from '../game/catchDiagnostics';
 import { clamp } from '../utils/math';
-import { BAIT_ORDER, BIOMES, CATCH_FX, CREDITS, CSS_PALETTE, PLAYER, TRACK_SIGNS } from '../utils/constants';
+import { BAIT_ORDER, BIOMES, CATCH_FX, CREDITS, CSS_PALETTE, NOTICE, PLAYER, TRACK_SIGNS } from '../utils/constants';
 
 /** `?debug=1` in the URL turns on funnel telemetry + (later) the tuning panel. */
 export function isDebugEnabled(): boolean {
@@ -43,6 +43,11 @@ function stealthTargetLine(state: GameState): string {
     `\ndetected: ${a.aiState === 'flee' ? 'yes' : 'no'}  ` +
     `effRadius: ${eff.toFixed(2)} (base ${species.detectionRadius.toFixed(2)})`
   );
+}
+
+/** The catch count. It starts at 0 on every visit, so it says so: the journal keeps the rest. */
+export function caughtLine(count: number): string {
+  return `Caught this visit: ${count}`;
 }
 
 export class HUD {
@@ -111,16 +116,15 @@ export class HUD {
 
     // Bait counts/selection now live in the always-visible tray (Controls); the
     // status line just carries the session catch count.
-    this.statusLine.textContent = `Caught ${state.sessionCatches}`;
+    this.statusLine.textContent = caughtLine(state.sessionCatches);
 
     this.hiddenBadge.style.display = state.stealth.inCover ? 'block' : 'none';
 
-    // Lingering transient notice (bait scarcity / tracking hint), fading over its
-    // own lifetime (ttl) so any source fades correctly.
+    // Lingering transient notice (bait scarcity / tracking hint / why a try missed), which fades at its end.
     const notice = state.notice;
     if (notice) {
       this.baitNotice.textContent = notice.text;
-      this.baitNotice.style.opacity = String(clamp(notice.timer / notice.ttl, 0, 1));
+      this.baitNotice.style.opacity = String(clamp(notice.timer / NOTICE.fadeSec, 0, 1));
     } else {
       this.baitNotice.style.opacity = '0';
     }
@@ -159,7 +163,7 @@ export class HUD {
         `avg   base/tool/prox/calm/biome: ${fmtBreakdown(t.avgBreakdown)}\n` +
         `--- target ---\n` +
         `idx: ${state.targetIndex}  armed: ${state.catchArmed ? 'yes' : 'no'}  ` +
-        `baited: ${state.targetBaited ? 'yes' : 'no'}\n` +
+        `baited: ${state.targetBaited ? 'yes' : 'no'}  settled: ${state.settled.toFixed(2)}\n` +
         `chance: ${state.targetChance.toFixed(3)}` +
         (state.targetIndex >= 0 && state.animals[state.targetIndex]
           ? `  baseRate: ${getSpecies(state.animals[state.targetIndex].species).baseCatchRate.toFixed(2)}`

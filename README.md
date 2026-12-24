@@ -25,8 +25,8 @@ npm run test     # Vitest on the pure game layer
 
 ## Controls
 
-- **Desktop:** `WASD` / arrow keys to roam.
-- **Mobile:** drag anywhere for the on-screen joystick.
+- **Desktop:** `WASD` / arrow keys to roam, `Shift` held to sneak.
+- **Mobile:** drag anywhere for the on-screen joystick. A small drag sneaks.
 
 ## Architecture (short version)
 

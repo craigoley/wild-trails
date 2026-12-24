@@ -75,9 +75,10 @@ export function mirrorForPlayer(game: GameState): void {
     biome: game.currentBiome,
     season: game.season,
     dayPhase: game.dayPhase,
+    settled: game.settled,
     animals: game.animals
       .filter((animal) => animal.active)
-      .map(({ species, x, y, aiState }) => ({ species, x, y, aiState })),
+      .map(({ species, x, y, aiState, wary }) => ({ species, x, y, aiState, wary })),
   });
 }
 

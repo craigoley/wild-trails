@@ -34,7 +34,7 @@ const SEG = MODEL_SEGMENTS;
 /** §4.2 PINE — the LEGIBILITY render order. Entities (player + animals) draw OVER the world props
  *  (renderOrder + depthTest:false), so a tall tree can NEVER hide what you're trying to catch — the
  *  closed Pine Forest stays playable, and every biome reads cleaner. Structural, not tuning. */
-const ENTITY_RENDER_ORDER = 10;
+export const ENTITY_RENDER_ORDER = 10;
 
 /** A flat-shaded standard material (the low-poly facet look). `depthTest:false` makes entities
  *  composite over the world (paired with the high renderOrder below) — the occlusion fix. */

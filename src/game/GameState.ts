@@ -66,7 +66,9 @@ import { createRng, type Rng } from '../utils/rng';
 import {
   BAIT,
   BAIT_ORDER,
+  CATCH,
   CATCH_FX,
+  MISS_HINT,
   NOTICE,
   SPAWN,
   TRACKING,
@@ -158,6 +160,9 @@ export interface GameState {
   /** Live finalCatchChance for the current target (0 when none) — a preview that
    *  jumps when the player baits, so the diet loop is legible. */
   targetChance: number;
+  /** PATIENCE: how far the target has settled beside a player who keeps still or sneaks, 0..1. It raises targetChance
+   *  (CATCH.settledFactor) and fills the ring under the animal. Back to 0 when the target runs, or changes. */
+  settled: number;
   /** Is the correct bait active on the current target's species? */
   targetBaited: boolean;
   /** Has the player ever deployed bait? Gates the first-time "try bait" hint. */
@@ -170,9 +175,8 @@ export interface GameState {
    *  before the first deploy. */
   lastDeployMatched: boolean | null;
   /** A lingering transient HUD notice (bait scarcity, tracking teaching-hints …),
-   *  or null. `ttl` is the original duration so the HUD fades it generically,
-   *  whatever the source (Plan #8b generalised the old bait-only channel). */
-  notice: { text: string; timer: number; ttl: number } | null;
+   *  or null. `timer` counts down to its end (Plan #8b generalised the old bait-only channel). */
+  notice: { text: string; timer: number } | null;
   // --- Stealth (PR #6 — derived each step from the player + world) ---------
   /** Player stealth this step: the detection-radius factor (1 = fully visible),
    *  and which inputs are active. Read by the AI (via the factor) and the
@@ -224,6 +228,7 @@ export function createGameState(seed: number = DEFAULT_SEED): GameState {
     targetIndex: -1,
     catchArmed: false,
     targetChance: 0,
+    settled: 0,
     targetBaited: false,
     usedBaitEver: false,
     baitJustDeployed: false,
@@ -297,7 +302,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
     const id = BAIT_ORDER[intent.baitSelect];
     intent.baitSelect = -1;
     if (id !== undefined && !setSelectedBait(game.bait, id)) {
-      game.notice = { text: `Out of ${id}`, timer: BAIT.noticeSec, ttl: BAIT.noticeSec };
+      game.notice = { text: `Out of ${id}`, timer: BAIT.noticeSec };
     }
   }
   if (intent.baitCycle) {
@@ -314,13 +319,13 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
       const matched = deployMatchesNearby(game, selected);
       game.lastDeployMatched = matched;
       if (matched === false) {
-        game.notice = { text: 'Wrong bait — ignored', timer: BAIT.noticeSec, ttl: BAIT.noticeSec };
+        game.notice = { text: 'Wrong bait — ignored', timer: BAIT.noticeSec };
       }
     } else {
       // Out of that bait — blocked.
       game.baitDeployFailed = true;
       recordOutOfBait(game.telemetry); // diagnostics: bait-scarcity signal (cause b)
-      game.notice = { text: `Out of ${selected}!`, timer: BAIT.noticeSec, ttl: BAIT.noticeSec };
+      game.notice = { text: `Out of ${selected}!`, timer: BAIT.noticeSec };
     }
   }
   tickBait(game.bait, dt);
@@ -349,6 +354,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
       tool: game.tool,
       bait: game.bait,
       rng: game.rng,
+      settled: game.settled,
     });
     if (enc) {
       game.encounter = enc;
@@ -367,6 +373,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
         biome: game.currentBiome,
         correctBait,
         fleeing: a.aiState === 'flee',
+        settled: enc.settled,
       });
       recordAttempt(game.telemetry, enc.animalIndex, breakdown, correctBait, game.telemetry.catchAttempts);
     }
@@ -410,7 +417,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
   }
 
   // --- Targeting (computed last, from final positions) ---------------------
-  updateTarget(game);
+  updateTarget(game, dt);
 }
 
 /**
@@ -427,9 +434,9 @@ function deployMatchesNearby(game: GameState, baitId: BaitId): boolean | null {
 /**
  * Recompute the catch target + its live preview chance. During an encounter the
  * target is locked to the encounter's animal; otherwise it's the nearest active
- * animal within reach (the same proximity gate startEncounter uses). PURE read.
+ * animal within reach (the same proximity gate startEncounter uses). A calm target settles while the player is patient.
  */
-function updateTarget(game: GameState): void {
+function updateTarget(game: GameState, dt: number): void {
   if (game.encounter) {
     const a = game.animals[game.encounter.animalIndex];
     game.targetIndex = game.encounter.animalIndex;
@@ -442,6 +449,8 @@ function updateTarget(game: GameState): void {
   // button arms exactly when the attempt gate (startEncounter) would fire (one consistent
   // reach), incl. a biome net reaching its condition's animals.
   const idx = nearestCatchable(game.animals, game.player.x, game.player.y, game.tool);
+  const patient = idx >= 0 && idx === game.targetIndex && game.stealth.sneaking && game.animals[idx].aiState !== 'flee';
+  game.settled = patient ? Math.min(1, game.settled + dt / CATCH.settleSec) : 0;
   game.targetIndex = idx;
   game.catchArmed = idx >= 0;
   if (idx < 0) {
@@ -459,6 +468,7 @@ function updateTarget(game: GameState): void {
     biome: game.currentBiome,
     correctBait: game.targetBaited,
     fleeing: a.aiState === 'flee',
+    settled: game.settled,
   });
 }
 
@@ -496,7 +506,7 @@ function updateTracking(game: GameState): void {
       game.track.signsFound++;
     }
     const text = night ? TRACKING.freshHint : TRACKING.coldHint;
-    game.notice = { text, timer: NOTICE.trackSec, ttl: NOTICE.trackSec };
+    game.notice = { text, timer: NOTICE.trackSec };
   }
   game.nearSign = near;
 
@@ -516,6 +526,13 @@ function updateTracking(game: GameState): void {
   ) {
     spawnTrackingTarget(game.animals, TRACKING.sett, target, game.rng);
   }
+}
+
+/** Why a try failed, as the player can act on it: the most useful thing they did not do. PURE read. */
+export function missReason(enc: Encounter, bait: BaitState): keyof typeof MISS_HINT {
+  if (enc.fleeing) return 'running';
+  if (enc.settled < 1) return 'soon';
+  return isCorrectBaitFor(getSpecies(enc.species), bait) ? 'luck' : 'bait';
 }
 
 /** Apply a resolved encounter's outcome and clear it. */
@@ -549,6 +566,7 @@ function resolveOutcome(game: GameState, outcome: 'caught' | 'escaped'): void {
     clearActiveBait(game.bait);
   } else {
     animal.aiState = 'flee'; // a spooked escapee bolts
+    game.notice = { text: MISS_HINT[missReason(enc, game.bait)], timer: NOTICE.missSec };
     game.telemetry.escaped++;
   }
   game.lastOutcome = outcome;
