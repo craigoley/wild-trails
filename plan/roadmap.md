@@ -1,9 +1,15 @@
 # Wild Trails roadmap
 
-A goal under **Decided** comes from a ruling or from this repository's own documents. A goal under **Proposed** is a
-suggestion: it comes after every decided goal and the owner may strike it. Goals are in order. Check what is already live
-before you plan, because this page says where the product is going and not what is built. Each task should change something
-a player can see, do or rely on. If nothing here is worth building next, plan nothing.
+A goal under **Decided** comes from a ruling or from this repository's own documents. Goals are in order. A goal added
+later under **Proposed** comes after them, and the owner may strike it. Check what is already live before you plan, because
+this page says where the product is going and not what is built. Each task should change something a player can see, do or
+rely on.
+
+**How far to go:** on 2026-12-24 the owner asked for better graphics, look, feel, interface and gameplay, and left the
+choices to whoever plans and builds. So a better-looking or more enjoyable round is reason enough for a task. Judge from the
+round as a player sees it: is it clear what to do, does it look good, is it fun, where would I stop? A play report, where
+there is one, has pictures of it. Plan one or two tasks at a time, the ones a player gains most from, and leave a goal alone
+once it is reached. If every goal here is reached, plan nothing.
 
 **Who it is for:** someone with a phone and ten quiet minutes who likes animals and comes back to fill the journal.
 
@@ -16,15 +22,25 @@ a player can see, do or rely on. If nothing here is worth building next, plan no
 3. **The player becomes a naturalist.** Players make progress by learning how animals live: what they eat, when they are
    out, where they shelter. The facts are true, and nothing rewards grinding or punishes a day away.
 4. **It always opens and always says what is wrong.** A device that cannot draw the game gets a plain sentence.
+5. **Every land teaches by doing.** The first lands teach with missions such as "catch 2 at dawn". Several later ones, such as
+   the Highlands and the Moor, have no mission of their own and leave the lesson to the text
+   (docs/gameplay-arc-review-recon.md). The goal is reached when each land has at least one mission that uses its lesson.
+   Such a mission opens nothing and blocks nothing.
+6. **An empty page invites.** In the journal, an animal that is still missing from an open land shows "???" and nothing else.
+   It should give one true clue, such as when it is out, where it shelters or what it eats. Its name stays a surprise.
+7. **Always a next step.** Without opening a panel, the player sees what to look for now and where. If that animal is not out
+   at this hour, the screen says when it is.
+8. **Panels read at a glance.** On a phone, the journal, the missions and the research each show what the player came for
+   without scrolling, in few words. The rest is one tap away.
+9. **Animals you know from afar.** On a phone, a player can tell the animals of one land apart by outline, size and the way
+   they move, before any name appears.
+
+These were built in December 2026. Improve them where a play shows a fault, but do not redo them: sneaking, the "!" and the
+ring that fills around a calm animal; the ground, shadows, daylight, footprints and water; the net, the sparks, the vibration
+and the card for a new animal; buttons that answer the keyboard and a screen reader.
 
 Always: `src/game/` never imports three, tuning values live in `src/utils/constants.ts`, and shapes and sounds are made in
 code.
-
-## Proposed
-
-5. **Later lands teach by doing.** The first lands teach with missions such as "catch 2 at dawn". Ten later ones mostly say
-   "catch N" and leave the lesson to the text (docs/gameplay-arc-review-recon.md). Give them missions that use the lesson.
-6. **A catch you can feel.** A short sound and, where the device supports it, a short vibration tell a catch from a miss.
 
 ## Not now
 
