@@ -243,6 +243,11 @@ body.modal-open .touch-stick-thumb {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
 }
+/* A player who asks for less motion gets hints that stand still. */
+@media (prefers-reduced-motion: reduce) {
+  .bait-hint,
+  .action-bait.pulse { animation: none; }
+}
 
 /* "Hidden" badge — shown while the player is in cover (stealth affordance). */
 /* "Hidden" stealth badge — conditional (shows only in cover). Anchored BELOW the
