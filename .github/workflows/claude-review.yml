@@ -288,7 +288,7 @@ jobs:
       #      AND, for comments, an `@claude` body — only the owner can fire it.
       #   2. `ref:` is the resolved-at-trigger-time head SHA, not the mutable
       #      branch ref, so a force-push after the trust check can't swap it out.
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: steps.check-author.outputs.skip != 'true'
         with:
           # SHA-pinned (immutable). NOT `head.ref` — branch refs are mutable and
