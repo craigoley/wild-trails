@@ -8,10 +8,10 @@ It's a static, client-side game: **no backend, no accounts, no network calls.**
 Your progress — a persistent **Field Journal** (the creature dex) — lives in your
 browser's `localStorage`.
 
-> **Status:** Phase 0 scaffold. This is movement + the isometric follow-camera +
-> the persistence shape + a placeholder render. The creature-catching gameplay
-> (species, roaming animal AI, catch mechanic, tools/bait) lands in later phased
-> PRs. See [`CLAUDE.md`](./CLAUDE.md) for the architecture and the hard rules.
+You roam 16 lands, sneak up on animals that warn before they run, and catch
+them, using bait to draw them in. What you catch fills your Field Journal, and
+you can work on missions, research and a shop as you go. See
+[`CLAUDE.md`](./CLAUDE.md) for the architecture and the hard rules.
 
 ## Develop
 
@@ -26,7 +26,12 @@ npm run test     # Vitest on the pure game layer
 ## Controls
 
 - **Desktop:** `WASD` / arrow keys to roam, `Shift` held to sneak.
+  - `Space` or `F` to catch.
+  - `B` to deploy bait; `1`–`6` select a bait from the tray, `Q` cycles it.
+  - `J` opens the journal, `M` missions, `R` research and `E` the bait panel.
 - **Mobile:** drag anywhere for the on-screen joystick. A small drag sneaks.
+  `CATCH` and `BAIT` buttons, an always-visible bait tray (tap a chip to select
+  that bait) and icon buttons for the panels.
 
 ## Architecture (short version)
 

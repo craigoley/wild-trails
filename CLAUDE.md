@@ -33,15 +33,16 @@ the OleyArcade fleet (rogue-descent) — match them, don't reinvent.
 - Mobile required: touch controls at PARITY with keyboard. This is a roaming
   game — it needs an on-screen joystick on mobile, feeding the same intent
   through the same iso rotation as the keys.
-- `?debug=1` funnel telemetry on any multi-step pipeline. When the catch loop
-  lands, instrument counts at each step: `spawn -> roam -> encounter ->
+- `?debug=1` funnel telemetry on any multi-step pipeline.
+  Instrument counts at each step: `spawn -> roam -> encounter ->
   catch-attempt -> resolve`.
 - Diagnose before patching; tests pin BEHAVIOR, not "it ran".
 - Node pinned to `24.x` (engines + `.nvmrc`).
 - `npm run build` must pass before any PR.
 
 ## Testing
-Vitest on the pure `src/game/` layer. Tests in `src/game/__tests__/`. No WebGL
+Vitest runs `src/**/*.test.ts`. A new test goes in an existing `__tests__` folder
+under `src/audio`, `src/game`, `src/input`, `src/rendering` or `src/state`. No WebGL
 tests needed — game logic is pure. The iso input-mapping regression (pressing
 "up" must project straight up the screen under the 45° yaw) is pinned in
 `player.test.ts` by projecting velocity through the real camera basis — keep it.
@@ -57,18 +58,12 @@ its frame times say nothing about how smooth the game is.
 
 ## Deployment
 Vercel auto-deploys on merge to main. Framework preset: Vite. No server routes,
-no API endpoints — static client app. The `wild-trails.vercel.app` subdomain is
-confirmed at first deploy; on a collision, fall back to a hyphenated/aliased
-production domain.
+no API endpoints — static client app. The live address is
+https://wild-trails-game.vercel.app.
 
 ## PR workflow
 Branch from latest main, PR, never commit to main directly. Visual/feel PRs open
-as **DRAFT** — they need a device playtest before merge. The auto-review +
-auto-merge process layer (claude-review, CodeQL/OSV/Dependabot, pr-pipeline,
-Copilot ruleset) lands in PR #2; until then PRs are merged manually.
+as **DRAFT** — they need a device playtest before merge.
 
-## Roadmap (phased — NOT in this scaffold)
-Catch mechanic, species data, roaming animal AI, spawn system, tools/bait, and
-stealth/detection each arrive in their own later PR — each adds its own block to
-`constants.ts` and its own pure module under `src/game/`. This scaffold is
-movement + iso camera + persistence shape + a placeholder render only.
+## Roadmap
+See `plan/roadmap.md`.
