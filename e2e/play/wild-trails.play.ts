@@ -73,6 +73,17 @@ function wayTo(seen: Seen, place: { x: number; y: number }) {
   return { far, x: (dx * cos - dy * sin) / far, y: (dx * sin + dy * cos) / far };
 }
 
+/** The shop opens by itself when the player walks into it. Leaves any open panel by its own Close button. */
+async function leavePanel(page: Page, recorder: PlayRecorder): Promise<boolean> {
+  if (!(await page.evaluate(() => document.body.classList.contains('modal-open')))) return false;
+  await page.waitForTimeout(500);
+  await recorder.shot('a panel that opened on the way');
+  recorder.saw('walked into a panel, and closed it');
+  await page.getByRole('button', { name: 'Close', exact: true }).filter({ visible: true }).first().click();
+  await page.waitForFunction(() => !document.body.classList.contains('modal-open'));
+  return true;
+}
+
 const found = (page: Page) =>
   page.evaluate(() => {
     const journal = JSON.parse(localStorage.getItem('wild-trails:journal') ?? '{}') as { species?: Record<string, unknown> };
@@ -85,7 +96,7 @@ const players = [
     device: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
     hands: thumb,
     sneaks: true,
-    press: (page: Page) => page.locator('.action-catch').tap(),
+    press: (page: Page) => page.locator('.action-catch').tap({ timeout: 3000 }),
   },
   {
     // A small window, because the scene is drawn in software here and a large one leaves few frames to play by
@@ -129,6 +140,10 @@ for (const player of players) {
         let targetSince = 0;
         let tries = 0;
         while (Date.now() < until) {
+          if (await leavePanel(page, recorder)) {
+            targetSince = 0;
+            continue;
+          }
           const seen = await look(page);
           const near = seen.animals.map((animal) => ({ animal, way: wayTo(seen, animal) })).sort((a, b) => a.way.far - b.way.far);
           const next = near.find(({ animal }) => animal.species !== target || Date.now() - targetSince < PATIENCE_MS) ?? near[0];
@@ -144,7 +159,13 @@ for (const player of players) {
           if (await catchButton.evaluate((button) => !button.classList.contains('disabled'))) {
             await walk(0, 0, 0);
             if (tries === 0) await recorder.shot(`about to catch a ${next.animal.species}`);
-            await player.press(page);
+            try {
+              await player.press(page);
+            } catch (error) {
+              // The last step can still end in the shop, which then lies over the button
+              if (await leavePanel(page, recorder)) continue;
+              throw error;
+            }
             tries++;
             await page.waitForTimeout(600);
             if (tries === 1) await recorder.shot('the first try');
@@ -158,6 +179,8 @@ for (const player of players) {
           await page.waitForTimeout(STEP_MS);
         }
         await walk(0, 0, 0);
+        await page.waitForTimeout(300);
+        await leavePanel(page, recorder);
         await recorder.shot('after a minute');
         const species = await found(page);
         facts['tries to catch'] = tries;
