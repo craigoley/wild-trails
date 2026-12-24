@@ -381,7 +381,7 @@ body.modal-open .touch-stick-thumb {
 }
 body.find-card-open .hud-result,
 body.find-card-open .hud-bait-notice {
-  visibility: hidden; /* it comes back with the time it had left */
+  visibility: hidden; /* the card says it already */
 }
 @keyframes find-card-in {
   from { transform: translate(-50%, 14px) scale(0.94); }
