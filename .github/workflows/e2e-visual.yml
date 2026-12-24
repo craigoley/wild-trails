@@ -6,9 +6,8 @@ name: E2E visual (L2)
 # CI (and a local `docker run` of the SAME image) produce ONE matching baseline set. See
 # e2e/README.md for how to seed/update the baselines.
 #
-# It is NON-BLOCKING (continue-on-error) until the Linux baselines are seeded + the gate is
-# activated (flip continue-on-error off). It does NOT run on PRs (nightly + manual) so a
-# missing baseline never red-flags a PR.
+# It does NOT run on PRs (nightly + manual). A failing nightly run is red and opens one issue; a
+# later passing run closes it. Do not add continue-on-error: it hid a browser that never started for almost five months.
 #
 # SEEDING (the "one-time container run"): dispatch this workflow with `update_snapshots=true`
 # against the target branch — it regenerates the baselines IN THIS CONTAINER (the environment
@@ -33,17 +32,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The container must hold the browser that the installed @playwright/test asks for. Reading the version from the lockfile
+  # keeps the two together: a fixed tag stayed at 1.61.0 while Dependabot moved the package on, so no scene ran from August to December 2026.
+  playwright-version:
+    name: Read the Playwright version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: read
+        run: echo "version=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
   visual:
     name: Visual regression (pinned container)
+    needs: playwright-version
     runs-on: ubuntu-latest
-    # MUST match the installed @playwright/test version so the bundled browser + render match.
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
-    # Non-blocking until the baselines are seeded AND the gate is activated (see the header).
-    continue-on-error: true
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - run: npm ci
 
@@ -54,7 +64,7 @@ jobs:
 
       # Always surface the result (the report on a diff; the freshly-seeded baselines for review).
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-visual-report
           path: |
@@ -65,7 +75,7 @@ jobs:
 
       - name: Upload seeded baselines for review
         if: ${{ inputs.update_snapshots }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: l2-visual-baselines
           path: e2e/**/*.png
@@ -87,3 +97,21 @@ jobs:
             git commit -m "test: seed L2 visual baselines (in-container, from ${GITHUB_SHA})"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+
+  report:
+    name: Open or close the visual issue
+    needs: visual
+    if: always() && github.event_name == 'schedule' && needs.visual.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.visual.result }}
+        run: |
+          echo "The nightly visual check ended with: $RESULT. The run's artifact playwright-visual-report holds each diff. If the change was intended, seed new baselines as e2e/README.md says." |
+            scripts/report-issue.sh "$([[ "$RESULT" == success ]] && echo true || echo false)" "Nightly visual check failing"

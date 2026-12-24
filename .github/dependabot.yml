@@ -33,15 +33,18 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
-      # Order matters — a package lands in the FIRST matching group.
+      # Order matters — a package lands in the FIRST matching group. A major gets
+      # its own PR, so it cannot hold back the minor and patch updates.
       # @types/* are dev-deps too, so they must come before dev-tooling.
       type-definitions:
         patterns:
           - "@types/*"
+        update-types: ["minor", "patch"]
       dev-tooling:
         dependency-type: "development"
         patterns:
           - "*"
+        update-types: ["minor", "patch"]
       # Production deps (e.g. three) are intentionally NOT grouped — each gets
       # its own PR so a runtime bump can be reviewed against its impact.
 
@@ -57,7 +60,7 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/New_York"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
     labels:
       - "dependencies"
       - "ci"
@@ -67,3 +70,4 @@ updates:
       actions:
         patterns:
           - "*"
+        update-types: ["minor", "patch"]

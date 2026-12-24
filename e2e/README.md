@@ -69,12 +69,12 @@ gh workflow run e2e-visual.yml --ref <your-branch> -f update_snapshots=true
 
 It runs `--update-snapshots` in the container, uploads the baselines as the `l2-visual-baselines`
 artifact for review, and commits them back under `e2e/visual.spec.ts-snapshots/`. (With local
-Docker the equivalent is `docker run … mcr.microsoft.com/playwright:v1.61.0-noble sh -c "npm ci &&
-npm run test:e2e:visual -- --update-snapshots"` + commit — same image, same bytes.)
+Docker the equivalent is `docker run … mcr.microsoft.com/playwright:v<version>-noble sh -c "npm ci &&
+npm run test:e2e:visual -- --update-snapshots"` + commit — same image, same bytes.
+`<version>` is the installed `@playwright/test` version; the workflow reads it from `package-lock.json`.)
 
 **Prove no-flake by dispatching once more *without* `update_snapshots`** — it diffs the committed
-baselines in-container and must pass. Then flip `continue-on-error: false` in `e2e-visual.yml` to
-make it a real gate. Never commit a host screenshot.
+baselines in-container and must pass. A failing nightly run is red and opens one issue. Never commit a host screenshot.
 
 ⚠️ **Capture determinism** (why a frozen scene is byte-stable): `?freeze` skips the title splash +
 onboarding and **snaps the camera** to the player (the follow eases exponentially and never settles
