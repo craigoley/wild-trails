@@ -368,13 +368,31 @@ export function loadJournal(): Journal {
   }
 }
 
+/** True when the stored text is a journal that a NEWER build wrote. Text that does not parse is not one. */
+function isFromNewerBuild(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const stored: unknown = JSON.parse(raw);
+    if (typeof stored !== 'object' || stored === null) return false;
+    const version = (stored as Record<string, unknown>).schemaVersion;
+    return typeof version === 'number' && version > JOURNAL_SCHEMA_VERSION;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Persist the journal. A private-mode / quota failure is swallowed (a no-op) so
  * the game keeps running with the in-memory journal — a failed save must NEVER
  * crash the game.
+ *
+ * It also SKIPS the write when the stored journal comes from a newer build. After a rollback, or in a tab that still
+ * runs the old build, this build can't read that journal and plays on with an empty one in memory. Writing that one
+ * would erase everything the player has found.
  */
 export function saveJournal(journal: Journal): void {
   try {
+    if (isFromNewerBuild(localStorage.getItem(STORAGE_KEY))) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(journal));
   } catch {
     // Private-mode / quota failure: keep running with the in-memory journal.
