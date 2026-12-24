@@ -25,6 +25,7 @@ import {
   IcosahedronGeometry,
   Group,
   InstancedMesh,
+  type LineBasicMaterial,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -117,9 +118,9 @@ export function gradedGround(base: number, season: Season, thriving: number): nu
   return warmthGrade(seasonalGrade(base, season), thriving);
 }
 
-/** The season a biome's ground shows. Where winter never comes (SNOW_BIOMES false: cave, desert, savanna) it keeps its summer look. */
+/** The season a biome's ground shows. A land without our four seasons (SNOW_BIOMES false: cave, desert, savanna) keeps its summer look. */
 export function groundSeason(id: BiomeId, season: Season): Season {
-  return season === 'winter' && SNOW_BIOMES[id] === false ? 'summer' : season;
+  return SNOW_BIOMES[id] === false ? 'summer' : season;
 }
 
 /**
@@ -153,6 +154,8 @@ export class WorldRenderer {
   /** §4.3 TL1 — per-biome "thriving" 0..1 (the warmth grade input). Set by `setThriving` from
    *  the journal; defaults to 0 (the muted baseline) until the first update. Cosmetic only. */
   private thriving: Record<string, number> = {};
+  /** The ground grid's lines, coloured by season. */
+  private gridMat?: LineBasicMaterial;
   /** §4.6 D1a — the current real-world season (the re-grade input). Defaults to 'summer' (the
    *  identity grade) until `setSeason`; the boundary sets it from the real date / the ?season= hook. */
   private season: Season = 'summer';
@@ -233,6 +236,7 @@ export class WorldRenderer {
     for (const [id, { mat, base }] of this.groundMats) {
       mat.color.setHex(gradedGround(base, groundSeason(id, season), this.thriving[id] ?? 0));
     }
+    this.gridMat?.color.setHex(SEASONAL.gridLine[season]);
     for (const snow of this.snowOverlays) snow.visible = season === 'winter';
     // §4.6 D1c-i — re-dress the cover/flora: re-tint the foliage (the proven seasonalGrade, in place),
     // and toggle the seasonal accents. ⚠️ summer = identity → props return to today's look (baselines
@@ -847,7 +851,9 @@ export class WorldRenderer {
       maxY = Math.max(maxY, r.maxY);
     }
     const span = Math.max(maxX - minX, maxY - minY);
-    const grid = new GridHelper(span, Math.round(span), PALETTE.groundLine, PALETTE.groundLine);
+    const grid = new GridHelper(span, Math.round(span), 0xffffff, 0xffffff); // white, so the material alone colours the lines
+    this.gridMat = grid.material;
+    this.gridMat.color.setHex(SEASONAL.gridLine[this.season]);
     grid.position.set((minX + maxX) / 2, 0, (minY + maxY) / 2);
     this.group.add(grid);
   }

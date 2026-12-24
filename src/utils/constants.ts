@@ -179,11 +179,18 @@ export const SEASONAL = {
     spring: { tint: 0xbff29a, tintAmount: 0.1, satScale: 1.06 },
     // ⚠️ summer: the IDENTITY — no tint, no sat change (today's look; baselines don't move).
     summer: { tint: 0xffffff, tintAmount: 0.0, satScale: 1.0 },
-    // autumn: toward gold/amber, warm + slightly muted.
-    autumn: { tint: 0xd6912e, tintAmount: 0.22, satScale: 0.93 },
+    // autumn: a light harvest gold. It has to be light: most of the cast is brown, and vanishes into a dark amber.
+    autumn: { tint: 0xffc94d, tintAmount: 0.55, satScale: 1.0 },
     // winter: cool + lightened toward a blue snow shade. The blue is what sets it off from the cast: dark animals stand
     // out by lightness, and the white ones (gull, snow bunting) by colour.
     winter: { tint: 0xa9cbee, tintAmount: 0.4, satScale: 0.9 },
+  },
+  /** The faint ground grid. Autumn has its own lines, a little darker than its gold; the summer green would cut across it. */
+  gridLine: {
+    spring: PALETTE.groundLine,
+    summer: PALETTE.groundLine,
+    autumn: 0x71602c,
+    winter: PALETTE.groundLine,
   },
   /** The winter SNOW overlay — a translucent white plane over a snow-opt-in biome's ground (the
    *  established fog-veil pattern). Just above the ground, and drawn BEFORE the player and the animals. */
@@ -195,8 +202,8 @@ export const SEASONAL = {
   },
 } as const;
 
-/** §4.6 D1a — which biomes get the winter SNOW overlay (per-biome opt-in). `false` means that winter never comes here:
- *  the ground also skips the winter grade, so warm sand stays warm. The Cave is underground →
+/** §4.6 D1a — which biomes get the winter SNOW overlay (per-biome opt-in). `false` means a land without our four
+ *  seasons: its ground also keeps its own colour all year. The Cave is underground →
  *  never snows; every surface biome does. A future tuning knob (e.g. the coast lighter) is a data edit. */
 export const SNOW_BIOMES: Partial<Record<BiomeId, boolean>> = {
   meadow: true,
