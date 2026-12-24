@@ -29,3 +29,6 @@ playwright/.cache
 *.njsproj
 *.sln
 *.sw?
+
+# What the last `npm run play` saw
+/play-report/

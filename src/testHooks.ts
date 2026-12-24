@@ -66,6 +66,21 @@ export function applyTestScene(game: GameState): void {
   }
 }
 
+/** ?debug=1 — lets the player in e2e/play see what a person sees on the canvas: where they stand and which
+ *  animals are about. Read-only, and it costs a frame nothing: the page is only read when the player asks. */
+export function mirrorForPlayer(game: GameState): void {
+  if (params().get('debug') !== '1') return;
+  (window as unknown as { __wildTrails?: () => unknown }).__wildTrails = () => ({
+    player: { x: game.player.x, y: game.player.y },
+    biome: game.currentBiome,
+    season: game.season,
+    dayPhase: game.dayPhase,
+    animals: game.animals
+      .filter((animal) => animal.active)
+      .map(({ species, x, y, aiState }) => ({ species, x, y, aiState })),
+  });
+}
+
 /** Signal the first rendered frame (Playwright waits on `window.__renderReady` /
  *  `#app[data-ready="1"]` before capturing). Idempotent. */
 export function signalRenderReady(app: HTMLElement): void {
