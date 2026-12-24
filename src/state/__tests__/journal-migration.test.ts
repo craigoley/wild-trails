@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createJournal, JOURNAL_SCHEMA_VERSION, migrate } from '../Journal';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createJournal, JOURNAL_SCHEMA_VERSION, migrate, saveJournal } from '../Journal';
 import { BAIT } from '../../utils/constants';
 
 /**
@@ -167,5 +167,42 @@ describe('Journal — corrupt / off-version resets to a fresh store (no throw)',
     expect(out.missions.broken).toBeUndefined();
     expect(out.rankPoints).toBe(0);
     expect(out.unlockedBiomes).toEqual(['woodland']);
+  });
+});
+
+/** What is in storage under the journal's key after a save. */
+function saveOver(stored: string | null): { before: string | null; after: string | null } {
+  const KEY = 'wild-trails:journal';
+  const store = new Map<string, string>();
+  if (stored !== null) store.set(KEY, stored);
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+  });
+  saveJournal(createJournal());
+  return { before: stored, after: store.get(KEY) ?? null };
+}
+
+describe('Journal — saving over what is already stored', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const written = JSON.stringify(createJournal());
+
+  it('WILDTRAILS-T1 a newer stored journal survives a save from an older build', () => {
+    const newer = JSON.stringify({ schemaVersion: JOURNAL_SCHEMA_VERSION + 1, species: { rabbit: { caught: true } }, more: 1 });
+    const { before, after } = saveOver(newer);
+    expect(after).toBe(before);
+  });
+
+  it('WILDTRAILS-T1 unreadable stored text is replaced by a save', () => {
+    for (const text of ['{ not json', '', 'null', '42', '"text"', '{"schemaVersion":"99"}']) {
+      expect(saveOver(text).after, text).toBe(written);
+    }
+  });
+
+  it('WILDTRAILS-T1 a stored journal of this version or an older one is saved over', () => {
+    expect(saveOver(null).after).toBe(written);
+    for (let version = 1; version <= JOURNAL_SCHEMA_VERSION; version++) {
+      expect(saveOver(JSON.stringify({ schemaVersion: version, species: {} })).after, `v${version}`).toBe(written);
+    }
   });
 });

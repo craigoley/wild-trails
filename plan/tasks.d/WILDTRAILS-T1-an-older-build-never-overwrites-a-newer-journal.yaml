@@ -2,7 +2,7 @@
   title: "journal: an older build never overwrites a newer saved journal"
   repo: wild-trails
   type: implement
-  status: queued
+  status: merged
   attempts: 0
   origin: operator
   verify: auto
