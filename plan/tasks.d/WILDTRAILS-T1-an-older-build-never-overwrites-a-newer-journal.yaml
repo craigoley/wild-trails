@@ -1,0 +1,33 @@
+- id: WILDTRAILS-T1
+  title: "journal: an older build never overwrites a newer saved journal"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  priority: 1
+  files:
+    - src/state/Journal.ts
+    - src/state/__tests__/journal-migration.test.ts
+  design: |
+    When the stored journal has a schemaVersion above JOURNAL_SCHEMA_VERSION, migrate() returns an empty journal and the
+    next autosave writes that empty journal over the real one. This happens after a rollback, or in a tab that still runs
+    the old build. Checked on main 780a1d4 in Chromium: a stored version 8 was replaced by an empty version 7.
+    1. In saveJournal, read the stored text first. If it parses to an object whose schemaVersion is a number above
+       JOURNAL_SCHEMA_VERSION, return without writing. If it is absent or does not parse, write as today.
+    2. loadJournal and migrate stay as they are: the old build plays on with a fresh journal in memory.
+    3. Keep everything inside the existing try/catch, so blocked storage still never throws.
+    4. Say in the doc comment of saveJournal why it can skip a write.
+    Do not bump the schema version.
+    INVARIANT same-version-saves: a journal of the current or an older version is saved as before.
+  acceptance:
+    - claim: "A stored journal of a newer version is still there, unchanged, after an older build saves."
+      proof: "unit test: WILDTRAILS-T1 a newer stored journal survives a save from an older build"
+    - claim: "Stored text that is not a journal does not stop a save."
+      proof: "unit test: WILDTRAILS-T1 unreadable stored text is replaced by a save"
+    - claim: "invariant:same-version-saves a journal of the current or an older version is saved as before."
+      proof: "unit test: WILDTRAILS-T1 a stored journal of this version or an older one is saved over"
+  rationale: |
+    Roadmap goal 1 (decided): the journal is never lost.
+    Settled by lookup: who writes the journal? -> only saveJournal, through createAutosaver (src/main.ts, src/state/Journal.ts).
