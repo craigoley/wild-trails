@@ -67,8 +67,16 @@ value). Seeding runs **in GitHub Actions** (the exact image the gate uses) — d
 gh workflow run e2e-visual.yml --ref <your-branch> -f update_snapshots=true
 ```
 
-It runs `--update-snapshots` in the container, uploads the baselines as the `l2-visual-baselines`
-artifact for review, and commits them back under `e2e/visual.spec.ts-snapshots/`. (With local
+It runs `--update-snapshots` in the container and uploads the baselines as the `l2-visual-baselines`
+artifact. When the run is done, look at the pictures and commit them yourself:
+
+```sh
+gh run download <run-id> -n l2-visual-baselines -D e2e   # or the artifact's zip, unpacked into e2e/
+git add e2e/visual.spec.ts-snapshots && git commit -m "test: update the visual baselines"
+```
+
+The workflow does not push them. GitHub holds every check on a commit that a workflow pushes to a
+pull request until a person approves the run. (With local
 Docker the equivalent is `docker run … mcr.microsoft.com/playwright:v<version>-noble sh -c "npm ci &&
 npm run test:e2e:visual -- --update-snapshots"` + commit — same image, same bytes.
 `<version>` is the installed `@playwright/test` version; the workflow reads it from `package-lock.json`.)
