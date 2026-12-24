@@ -46,6 +46,15 @@ tests needed — game logic is pure. The iso input-mapping regression (pressing
 "up" must project straight up the screen under the 45° yaw) is pinned in
 `player.test.ts` by projecting velocity through the real camera basis — keep it.
 
+## Playing the game
+`npm run play` plays the built game in a real browser, by touch and by keyboard, and
+writes what it saw to `play-report/`: `report.json` and pictures. It walks up to animals,
+tries to catch them, opens every panel and reloads. It takes about two and a half minutes.
+Run it when a change touches how the game looks or plays, and look at the pictures.
+`play.yml` runs the same on GitHub for every change to the game, and the fleet can start
+it there at any time. It is not a required check. The scene is drawn in software there, so
+its frame times say nothing about how smooth the game is.
+
 ## Deployment
 Vercel auto-deploys on merge to main. Framework preset: Vite. No server routes,
 no API endpoints — static client app. The `wild-trails.vercel.app` subdomain is

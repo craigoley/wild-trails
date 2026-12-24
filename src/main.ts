@@ -19,7 +19,7 @@
 
 import './style.css';
 import { createGameState, update } from './game/GameState';
-import { readTestSeed, readTestSeason, isFrozen, applyTestScene, signalRenderReady } from './testHooks';
+import { readTestSeed, readTestSeason, isFrozen, applyTestScene, mirrorForPlayer, signalRenderReady } from './testHooks';
 import { seasonOf } from './game/Season';
 import { Controls } from './input/Controls';
 import { SceneManager } from './rendering/SceneManager';
@@ -111,6 +111,7 @@ game.tool = journal.activeTool;
 // L2 deterministic-scene setup (no-op in normal play) — BEFORE the renderer builds, so
 // e.g. ?unlock=all opens biomes and the world renders without the locked-region fog.
 applyTestScene(game);
+mirrorForPlayer(game); // ?debug=1 only
 
 // §4.6 D1a — the real-world SEASON (the seasonal re-grade input). Read the impure date HERE at the
 // boundary (like the Date.now() boot seed) so the sim stays pure; the pure layer reads game.season.
