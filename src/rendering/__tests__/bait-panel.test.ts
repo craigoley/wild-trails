@@ -67,3 +67,15 @@ describe('BaitPanel — rows, selection, and the research gate', () => {
     expect(p.isOpen()).toBe(false); // auto-closes so the next tap deploys
   });
 });
+
+describe('BaitPanel — by keyboard and screen reader', () => {
+  it('WILDTRAILS-T3 a bait row answers a click with no pointer press', () => {
+    const onSelect = vi.fn();
+    const p = new BaitPanel(document.body, onSelect);
+    p.refresh(createBaitState(), () => true);
+    p.setOpen(true);
+    document.querySelectorAll<HTMLButtonElement>('.bait-select-row')[1].click();
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(1);
+    expect(p.isOpen()).toBe(false);
+  });
+});

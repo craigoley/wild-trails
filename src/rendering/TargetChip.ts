@@ -7,12 +7,13 @@
  * (the per-frame `is-near` toggle is idempotent + cheap — no per-frame DOM churn, no alloc).
  */
 
+import { onPress } from '../utils/press';
 import { SPECIES } from '../utils/constants';
 import { speciesThumbHtml } from './speciesPortrait';
 import type { CatchTarget } from '../game/catchTarget';
 
 export class TargetChip {
-  private readonly el: HTMLDivElement;
+  private readonly el: HTMLButtonElement;
   private sig = '';
   /** §chip-detail — the tap handler (opens the detail sheet). The chip is `pointer-events: auto` (CSS),
    *  so a touch TARGETS the chip — the canvas-only roam guard (isRoamTouchTarget) skips it, so the tap
@@ -20,15 +21,12 @@ export class TargetChip {
   private onTap: () => void = () => {};
 
   constructor(container: HTMLElement) {
-    this.el = document.createElement('div');
+    this.el = document.createElement('button');
     this.el.className = 'hud-target';
     this.el.style.display = 'none';
-    this.el.setAttribute('role', 'button');
     this.el.setAttribute('aria-label', 'Show target details');
-    // pointerdown (immediate on touch, matches the action buttons); stopPropagation mirrors the button
-    // pattern (the roam handler already ignores a non-canvas target — this is belt-and-braces).
-    this.el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    // stopPropagation mirrors the button pattern (the roam handler already ignores a non-canvas target — this is belt-and-braces).
+    onPress(this.el, () => {
       this.onTap();
     });
     this.el.addEventListener('touchstart', (e) => e.stopPropagation());

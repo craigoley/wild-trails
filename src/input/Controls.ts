@@ -14,6 +14,7 @@
  * one press = one action.
  */
 
+import { onPress } from '../utils/press';
 import {
   ACTION_KEYS,
   baitIndexForKey,
@@ -55,6 +56,11 @@ export function isRoamTouchTarget(target: EventTarget | null): boolean {
 export function prefersTouch(): boolean {
   if (typeof window.matchMedia === 'function') return window.matchMedia('(pointer: coarse)').matches;
   return 'ontouchstart' in window;
+}
+
+/** Whether a key went to a button that has the focus. */
+function isButton(target: EventTarget | null): boolean {
+  return target instanceof HTMLButtonElement;
 }
 
 export class Controls {
@@ -206,10 +212,7 @@ export class Controls {
     const btn = document.createElement('button');
     btn.className = `action-btn ${className}`;
     btn.textContent = label;
-    // pointerdown (not click) so it fires immediately on touch; preventDefault
-    // stops the synthetic double-tap / focus-scroll.
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    onPress(btn, () => {
       fire();
     });
     btn.addEventListener('touchstart', (e) => e.stopPropagation());
@@ -261,6 +264,7 @@ export class Controls {
     this.pressed.add(k);
     this.syncKeyAxes();
     if (!fresh) return;
+    if ((k === ' ' || k === 'enter') && isButton(e.target)) return; // the browser presses the focused button
     if (includes(ACTION_KEYS.catch, k)) {
       e.preventDefault();
       this.intent.catchPressed = true;

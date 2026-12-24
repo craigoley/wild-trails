@@ -108,3 +108,23 @@ describe('ShopPanel — rows, balance, and button states', () => {
     expect(document.querySelector('.shop-balance')!.textContent).toContain(String(10 - SHOP.baitPrice)); // re-rendered
   });
 });
+
+describe('ShopPanel — one press, one purchase', () => {
+  const row = () => document.querySelector<HTMLButtonElement>('.shop-row .shop-buy')!;
+
+  it('WILDTRAILS-T3 one tap buys one bait', () => {
+    const j = createJournal();
+    addCredits(j, 1000);
+    const bait = createBaitState();
+    bait.counts[BAIT_ORDER[0]] = 0;
+    const onBuy = vi.fn();
+    new ShopPanel(document.body, onBuy, vi.fn()).refresh(j, bait);
+    fireDown(row());
+    // The purchase drew a new button in the same place, and the browser's click lands on that one.
+    row().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(bait.counts[BAIT_ORDER[0]]).toBe(1);
+    row().click(); // a key
+    expect(bait.counts[BAIT_ORDER[0]]).toBe(2);
+    expect(onBuy).toHaveBeenCalledTimes(2);
+  });
+});

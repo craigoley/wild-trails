@@ -5935,3 +5935,9 @@ export const ONBOARDING = {
     missions: 'Tap the flag to see what to do next.',
   },
 } as const;
+
+/** Buttons (see press.ts). A click this soon after the finger or mouse button lifts is the end of a tap that the button
+ *  has already answered. Browsers send it within about 300 ms. */
+export const PRESS = {
+  clickAfterTapMs: 500,
+} as const;

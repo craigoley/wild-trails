@@ -74,3 +74,12 @@ describe('Mission overlay — dismissable (the identical sibling bug)', () => {
     expect(p.isOpen()).toBe(false);
   });
 });
+
+describe('Close by keyboard and screen reader', () => {
+  it('WILDTRAILS-T2 the close button answers a click with no pointer press', () => {
+    const p = new JournalPanel(document.body);
+    p.setOpen(true);
+    document.querySelector<HTMLButtonElement>('.journal-overlay .overlay-close')!.click();
+    expect(p.isOpen()).toBe(false);
+  });
+});
