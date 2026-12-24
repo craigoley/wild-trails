@@ -28,6 +28,7 @@ import {
 import type { GameState } from '../game/GameState';
 import type { Encounter } from '../game/Encounter';
 import { buildAnimalModel, buildPlayerModel } from './models/builders';
+import { CatchNet } from './CatchNet';
 import { FlatCopies, groundLayer } from './groundLayers';
 import { NoticeMarks, modelTop, noticeOf } from './noticeMarks';
 import {
@@ -95,6 +96,7 @@ export class EntityRenderer {
   private readonly targetRing: Mesh;
   /** The dark ring under it, which the bright one fills while the animal settles. */
   private readonly targetTrack: Mesh;
+  private readonly net: CatchNet;
   /** A soft shadow under the player (the last one) and under every animal. */
   private readonly shadows: FlatCopies;
   private readonly shadowSize: Record<SpeciesId, { width: number; length: number }>;
@@ -138,6 +140,7 @@ export class EntityRenderer {
       this.shadowSize[id] = shadowSize(pool[0]);
     }
     this.notices = new NoticeMarks(scene);
+    this.net = new CatchNet(scene);
     this.playerShadow = shadowSize(this.player).width;
     const round = new CircleGeometry(1, SHADOW.corners);
     round.rotateX(-Math.PI / 2);
@@ -257,6 +260,13 @@ export class EntityRenderer {
       this.animalActivePrev[idx] = true;
       model.visible = true;
     }
+    if (enc) {
+      const a = state.animals[enc.animalIndex];
+      const size = this.shadowSize[a.species];
+      this.net.update(enc, lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha), Math.max(size.width, size.length), lx, lz);
+    } else {
+      this.net.update(null, 0, 0, 0, 0, 0);
+    }
     // Hide every unclaimed model in each species pool.
     for (const id of SPECIES_ORDER) {
       const pool = this.animalPools[id];
@@ -285,16 +295,16 @@ export class EntityRenderer {
   }
 
   /** Ring under the current target. It fills as the animal settles, pulses once it is full, and turns green over the
-   *  right bait. During a try it stays full. Driven entirely by game state. */
+   *  right bait. During a try the net is there instead. Driven entirely by game state. */
   private syncTargetRing(state: GameState, alpha: number): void {
     const idx = state.targetIndex;
-    if (idx < 0 || !state.animals[idx]?.active) {
+    if (idx < 0 || state.encounter || !state.animals[idx]?.active) {
       this.targetRing.visible = false;
       this.targetTrack.visible = false;
       return;
     }
     const a = state.animals[idx];
-    const full = state.encounter !== null || state.settled >= 1;
+    const full = state.settled >= 1;
     const pulse = full ? 1 + Math.sin(state.timeSec * Math.PI * 2 * CATCH_FX.ringPulseHz) * CATCH_FX.ringPulseAmp : 1;
     const x = lerp(a.prevX, a.x, alpha);
     const z = lerp(a.prevY, a.y, alpha);
@@ -302,7 +312,7 @@ export class EntityRenderer {
     this.targetTrack.visible = true;
     this.targetRing.position.set(x, CATCH_FX.ringY + RING_GAP, z);
     this.targetRing.scale.set(pulse, pulse, pulse);
-    this.targetRing.geometry.setDrawRange(0, ringSteps(full ? 1 : state.settled) * INDICES_PER_STEP);
+    this.targetRing.geometry.setDrawRange(0, ringSteps(state.settled) * INDICES_PER_STEP);
     this.targetRingMat.color.setHex(state.targetBaited ? PALETTE.targetBaited : PALETTE.targetArmed);
     this.targetRing.visible = true;
   }

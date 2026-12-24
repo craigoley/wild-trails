@@ -67,6 +67,7 @@ body.modal-open .action-btn,
 body.modal-open .bait-hint,
 body.modal-open .hud-hidden,
 body.modal-open .hud-target,
+body.modal-open .find-card,
 body.modal-open .touch-stick-base,
 body.modal-open .touch-stick-thumb {
   display: none;
@@ -335,12 +336,71 @@ body.modal-open .touch-stick-thumb {
   padding: 14px 24px;
 }
 
+/* The card for an animal that is new in the journal. It takes no touches: the game goes on under it. */
+.find-card {
+  position: fixed;
+  top: calc(18% + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(380px, 90vw);
+  box-sizing: border-box;
+  padding: 12px 16px 12px 12px;
+  border-radius: 16px;
+  background: rgba(14, 28, 20, 0.92);
+  border: 1px solid rgba(255, 207, 107, 0.6);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  color: #f3efe6;
+  pointer-events: none;
+  animation: find-card-in 0.35s ease-out;
+}
+.find-card .species-thumb {
+  width: 72px;
+  height: 72px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+.find-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.find-card-new {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffcf6b;
+}
+.find-card-name {
+  font-size: 18px;
+}
+.find-card-fact {
+  font-size: 13px;
+  line-height: 1.35;
+}
+body.find-card-open .hud-result,
+body.find-card-open .hud-banner,
+body.find-card-open .hud-bait-notice {
+  visibility: hidden; /* it comes back with the time it had left */
+}
+@keyframes find-card-in {
+  from { transform: translate(-50%, 14px) scale(0.94); }
+}
+@media (max-width: 600px) {
+  .find-card { top: 262px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .find-card { animation: none; }
+}
+
 /* The big result flash — centred, fades via inline opacity from the HUD. */
 .hud-result {
   position: fixed;
   top: 38%;
   left: 50%;
   transform: translate(-50%, -50%);
+  white-space: nowrap;
   font-size: 34px;
   font-weight: 800;
   letter-spacing: 0.03em;
