@@ -5,7 +5,7 @@ import css from '../../style.css?raw';
  * Text on the play screen lies over the game world, and the winter meadow is pale. Each rule must bring its own backing:
  * this lays the backing over that ground, lays the text over both, and computes the WCAG contrast.
  */
-const WINTER_MEADOW: Rgb = [153, 163, 167]; // read from a screenshot of the live game, December 2026
+const WINTER_MEADOW: Rgb = [177, 192, 207]; // the palest winter ground (the coast), read from the rendered game
 
 type Rgb = [number, number, number];
 

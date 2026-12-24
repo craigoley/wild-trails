@@ -19,6 +19,7 @@ import {
   CircleGeometry,
   Color,
   ConeGeometry,
+  CustomBlending,
   CylinderGeometry,
   GridHelper,
   IcosahedronGeometry,
@@ -28,6 +29,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   SphereGeometry,
   type Scene,
@@ -114,6 +117,27 @@ export function gradedGround(base: number, season: Season, thriving: number): nu
   return warmthGrade(seasonalGrade(base, season), thriving);
 }
 
+/** The season a biome's ground shows. Where winter never comes (SNOW_BIOMES false: cave, desert, savanna) it keeps its summer look. */
+export function groundSeason(id: BiomeId, season: Season): Season {
+  return season === 'winter' && SNOW_BIOMES[id] === false ? 'summer' : season;
+}
+
+/**
+ * The snow's material. three draws every `transparent` material after every opaque one, and the player and the animals are
+ * opaque, so a transparent snow plane was painted over them and washed them out. Custom blending blends the same way but
+ * keeps the plane in the opaque pass, where `renderOrder` puts it under them.
+ */
+export function snowMaterial(): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    color: SEASONAL.snow.color,
+    opacity: SEASONAL.snow.opacity,
+    blending: CustomBlending,
+    blendSrcAlpha: OneFactor, // keep the canvas itself opaque
+    blendDstAlpha: OneMinusSrcAlphaFactor,
+    depthWrite: false,
+  });
+}
+
 const rectW = (r: Rect): number => r.maxX - r.minX;
 const rectH = (r: Rect): number => r.maxY - r.minY;
 const rectCX = (r: Rect): number => (r.minX + r.maxX) / 2;
@@ -134,7 +158,7 @@ export class WorldRenderer {
   private season: Season = 'summer';
   /** Unlocked biomes' ground materials + base colours, so `setThriving` / `setSeason` can re-grade
    *  them in place (no rebuild) when thriving or the season changes. */
-  private readonly groundMats = new Map<string, { mat: MeshStandardMaterial; base: number }>();
+  private readonly groundMats = new Map<BiomeId, { mat: MeshStandardMaterial; base: number }>();
   /** §4.6 D1a — the winter SNOW overlay planes (one per unlocked snow-opt-in biome), built in
    *  rebuildDynamic and toggled visible by `setSeason` (visible only in winter). */
   private snowOverlays: Mesh[] = [];
@@ -193,7 +217,7 @@ export class WorldRenderer {
   setThriving(thriving: Record<string, number>): void {
     this.thriving = thriving;
     for (const [id, { mat, base }] of this.groundMats) {
-      mat.color.setHex(gradedGround(base, this.season, thriving[id] ?? 0));
+      mat.color.setHex(gradedGround(base, groundSeason(id, this.season), thriving[id] ?? 0));
     }
   }
 
@@ -207,7 +231,7 @@ export class WorldRenderer {
   setSeason(season: Season): void {
     this.season = season;
     for (const [id, { mat, base }] of this.groundMats) {
-      mat.color.setHex(gradedGround(base, season, this.thriving[id] ?? 0));
+      mat.color.setHex(gradedGround(base, groundSeason(id, season), this.thriving[id] ?? 0));
     }
     for (const snow of this.snowOverlays) snow.visible = season === 'winter';
     // §4.6 D1c-i — re-dress the cover/flora: re-tint the foliage (the proven seasonalGrade, in place),
@@ -240,7 +264,7 @@ export class WorldRenderer {
       // Ground plane. Locked biomes are darkened (out of reach); UNLOCKED biomes carry the §4.3
       // warmth grade (muted when unstudied -> rich as it thrives) — a sibling to the locked dim.
       const color = biome.unlocked
-        ? gradedGround(biome.def.color, this.season, this.thriving[id] ?? 0)
+        ? gradedGround(biome.def.color, groundSeason(id, this.season), this.thriving[id] ?? 0)
         : dim(biome.def.color, BIOME_RENDER.lockedDim);
       const groundMat = new MeshStandardMaterial({ color, roughness: 1 });
       const ground = new Mesh(new PlaneGeometry(rectW(r), rectH(r)), groundMat);
@@ -254,13 +278,9 @@ export class WorldRenderer {
       if (biome.unlocked && SNOW_BIOMES[id]) {
         const snow = new Mesh(
           new PlaneGeometry(rectW(r), rectH(r)),
-          new MeshBasicMaterial({
-            color: SEASONAL.snow.color,
-            transparent: true,
-            opacity: SEASONAL.snow.opacity,
-            depthWrite: false,
-          }),
+          snowMaterial(),
         );
+        snow.renderOrder = SEASONAL.snow.renderOrder;
         snow.rotation.x = -Math.PI / 2;
         snow.position.set(rectCX(r), SEASONAL.snow.y, rectCY(r));
         snow.visible = this.season === 'winter';
