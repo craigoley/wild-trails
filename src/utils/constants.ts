@@ -3961,7 +3961,7 @@ export const CATCH_NET = {
   sparkHeight: 1.3,
 } as const;
 
-/** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss (roadmap 6). */
+/** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss. */
 export const HAPTICS = { shake: [12], caught: [25, 45, 60], escaped: [70] } as const;
 
 /** How long a text stays up so that it can be read during play: a moment to notice it, and then a time for each word. */
