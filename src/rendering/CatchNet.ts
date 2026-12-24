@@ -109,9 +109,9 @@ export class CatchNet {
     this.sparks.visible = true;
     for (let i = 0; i < CATCH_NET.sparks; i++) {
       const turn = (i / CATCH_NET.sparks) * Math.PI * 2;
-      const reach = pose.sparks * CATCH_NET.sparkReach * (i % 2 === 0 ? 1 : 0.6);
+      const reach = pose.sparks * CATCH_NET.sparkReach * (i % 2 === 0 ? 1 : CATCH_NET.sparkShortReach);
       const s = 1 - pose.sparks;
-      this.matrix.makeScale(s, s, s).setPosition(x + Math.cos(turn) * reach, Math.sin(pose.sparks * Math.PI) * CATCH_NET.sparkHeight * (i % 3 === 0 ? 1 : 0.65), z + Math.sin(turn) * reach);
+      this.matrix.makeScale(s, s, s).setPosition(x + Math.cos(turn) * reach, Math.sin(pose.sparks * Math.PI) * CATCH_NET.sparkHeight * (i % 3 === 0 ? 1 : CATCH_NET.sparkLowHeight), z + Math.sin(turn) * reach);
       this.sparks.setMatrixAt(i, this.matrix);
     }
     this.sparks.instanceMatrix.needsUpdate = true;

@@ -3959,6 +3959,9 @@ export const CATCH_NET = {
   sparkSize: 0.085,
   sparkReach: 1.5,
   sparkHeight: 1.3,
+  /** Every second spark flies less far and most rise less high, as shares, so that the burst looks loose. */
+  sparkShortReach: 0.6,
+  sparkLowHeight: 0.65,
 } as const;
 
 /** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss. */
