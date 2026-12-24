@@ -11,6 +11,8 @@
   /* Behind every text and button on the play screen. The ground can be dark, bright or pale with snow, so the text brings
    * its own contrast (hud-contrast.test.ts holds it at 4.5 or more). */
   --hud-backing: rgba(8, 18, 12, 0.72);
+  /* The right edge of the left HUD column (the target chip) plus a margin: a hint banner on a wide screen stays right of it. */
+  --hud-left-clear: 176px;
 }
 
 * {
@@ -311,6 +313,12 @@ body.modal-open .touch-stick-thumb {
 @media (max-width: 600px) {
   .hud-banner {
     top: 262px;
+  }
+}
+/* On a wider screen it stays centred between the two HUD columns and a long hint wraps onto a second line. */
+@media (min-width: 601px) {
+  .hud-banner {
+    max-width: calc(100vw - 2 * var(--hud-left-clear));
   }
 }
 .banner-mission {

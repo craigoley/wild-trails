@@ -49,6 +49,20 @@ describe('play screen text over the winter meadow', () => {
     expect(contrast(text, box ?? text)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('WILDTRAILS-T16 a hint banner on a wide screen clears the left HUD column', () => {
+    const clear = Number(css.match(/\n {2}--hud-left-clear: (\d+)px;/)?.[1]);
+    expect(clear).toBeGreaterThan(0);
+    const rule = css.match(/@media \(min-width: 601px\) \{\s*\.hud-banner \{([^}]*)\}/)?.[1];
+    expect(rule, 'a wide-screen .hud-banner rule').toBeDefined();
+    expect(rule).toMatch(/max-width: calc\(100vw - 2 \* var\(--hud-left-clear\)\);/);
+    for (const screen of [601, 960, 1920]) {
+      const widest = screen - 2 * clear; // the banner at its widest, as the rule computes it
+      const left = (screen - widest) / 2; // left: 50% with translateX(-50%) centres it
+      expect(left, `${screen}px wide`).toBeGreaterThanOrEqual(clear);
+      expect(widest, `${screen}px wide`).toBeGreaterThan(0);
+    }
+  });
+
   it('WILDTRAILS-T8 a disabled button reaches 3 on the winter meadow', () => {
     expect(declared('.action-btn.disabled', 'opacity')).toBeUndefined();
     const ground = '.action-btn'; // the disabled rule keeps the button's own backing
