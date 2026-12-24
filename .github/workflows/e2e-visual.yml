@@ -11,8 +11,9 @@ name: E2E visual (L2)
 #
 # SEEDING (the "one-time container run"): dispatch this workflow with `update_snapshots=true`
 # against the target branch — it regenerates the baselines IN THIS CONTAINER (the environment
-# the gate runs in, so no false host/GPU diffs), uploads them as an artifact for review, and
-# commits them back to the branch. Re-use the same path for any future *intended* visual change.
+# the gate runs in, so no false host/GPU diffs) and uploads them as an artifact. You look at them and commit
+# them yourself; see e2e/README.md. The workflow does not push: GitHub holds every check on a commit that a
+# workflow pushes to a pull request until a person approves the run.
 
 on:
   schedule:
@@ -20,12 +21,12 @@ on:
   workflow_dispatch:
     inputs:
       update_snapshots:
-        description: 'Seed/refresh the visual baselines (--update-snapshots) and commit them back to the branch'
+        description: 'Seed/refresh the visual baselines (--update-snapshots) and upload them as an artifact'
         type: boolean
         default: false
 
 permissions:
-  contents: write # the seeding mode commits the regenerated baselines back to the branch
+  contents: read
 
 concurrency:
   group: e2e-visual-${{ github.ref }}
@@ -80,23 +81,6 @@ jobs:
           name: l2-visual-baselines
           path: e2e/**/*.png
           if-no-files-found: error
-
-      # Seeding mode only: commit the IN-CONTAINER baselines back to the triggering branch, so
-      # the committed set matches the gate's environment exactly. (GITHUB_TOKEN pushes do not
-      # re-trigger workflows, so this can't loop.)
-      - name: Commit baselines to the branch
-        if: ${{ inputs.update_snapshots }}
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE" # container runs git as a different uid
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A e2e
-          if git diff --cached --quiet; then
-            echo "No baseline changes to commit."
-          else
-            git commit -m "test: seed L2 visual baselines (in-container, from ${GITHUB_SHA})"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
 
   report:
     name: Open or close the visual issue
