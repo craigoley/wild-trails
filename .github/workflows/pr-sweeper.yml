@@ -87,6 +87,12 @@ jobs:
 
             author=$(echo "$pr" | jq -r .author.login)
             title=$(echo "$pr" | jq -r .title)
+            # The Remudero fleet reviews its own PRs, and this sweep would hand
+            # them to a review that merges. `gh pr list` names a bot `app/<app>`.
+            if [[ "$author" == "app/remudero-fleet" ]]; then
+              echo "#$n ($author, ${age_h}h): left to the fleet"
+              continue
+            fi
             merge_state=$(echo "$pr" | jq -r .mergeStateStatus)
             armed=$(echo "$pr" | jq -r 'if .autoMergeRequest then "yes" else "no" end')
             failing=$(echo "$pr" | jq -r '[.statusCheckRollup[]?

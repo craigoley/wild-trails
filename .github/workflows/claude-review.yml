@@ -106,16 +106,24 @@ jobs:
     # (`three`) bumps are still held for a human. See that file for the rationale.
     #
     # github-actions[bot] is skipped to prevent self-loops on Claude's push-backs.
+    #
+    # remudero-fleet[bot] PRs are SKIPPED on every path: the Remudero fleet
+    # reviews its own work, and during its trial here it must not merge
+    # anything. This job would merge for it. The two conditions below cover an
+    # opened PR and an `@claude` comment. A `workflow_dispatch` payload does not
+    # name the PR's author, so the first step reads it and stops the job.
     if: |
       (github.event_name == 'pull_request' &&
        github.event.pull_request.draft == false &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.event.pull_request.user.login != 'github-actions[bot]' &&
+       github.event.pull_request.user.login != 'remudero-fleet[bot]' &&
        !contains(github.event.pull_request.head.ref, 'claude-fix'))
       ||
       (github.event_name == 'issue_comment' &&
        github.event.issue.pull_request &&
+       github.event.issue.user.login != 'remudero-fleet[bot]' &&
        (github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER') &&
        contains(github.event.comment.body, '@claude'))
       ||
@@ -128,15 +136,29 @@ jobs:
       id-token: write
     timeout-minutes: 30
     steps:
-      - name: Check last commit author
+      - name: Check PR and last commit author
         id: check-author
-        if: github.event_name == 'pull_request'
         run: |
+          # REST names a bot author `<app>[bot]`; `gh pr view` says `app/<app>`.
+          PR_AUTHOR=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .user.login)
+          if [[ -z "$PR_AUTHOR" ]]; then
+            echo "::error::Could not read the author of PR #$PR_NUMBER."
+            exit 1
+          fi
+          if [[ "$PR_AUTHOR" == "remudero-fleet[bot]" ]]; then
+            echo "PR #$PR_NUMBER belongs to the Remudero fleet, which reviews its own work. Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # The action commits via ${{ github.token }} → author is
           # `github-actions[bot]`. If the workflow authored the last commit we
           # skip, so Claude's own push-backs don't re-trigger an endless loop.
-          AUTHOR=$(gh pr view ${{ github.event.pull_request.number }} \
-            --repo ${{ github.repository }} \
+          AUTHOR=$(gh pr view "$PR_NUMBER" \
+            --repo "$REPO" \
             --json commits --jq '.commits[-1].authors[0].login // ""')
           if [[ "$AUTHOR" == "github-actions[bot]" ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -145,12 +167,13 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number }}
 
-      - name: Exit if the workflow authored the last commit
+      - name: Say why the review is skipped
         if: steps.check-author.outputs.skip == 'true'
-        run: |
-          echo "Last commit was by github-actions[bot] (this workflow) — skipping to prevent loop."
-          exit 0
+        run: echo "The PR belongs to the Remudero fleet, or github-actions[bot] (this workflow) made its last commit."
 
       # Resolve the PR head SHA from the API at trigger time so the subsequent
       # checkout pins to an immutable commit instead of a mutable branch ref.
