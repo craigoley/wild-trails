@@ -6,7 +6,7 @@ import { createWorld } from '../../game/World';
 import { BIOMES, BIOME_ORDER, SEASONAL, SNOW_BIOMES, SPECIES, SPECIES_ORDER, type BiomeId, type Season } from '../../utils/constants';
 
 /**
- * Winter must not hide the animals. The snow plane was painted over the player and the animals, because three draws every
+ * A season must not hide the animals. The snow plane was painted over the player and the animals, because three draws every
  * transparent material after every opaque one, whatever the depth settings say. These pin the draw order and the colours.
  */
 const meshes = (root: Scene | ReturnType<typeof buildAnimalModel>): Mesh[] => {
@@ -36,15 +36,16 @@ function distance(a: Color, b: Color): number {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
-/** The ground a player sees in winter: the graded ground with the snow blended over it, as the canvas blends (in sRGB). */
-function winterGround(id: BiomeId): Color {
-  const ground = new Color(gradedGround(BIOMES[id].color, groundSeason(id, 'winter'), 0)).convertLinearToSRGB();
+/** The ground a player sees: the graded ground, in winter with the snow blended over it as the canvas blends (in sRGB). */
+function groundSeen(id: BiomeId, season: Season): Color {
+  const ground = new Color(gradedGround(BIOMES[id].color, groundSeason(id, season), 0));
+  if (season !== 'winter' || !SNOW_BIOMES[id]) return ground;
   const snow = new Color(SEASONAL.snow.color).convertLinearToSRGB();
-  return (SNOW_BIOMES[id] ? ground.lerp(snow, SEASONAL.snow.opacity) : ground).convertSRGBToLinear();
+  return ground.convertLinearToSRGB().lerp(snow, SEASONAL.snow.opacity).convertSRGBToLinear();
 }
 
-describe('winter snow', () => {
-  it('lies under the player and the animals, never over them', () => {
+describe('seasons and the cast', () => {
+  it('snow lies under the player and the animals, never over them', () => {
     const planes = snowPlanes('winter');
     expect(planes).toHaveLength(BIOME_ORDER.filter((id) => SNOW_BIOMES[id]).length);
     const cast = [buildPlayerModel().group, ...SPECIES_ORDER.map((id) => buildAnimalModel(SPECIES[id]))].flatMap(meshes);
@@ -57,23 +58,27 @@ describe('winter snow', () => {
     }
   });
 
-  it('shows in winter only', () => {
+  it('snow shows in winter only', () => {
     for (const season of ['spring', 'summer', 'autumn'] as const) expect(snowPlanes(season)).toHaveLength(0);
   });
 
-  it('leaves the cave, the desert and the savanna in their own colours', () => {
+  it('no season recolours the cave, the desert and the savanna', () => {
     for (const id of BIOME_ORDER) {
-      expect(groundSeason(id, 'winter')).toBe(['cave', 'desert', 'savanna'].includes(id) ? 'summer' : 'winter');
-      expect(groundSeason(id, 'autumn')).toBe('autumn');
+      const seasonless = ['cave', 'desert', 'savanna'].includes(id);
+      for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) expect(groundSeason(id, season)).toBe(seasonless ? 'summer' : season);
     }
   });
 
-  it('sets the animals off at least as well as the summer ground does', () => {
-    const inSnow = SPECIES_ORDER.map((id) => SPECIES[id]).filter((s) => SNOW_BIOMES[s.biome]);
-    const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
-    const winter = inSnow.map((s) => distance(new Color(s.color), winterGround(s.biome)));
-    const summer = inSnow.map((s) => distance(new Color(s.color), new Color(gradedGround(BIOMES[s.biome].color, 'summer', 0))));
-    expect(median(winter)).toBeGreaterThan(median(summer));
-    expect(Math.min(...winter)).toBeGreaterThan(10); // even the white birds
+  // Unlit colours, so these read higher than on screen: on screen the medians are 24 (spring, summer), 28 (autumn) and 49.
+  // The old dark amber autumn, where brown animals were hard to find, scored 29 here.
+  it.each(['spring', 'summer', 'autumn', 'winter'] as const)('%s ground sets the animals off', (season) => {
+    const cast = SPECIES_ORDER.map((id) => SPECIES[id]).filter((s) => SNOW_BIOMES[s.biome]);
+    const distances = cast.map((s) => distance(new Color(s.color), groundSeen(s.biome, season))).sort((a, b) => a - b);
+    expect(distances[distances.length >> 1]).toBeGreaterThan(30);
+  });
+
+  it('lets even a white bird stand out on the snow', () => {
+    const cast = SPECIES_ORDER.map((id) => SPECIES[id]).filter((s) => SNOW_BIOMES[s.biome]);
+    expect(Math.min(...cast.map((s) => distance(new Color(s.color), groundSeen(s.biome, 'winter'))))).toBeGreaterThan(10);
   });
 });
