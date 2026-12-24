@@ -388,6 +388,8 @@ function frame(nowMs: number): void {
     if (enc) {
       if (!prevEncounterActive) {
         audio.shakeBlip(0, enc.shakes[0].passed); // first shake begins
+        findCard.dismiss();
+        banner.dismissHint();
         vibrate('shake', audio.isMuted());
       } else if (
         enc.phase === 'shaking' &&
@@ -519,7 +521,7 @@ function frame(nowMs: number): void {
 
   // Fade the mission/unlock banner on real frame time (it's render-side feedback).
   findCard.tick(dt);
-  if (!findCard.isOpen) banner.tick(dt);
+  banner.tick(dt, findCard.isOpen || game.resultFlash !== null); // after the card and after "Got it!", never under them
 
   // Reflect the catch target on the UI: arm the CATCH button + show the live
   // chance, and surface the first-time "try bait" hint.

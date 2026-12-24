@@ -10,6 +10,7 @@
 
 import { BANNER } from '../utils/constants';
 import { clamp } from '../utils/math';
+import { readingSec } from '../utils/reading';
 import type { BannerKind } from './missionBanners';
 
 interface QueuedBanner {
@@ -22,6 +23,7 @@ export class Banner {
   private readonly el: HTMLDivElement;
   private readonly queue: QueuedBanner[] = [];
   private remaining = 0;
+  private kind: BannerKind = 'mission';
 
   constructor(container: HTMLElement) {
     this.el = document.createElement('div');
@@ -33,12 +35,16 @@ export class Banner {
 
   /** Queue a banner to show (mission toast / unlock banner). */
   enqueue(text: string, kind: BannerKind): void {
-    this.queue.push({ text, kind, sec: kind === 'unlock' ? BANNER.unlockSec : BANNER.missionSec });
+    const sec = kind === 'hint' ? readingSec(text) : kind === 'unlock' ? BANNER.unlockSec : BANNER.missionSec;
+    this.queue.push({ text, kind, sec });
   }
 
   /** Advance the banner clock by `dt` seconds: hold the current message, fade it
-   *  out at the tail, then show the next queued one. */
-  tick(dt: number): void {
+   *  out at the tail, then show the next queued one. While `waits` is true something
+   *  else has the player's eye: the banner is out of sight and keeps the time it has left. */
+  tick(dt: number, waits = false): void {
+    this.el.style.visibility = waits ? 'hidden' : '';
+    if (waits) return;
     if (this.remaining <= 0) {
       const next = this.queue.shift();
       if (!next) {
@@ -52,6 +58,7 @@ export class Banner {
       this.el.className = `hud-banner banner-${next.kind}`;
       this.el.style.display = 'block';
       this.remaining = next.sec;
+      this.kind = next.kind;
     }
 
     this.remaining -= dt;
@@ -62,9 +69,14 @@ export class Banner {
     }
   }
 
+  /** The next try has begun, so a long hint makes room for it. */
+  dismissHint(): void {
+    if (this.kind === 'hint') this.remaining = Math.min(this.remaining, BANNER.fadeSec);
+  }
+
   /** Whether a banner is currently visible (for tests / coordination). */
   get visible(): boolean {
-    return this.el.style.display !== 'none';
+    return this.el.style.display !== 'none' && this.el.style.visibility !== 'hidden';
   }
 
   /** The current banner text (for tests). */

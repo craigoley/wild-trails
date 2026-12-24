@@ -3964,8 +3964,11 @@ export const CATCH_NET = {
 /** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss (roadmap 6). */
 export const HAPTICS = { shake: [12], caught: [25, 45, 60], escaped: [70] } as const;
 
+/** How long a text stays up so that it can be read during play: a moment to notice it, and then a time for each word. */
+export const READING = { noticeSec: 2, wordSec: 0.25 } as const;
+
 /** The card for an animal that is new in the journal. */
-export const FIND_CARD = { sec: 6, fadeSec: 0.5 } as const;
+export const FIND_CARD = { fadeSec: 0.5 } as const;
 
 /** Synth voice frequencies/feel for the catch beats (Web Audio, no files). */
 export const AUDIO = {
@@ -4038,7 +4041,7 @@ export const AUDIO = {
  *  Reuses the existing fade-notice pattern (cf. BAIT.noticeSec, CATCH_FX
  *  resultFlashSec); the banner is main-owned (these are boundary events). */
 export const BANNER = {
-  /** A routine "Mission complete" toast stays up this long, seconds. */
+  /** A routine "Mission complete" toast stays up this long, seconds. A hint is longer: it gets its reading time. */
   missionSec: 2.6,
   /** The biome-unlock banner lingers longer — it MUST be felt. */
   unlockSec: 3.8,

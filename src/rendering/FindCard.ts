@@ -5,6 +5,7 @@
 
 import { FIND_CARD, SPECIES, type SpeciesId } from '../utils/constants';
 import { clamp } from '../utils/math';
+import { readingSec } from '../utils/reading';
 import { speciesThumbHtml } from './speciesPortrait';
 
 /** PURE. The words and the portrait. Everything in it is from our own constants. */
@@ -32,8 +33,13 @@ export class FindCard {
     this.el.innerHTML = findCardHtml(species, url, found, total);
     this.el.style.display = '';
     this.el.style.opacity = '1';
-    this.left = FIND_CARD.sec;
+    this.left = readingSec(SPECIES[species].profile);
     document.body.classList.add('find-card-open'); // the card says it, so "Got it!" stays away
+  }
+
+  /** The next try has begun, so the card makes room for it. */
+  dismiss(): void {
+    this.left = Math.min(this.left, FIND_CARD.fadeSec);
   }
 
   /** While it shows, the banners and the first hints wait for their turn. */
