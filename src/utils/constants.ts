@@ -181,19 +181,22 @@ export const SEASONAL = {
     summer: { tint: 0xffffff, tintAmount: 0.0, satScale: 1.0 },
     // autumn: toward gold/amber, warm + slightly muted.
     autumn: { tint: 0xd6912e, tintAmount: 0.22, satScale: 0.93 },
-    // winter: desaturated + cool + lightened toward snow-grey (the cold wash).
-    winter: { tint: 0xd2e2f0, tintAmount: 0.32, satScale: 0.55 },
+    // winter: cool + lightened toward a blue snow shade. The blue is what sets it off from the cast: dark animals stand
+    // out by lightness, and the white ones (gull, snow bunting) by colour.
+    winter: { tint: 0xa9cbee, tintAmount: 0.4, satScale: 0.9 },
   },
   /** The winter SNOW overlay — a translucent white plane over a snow-opt-in biome's ground (the
-   *  established fog-veil pattern). Just above the ground; entities composite over it (depthTest:false). */
+   *  established fog-veil pattern). Just above the ground, and drawn BEFORE the player and the animals. */
   snow: {
-    color: 0xeef3f7,
-    opacity: 0.4,
+    color: 0xcfe4fb,
+    opacity: 0.6,
     y: 0.03, // just above the ground plane (the fog veil sits at fogY 0.02 over LOCKED biomes — disjoint)
+    renderOrder: 1, // after the ground and the props (0), before the player and the animals (10)
   },
 } as const;
 
-/** §4.6 D1a — which biomes get the winter SNOW overlay (per-biome opt-in). The Cave is underground →
+/** §4.6 D1a — which biomes get the winter SNOW overlay (per-biome opt-in). `false` means that winter never comes here:
+ *  the ground also skips the winter grade, so warm sand stays warm. The Cave is underground →
  *  never snows; every surface biome does. A future tuning knob (e.g. the coast lighter) is a data edit. */
 export const SNOW_BIOMES: Partial<Record<BiomeId, boolean>> = {
   meadow: true,
@@ -207,6 +210,9 @@ export const SNOW_BIOMES: Partial<Record<BiomeId, boolean>> = {
   cave: false, // underground — no snow
   tidal: true,
   alpine: true,
+  // §hedgerow — the lane and the copse lie beside the meadow, under the same sky.
+  hedgerow: true,
+  copse: true,
   // §migration — the open estuary mud takes a winter frost-wash (reinforces the thronged-winter identity).
   estuary: true,
   // §desert — the hot Sonoran desert does NOT snow (a warm-climate biome; the honest-omission discipline).
