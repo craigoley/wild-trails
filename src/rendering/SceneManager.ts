@@ -26,6 +26,7 @@ import {
 import type { GameState } from '../game/GameState';
 import { CAMERA, KEY_LIGHT_POS, LIGHTING, PALETTE, TUNING } from '../utils/constants';
 import { deadZoneFollow, lerp, type Vec2 } from '../utils/math';
+import type { Light } from './daylight';
 
 export class SceneManager {
   readonly scene = new Scene();
@@ -41,12 +42,15 @@ export class SceneManager {
    *  visualViewport events during an iOS URL-bar animation). */
   private lastW = 0;
   private lastH = 0;
+  private readonly background = new Color(PALETTE.background);
+  /** Every colour that daylight changes, beside its own full-daylight value. */
+  private readonly lit: { color: Color; full: Color }[] = [];
   /** Reused scratch for the dead-zone follow result (no per-frame allocation). */
   private readonly _focusOut: Vec2 = { x: 0, y: 0 };
 
   constructor(container: HTMLElement) {
     this.container = container;
-    this.scene.background = new Color(PALETTE.background);
+    this.scene.background = this.background;
 
     const { offsetX, offsetY, offsetZ, near, far } = CAMERA;
     this.camera = new OrthographicCamera(-1, 1, 1, -1, near, far);
@@ -59,11 +63,12 @@ export class SceneManager {
     // Low-poly lighting: a modest ambient base, a directional KEY from above/one
     // side (so flat-shaded facets read as 3D), and a hemisphere fill (warm sky
     // over meadow-green ground) for a soft Monument-Valley gradient.
-    this.scene.add(new AmbientLight(0xffffff, LIGHTING.ambient));
-    this.scene.add(new HemisphereLight(LIGHTING.hemiSky, LIGHTING.hemiGround, LIGHTING.hemiIntensity));
+    const ambient = new AmbientLight(0xffffff, LIGHTING.ambient);
+    const sky = new HemisphereLight(LIGHTING.hemiSky, LIGHTING.hemiGround, LIGHTING.hemiIntensity);
     const key = new DirectionalLight(0xffffff, LIGHTING.keyIntensity);
     key.position.set(KEY_LIGHT_POS.x, KEY_LIGHT_POS.y, KEY_LIGHT_POS.z);
-    this.scene.add(key);
+    this.scene.add(ambient, sky, key);
+    for (const color of [ambient.color, sky.color, sky.groundColor, key.color, this.background]) this.lit.push({ color, full: color.clone() });
 
     this.resize();
     window.addEventListener('resize', this.resize);
@@ -115,6 +120,11 @@ export class SceneManager {
     this.focusX = f.x;
     this.focusY = f.y;
     this.place();
+  }
+
+  /** Colour every light by the time of day (daylight.ts). No allocation. */
+  setDaylight(light: Light): void {
+    for (const { color, full } of this.lit) color.setRGB(full.r * light.r, full.g * light.g, full.b * light.b);
   }
 
   render(): void {

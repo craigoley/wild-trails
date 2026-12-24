@@ -16,15 +16,19 @@
  */
 
 import {
+  Box3,
+  CircleGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
+  Vector3,
   type Scene,
 } from 'three';
 import type { GameState } from '../game/GameState';
 import type { Encounter } from '../game/Encounter';
 import { buildAnimalModel, buildPlayerModel } from './models/builders';
+import { FlatCopies, groundLayer } from './groundLayers';
 import { NoticeMarks, modelTop, noticeOf } from './noticeMarks';
 import {
   createWalkState,
@@ -42,17 +46,21 @@ import {
   type SignatureTransform,
 } from './signature';
 import { speciesSignature } from '../game/Species';
-import { CATCH, CATCH_FX, GAIT_PROFILES, HIDE, PALETTE, SIM_DT, SPAWN, SPECIES, SPECIES_ORDER, type SpeciesId } from '../utils/constants';
+import { CATCH, CATCH_FX, GAIT_PROFILES, GROUND_ORDER, HIDE, PALETTE, SHADOW, SIM_DT, SPAWN, SPECIES, SPECIES_ORDER, type SpeciesId } from '../utils/constants';
 import { clamp, lerp } from '../utils/math';
 
-/** The target ring lies over the ground and the snow (0 and 1) and under the player and the animals (10). */
-const RING_ORDER = 4;
 /** The ring starts to fill at the top of the screen, which is a corner of the world under the 45° camera. */
 const RING_START = Math.PI * 0.75;
 /** The bright ring lies this far above the dark one, world units. */
 const RING_GAP = 0.01;
 /** One step of a ring is two triangles. */
 const INDICES_PER_STEP = 6;
+
+/** Half the width and half the length of a model's shadow, from the model itself (it faces along z). */
+function shadowSize(model: Group): { width: number; length: number } {
+  const size = new Box3().setFromObject(model).getSize(new Vector3());
+  return { width: Math.max(SHADOW.castMin, size.x * SHADOW.castScale), length: Math.max(SHADOW.castMin, size.z * SHADOW.castScale) };
+}
 
 /** How many of the ring's steps are bright for a target that has settled this far (0..1). Always at least one. */
 export function ringSteps(settled: number): number {
@@ -87,6 +95,10 @@ export class EntityRenderer {
   private readonly targetRing: Mesh;
   /** The dark ring under it, which the bright one fills while the animal settles. */
   private readonly targetTrack: Mesh;
+  /** A soft shadow under the player (the last one) and under every animal. */
+  private readonly shadows: FlatCopies;
+  private readonly shadowSize: Record<SpeciesId, { width: number; length: number }>;
+  private readonly playerShadow: number;
   /** The "!" over animals that have noticed the player, and how high it floats for each species. */
   private readonly notices: NoticeMarks;
   private readonly noticeY: Record<SpeciesId, number>;
@@ -111,6 +123,7 @@ export class EntityRenderer {
     this.animalPools = {} as Record<SpeciesId, Group[]>;
     this.claimed = {} as Record<SpeciesId, number>;
     this.noticeY = {} as Record<SpeciesId, number>;
+    this.shadowSize = {} as Record<SpeciesId, { width: number; length: number }>;
     for (const id of SPECIES_ORDER) {
       const pool: Group[] = [];
       for (let i = 0; i < SPAWN.maxAnimals; i++) {
@@ -122,16 +135,22 @@ export class EntityRenderer {
       this.animalPools[id] = pool;
       this.claimed[id] = 0;
       this.noticeY[id] = modelTop(pool[0]) + CATCH_FX.noticeLift;
+      this.shadowSize[id] = shadowSize(pool[0]);
     }
     this.notices = new NoticeMarks(scene);
+    this.playerShadow = shadowSize(this.player).width;
+    const round = new CircleGeometry(1, SHADOW.corners);
+    round.rotateX(-Math.PI / 2);
+    this.shadows = new FlatCopies(round, groundLayer(SHADOW.color, SHADOW.castOpacity), SPAWN.maxAnimals + 1, GROUND_ORDER.castShadow, SHADOW.y, true);
+    scene.add(this.shadows.mesh);
 
     // Target ring — two flat rings on the ground under the target: a dark one, and the bright one that fills it.
     const ring = (): RingGeometry => new RingGeometry(CATCH_FX.ringInner, CATCH_FX.ringOuter, CATCH_FX.ringSegments, 1, RING_START);
     this.targetRingMat = new MeshBasicMaterial({ color: PALETTE.targetArmed });
     this.targetRing = new Mesh(ring(), this.targetRingMat);
     this.targetTrack = new Mesh(ring(), new MeshBasicMaterial({ color: PALETTE.targetTrack }));
-    this.targetTrack.renderOrder = RING_ORDER;
-    this.targetRing.renderOrder = RING_ORDER + 1;
+    this.targetTrack.renderOrder = GROUND_ORDER.ring;
+    this.targetRing.renderOrder = GROUND_ORDER.ring + 0.5;
     for (const mesh of [this.targetTrack, this.targetRing]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
@@ -169,6 +188,7 @@ export class EntityRenderer {
     // → neutral pose (the L2 capture is identical to the static capsule).
     const a = stepWalkCycle(this.walk, Math.hypot(p.vx, p.vy), dt, frozen, this.walkOut);
     this.player.position.set(lx, a.bobY, lz);
+    this.shadows.lay(SPAWN.maxAnimals, lx, lz, this.playerShadow, this.playerShadow);
     // A sneak shows: lower, and leaning forward.
     const sneaks = !frozen && state.stealth.sneaking && (p.vx !== 0 || p.vy !== 0 || state.catchArmed);
     this.crouch = frozen ? 0 : lerp(this.crouch, sneaks ? 1 : 0, 1 - Math.exp(-CATCH_FX.crouchRate * dt));
@@ -193,6 +213,7 @@ export class EntityRenderer {
       if (!a.active) {
         this.animalActivePrev[idx] = false;
         this.notices.set(idx, 'none', 0, 0, 0);
+        this.shadows.lay(idx, 0, 0, 0, 0);
         continue;
       }
       const model = this.animalPools[a.species][this.claimed[a.species]++];
@@ -231,6 +252,8 @@ export class EntityRenderer {
       const caught = enc !== null && enc.animalIndex === idx;
       const notice = caught ? 'none' : noticeOf(a, idx === state.targetIndex && state.settled > 0);
       this.notices.set(idx, notice, alx, this.noticeY[a.species], alz);
+      const shadow = this.shadowSize[a.species];
+      this.shadows.lay(idx, alx, alz, shadow.width, shadow.length, Math.atan2(a.facingX, a.facingY));
       this.animalActivePrev[idx] = true;
       model.visible = true;
     }

@@ -23,8 +23,6 @@ export const PALETTE = {
    *  (the bare void past an edge), so "ground continues past the edge" reads natural instead of the
    *  stark dark `background` void-seam at the 45° iso yaw. */
   groundBase: 0x254a2e,
-  /** Faint world grid lines over the ground. */
-  groundLine: 0x2c5436,
   /** Player marker — warm trail-blaze orange (reads against the green). */
   player: 0xffb347,
   /** Fog veil over locked biomes — the deep-shadow background colour. */
@@ -191,20 +189,12 @@ export const SEASONAL = {
     // out by lightness, and the white ones (gull, snow bunting) by colour.
     winter: { tint: 0xa9cbee, tintAmount: 0.4, satScale: 0.9 },
   },
-  /** The faint ground grid. Autumn has its own lines, a little darker than its gold; the summer green would cut across it. */
-  gridLine: {
-    spring: PALETTE.groundLine,
-    summer: PALETTE.groundLine,
-    autumn: 0x71602c,
-    winter: PALETTE.groundLine,
-  },
   /** The winter SNOW overlay — a translucent white plane over a snow-opt-in biome's ground (the
    *  established fog-veil pattern). Just above the ground, and drawn BEFORE the player and the animals. */
   snow: {
     color: 0xcfe4fb,
     opacity: 0.6,
     y: 0.03, // just above the ground plane (the fog veil sits at fogY 0.02 over LOCKED biomes — disjoint)
-    renderOrder: 1, // after the ground and the props (0), before the player and the animals (10)
   },
 } as const;
 
@@ -3391,7 +3381,131 @@ export const WATER_RENDER = {
   color: 0x2f6f78,
   /** Ground offset so it sits just above the grid, below the props. */
   y: 0.02,
+  /** Each pond lies this much lower than the one before, so that two that meet are not painted twice. */
+  yStep: 0.001,
   opacity: 0.78,
+} as const;
+
+/**
+ * The order in which everything flat on the ground is drawn: over the ground and the props (0), and under the player and
+ * the animals (10). See src/rendering/groundLayers.ts for why the order, and not the height, decides.
+ */
+export const GROUND_ORDER = { snow: 1, patch: 2, print: 3, water: 4, glint: 5, propShadow: 6, fog: 7, castShadow: 8, ring: 9 } as const;
+
+/** How water moves: small glints that open and close, spread over each pond. Render only. */
+export const WATER_GLINT = {
+  color: 0xcff3f2,
+  opacity: 0.4,
+  /** Glints for each unit of a pond's radius. */
+  perRadius: 4,
+  length: 0.5,
+  width: 0.035,
+  /** How often a glint opens, times a second. */
+  hz: 0.16,
+  /** The pale line of the shore: its width (world units) and opacity. */
+  shore: 0.14,
+  shoreOpacity: 0.3,
+} as const;
+
+/** The disc behind each soft patch and shadow: corners round the rim, and rings for the fade. Render only. */
+export const SOFT_DISC = { corners: 28, rings: 6 } as const;
+
+/** Soft shadows on the ground, under the cast and under everything that stands. Render only. */
+export const SHADOW = {
+  color: 0x0c1a26,
+  castOpacity: 0.3,
+  propOpacity: 0.2,
+  /** Just above the snow. */
+  y: 0.035,
+  corners: 24,
+  /** The shadow of the cast against the size of its model, and the least size. */
+  castScale: 0.62,
+  castMin: 0.22,
+  /** How far a cover's shadow reaches past its props, as a share of its radius. */
+  cover: 0.75,
+} as const;
+
+/** Footprints: in the snow and on soft ground, the player and the animals leave a trail that fades. Render only. */
+export const PRINTS = {
+  /** All prints that can be seen at once. The oldest make room. */
+  max: 320,
+  color: 0x1c3448,
+  opacity: 0.3,
+  y: 0.032,
+  corners: 7,
+  /** How long a print lasts, and over which last part it shrinks away, seconds. */
+  lifeSec: 16,
+  fadeSec: 4,
+  player: { step: 0.62, side: 0.13, width: 0.085, length: 0.15 },
+  animal: { step: 0.42, side: 0.1, width: 0.055, length: 0.075 },
+  /** The lands whose ground is soft all year. Snow makes the others soft in winter. */
+  soft: ['wetland', 'coast', 'tidal', 'estuary', 'desert'] as readonly BiomeId[],
+} as const;
+
+/**
+ * The colour of the light over a whole day, as a share of full daylight for red, green and blue (linear). `at` is the
+ * part of the cycle (TIME), and the light moves evenly from one to the next. The land and the animals change together,
+ * so an animal stands out as much at night as by day.
+ */
+export const DAYLIGHT: readonly { at: number; r: number; g: number; b: number }[] = [
+  { at: 0, r: 1, g: 0.91, b: 0.83 }, // dawn, a little warm
+  { at: 0.17, r: 1, g: 1, b: 1 }, // day
+  { at: 0.46, r: 1, g: 1, b: 1 },
+  { at: 0.56, r: 1, g: 0.72, b: 0.68 }, // dusk, rose
+  { at: 0.7, r: 0.52, g: 0.6, b: 0.88 }, // night, blue, and light enough to play by
+  { at: 0.9, r: 0.52, g: 0.6, b: 0.88 },
+];
+
+/** How fast the light changes when the player enters or leaves the cave, times a second. */
+export const DAYLIGHT_EASE = 2;
+
+/** What lies on the open ground of each land (src/rendering/GroundDetail.ts). Counts are for a whole biome, and `flowers` counts groups. */
+export const GROUND_DETAIL = {
+  /** Nothing stands this close to water, world units. */
+  waterMargin: 0.5,
+  patch: {
+    count: 13,
+    light: 0xfff6d8,
+    lightOpacity: 0.1,
+    dark: 0x06202c,
+    darkOpacity: 0.14,
+    minRadius: 2.2,
+    maxRadius: 5.5,
+    /** How round a patch is. */
+    squash: 0.7,
+    y: 0.031,
+  },
+  tuft: {
+    bladeRadius: 0.05,
+    bladeHeight: 0.4,
+    lean: 0.38,
+    minScale: 0.55,
+    /** The blades against the ground they grow from: a shade lighter or darker. */
+    shade: { spring: 2.1, summer: 2.1, autumn: 0.8, winter: 0.62 } as Record<Season, number>,
+    /** The share of the tufts that shows. Snow covers many. */
+    share: { spring: 1, summer: 1, autumn: 0.8, winter: 0.45 } as Record<Season, number>,
+  },
+  pebble: { color: 0x8d9299, grey: 0.35, minRadius: 0.05, maxRadius: 0.17, flat: 0.55 },
+  /** Flowers grow in little groups: how many together, and how far apart. */
+  flower: { radius: 0.06, height: 0.17, shade: 0.85, together: 5, apart: 0.7 },
+  land: {
+    meadow: { tufts: 420, pebbles: 36, flowers: 26 },
+    woodland: { tufts: 300, pebbles: 50, flowers: 6 },
+    wetland: { tufts: 380, pebbles: 24, flowers: 8 },
+    highlands: { tufts: 160, pebbles: 150, flowers: 0 },
+    riverbank: { tufts: 320, pebbles: 90, flowers: 12 },
+    coast: { tufts: 60, pebbles: 200, flowers: 0 },
+    moor: { tufts: 420, pebbles: 70, flowers: 0 },
+    pineforest: { tufts: 220, pebbles: 50, flowers: 0 },
+    cave: { tufts: 0, pebbles: 160, flowers: 0 },
+    tidal: { tufts: 160, pebbles: 90, flowers: 0 },
+    alpine: { tufts: 60, pebbles: 240, flowers: 0 },
+    hedgerow: { tufts: 200, pebbles: 24, flowers: 8 },
+    copse: { tufts: 240, pebbles: 24, flowers: 8 },
+    estuary: { tufts: 60, pebbles: 110, flowers: 0 },
+    desert: { tufts: 60, pebbles: 200, flowers: 0 },
+    savanna: { tufts: 460, pebbles: 40, flowers: 0 },
+  } as Record<BiomeId, { tufts: number; pebbles: number; flowers: number }>,
 } as const;
 
 /** Procedural tall-grass cluster look (render-only, zero assets). */

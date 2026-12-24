@@ -1,6 +1,6 @@
 /**
  * Builds the finite world from the biome graph: one ground plane per biome, a
- * faint grid, a fog veil over each LOCKED biome, and a low boundary wall along
+ * little detail on the open ones, a fog veil over each LOCKED biome, and a low boundary wall along
  * each edge between the unlocked region and a locked neighbour.
  *
  * Locked-but-adjacent biomes render VISIBLY (darkened ground + a translucent
@@ -8,7 +8,7 @@
  * boundary — the metroidvania breadcrumb — while the wall makes "can't go there
  * yet" unmistakable.
  *
- * Static props (grid, cover, tracking signs) are built ONCE; the
+ * Static props (cover, tracking signs, ground detail) are built ONCE; the
  * unlock-dependent visuals (ground dim, fog veil, boundary walls) are rebuilt
  * on biome unlock via `refresh` — rare, never per frame. READ-ONLY with
  * respect to game state.
@@ -19,24 +19,23 @@ import {
   CircleGeometry,
   Color,
   ConeGeometry,
-  CustomBlending,
   CylinderGeometry,
-  GridHelper,
   IcosahedronGeometry,
   Group,
   InstancedMesh,
-  type LineBasicMaterial,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
   PlaneGeometry,
+  RingGeometry,
   SphereGeometry,
   type Scene,
 } from 'three';
 import type { World } from '../game/World';
+import type { Light } from './daylight';
+import { GroundDetail } from './GroundDetail';
+import { FlatCopies, groundLayer, softDisc, softLayer } from './groundLayers';
 import { walledEdges } from './lockedRegions';
 import {
   BIOME_RENDER,
@@ -55,6 +54,9 @@ import {
   SUPPLY_RENDER,
   TRACK_SIGNS,
   WATER_RENDER,
+  WATER_GLINT,
+  GROUND_ORDER,
+  SHADOW,
   THRIVING,
   SEASONAL,
   SNOW_BIOMES,
@@ -123,21 +125,8 @@ export function groundSeason(id: BiomeId, season: Season): Season {
   return SNOW_BIOMES[id] === false ? 'summer' : season;
 }
 
-/**
- * The snow's material. three draws every `transparent` material after every opaque one, and the player and the animals are
- * opaque, so a transparent snow plane was painted over them and washed them out. Custom blending blends the same way but
- * keeps the plane in the opaque pass, where `renderOrder` puts it under them.
- */
-export function snowMaterial(): MeshBasicMaterial {
-  return new MeshBasicMaterial({
-    color: SEASONAL.snow.color,
-    opacity: SEASONAL.snow.opacity,
-    blending: CustomBlending,
-    blendSrcAlpha: OneFactor, // keep the canvas itself opaque
-    blendDstAlpha: OneMinusSrcAlphaFactor,
-    depthWrite: false,
-  });
-}
+/** Glints lie level on the screen, which is a diagonal of the world under the 45° camera. */
+const GLINT_TURN = Math.PI / 4;
 
 const rectW = (r: Rect): number => r.maxX - r.minX;
 const rectH = (r: Rect): number => r.maxY - r.minY;
@@ -154,8 +143,16 @@ export class WorldRenderer {
   /** §4.3 TL1 — per-biome "thriving" 0..1 (the warmth grade input). Set by `setThriving` from
    *  the journal; defaults to 0 (the muted baseline) until the first update. Cosmetic only. */
   private thriving: Record<string, number> = {};
-  /** The ground grid's lines, coloured by season. */
-  private gridMat?: LineBasicMaterial;
+  /** Tufts, pebbles and flowers of each unlocked biome, which follow the ground's colour. */
+  private readonly details = new Map<BiomeId, GroundDetail>();
+  /** Where a prop throws a shadow, and how wide. Collected while the props are built. */
+  private readonly propShadows: { x: number; z: number; r: number }[] = [];
+  /** The glints on the water, and each one's place and turn in time. */
+  private readonly glintSpots: { x: number; z: number; phase: number }[] = [];
+  private glints?: FlatCopies;
+  /** The snow, and every unlit layer with its full-daylight colour: the scene's lights don't reach these. */
+  private readonly snowMat = groundLayer(SEASONAL.snow.color, SEASONAL.snow.opacity);
+  private readonly unlit = [{ mat: this.snowMat, full: this.snowMat.color.clone() }];
   /** §4.6 D1a — the current real-world season (the re-grade input). Defaults to 'summer' (the
    *  identity grade) until `setSeason`; the boundary sets it from the real date / the ?season= hook. */
   private season: Season = 'summer';
@@ -182,8 +179,9 @@ export class WorldRenderer {
     // sees the stark dark background there (the diagonal void-seam). Unlock-independent.
     this.addBaseGround(world);
 
-    // Static props — built ONCE (unlock-independent): water, cover, signs, grid, the pine scatter.
-    for (const w of world.water) this.addWater(w);
+    // Static props — built ONCE (unlock-independent): water, cover, signs, the pine scatter.
+    world.water.forEach((w, i) => this.addWater(w, i));
+    this.addWaterEdges(world);
     for (const spot of world.hidingSpots) this.addCover(spot);
     this.addTrackSigns();
     this.addPineForest(); // §4.2 — the dense pine scatter (instanced; the locked fog veils it until open)
@@ -191,7 +189,7 @@ export class WorldRenderer {
     this.addCopse(); // §hedgerow — the isolated hazel stand (a clearing kept clear)
     this.addDesert(); // §desert — the sparse Sonoran scatter (instanced; the locked fog veils it until open)
     this.addSavanna(); // §savanna — the sparse acacia scatter (instanced; the locked fog veils it until open)
-    this.addGrid(world);
+    this.addPropShadows();
 
     // The locked-region visuals — built from the current unlock state, and
     // rebuilt on unlock (see refresh) so a mid-session unlock can't leave them stale.
@@ -221,6 +219,7 @@ export class WorldRenderer {
     this.thriving = thriving;
     for (const [id, { mat, base }] of this.groundMats) {
       mat.color.setHex(gradedGround(base, groundSeason(id, this.season), thriving[id] ?? 0));
+      this.details.get(id)?.dress(mat.color.getHex(), groundSeason(id, this.season));
     }
   }
 
@@ -235,8 +234,8 @@ export class WorldRenderer {
     this.season = season;
     for (const [id, { mat, base }] of this.groundMats) {
       mat.color.setHex(gradedGround(base, groundSeason(id, season), this.thriving[id] ?? 0));
+      this.details.get(id)?.dress(mat.color.getHex(), groundSeason(id, season));
     }
-    this.gridMat?.color.setHex(SEASONAL.gridLine[season]);
     for (const snow of this.snowOverlays) snow.visible = season === 'winter';
     // §4.6 D1c-i — re-dress the cover/flora: re-tint the foliage (the proven seasonalGrade, in place),
     // and toggle the seasonal accents. ⚠️ summer = identity → props return to today's look (baselines
@@ -275,16 +274,21 @@ export class WorldRenderer {
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(rectCX(r), 0, rectCY(r));
       this.dynamic.add(ground);
-      if (biome.unlocked) this.groundMats.set(id, { mat: groundMat, base: biome.def.color });
+      if (biome.unlocked) {
+        this.groundMats.set(id, { mat: groundMat, base: biome.def.color });
+        // Built once, when the biome opens: it never closes again.
+        if (!this.details.has(id)) this.details.set(id, new GroundDetail(this.group, id, r));
+        this.details.get(id)!.dress(color, groundSeason(id, this.season));
+      }
 
       // §4.6 D1a — the winter SNOW overlay (a translucent white plane over the ground; the fog-veil
       // pattern). Built for every unlocked snow-opt-in biome, visible ONLY in winter (setSeason toggles).
       if (biome.unlocked && SNOW_BIOMES[id]) {
         const snow = new Mesh(
           new PlaneGeometry(rectW(r), rectH(r)),
-          snowMaterial(),
+          this.snowMat,
         );
-        snow.renderOrder = SEASONAL.snow.renderOrder;
+        snow.renderOrder = GROUND_ORDER.snow;
         snow.rotation.x = -Math.PI / 2;
         snow.position.set(rectCX(r), SEASONAL.snow.y, rectCY(r));
         snow.visible = this.season === 'winter';
@@ -296,13 +300,9 @@ export class WorldRenderer {
       if (!biome.unlocked) {
         const veil = new Mesh(
           new PlaneGeometry(rectW(r), rectH(r)),
-          new MeshBasicMaterial({
-            color: PALETTE.fog,
-            transparent: true,
-            opacity: BIOME_RENDER.fogOpacity,
-            depthWrite: false,
-          }),
+          groundLayer(PALETTE.fog, BIOME_RENDER.fogOpacity),
         );
+        veil.renderOrder = GROUND_ORDER.fog;
         veil.rotation.x = -Math.PI / 2;
         veil.position.set(rectCX(r), BIOME_RENDER.fogY, rectCY(r));
         this.dynamic.add(veil);
@@ -346,6 +346,12 @@ export class WorldRenderer {
       new ConeGeometry(s.size * s.roofRadiusFactor + s.roofOverhang, s.roofHeight, 4),
       new MeshStandardMaterial({ color: s.roofColor, roughness: 1 }),
     );
+    const shape = new CircleGeometry(s.size, SHADOW.corners);
+    const shadow = new Mesh(shape, groundLayer(SHADOW.color, SHADOW.castOpacity));
+    shadow.renderOrder = GROUND_ORDER.propShadow;
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(cx, SHADOW.y, cz);
+    this.dynamic.add(shadow);
     roof.position.set(cx, s.wallHeight + s.roofHeight / 2, cz);
     roof.rotation.y = Math.PI / 4;
     this.dynamic.add(roof);
@@ -371,14 +377,65 @@ export class WorldRenderer {
 
   /** A WATER region (slice W) — a flat translucent teal disc on the ground (zero-asset).
    *  Static, built once like cover; the locked-region fog veils it until the wetland opens. */
-  private addWater(w: WaterDef): void {
-    const disc = new Mesh(
-      new CircleGeometry(w.radius, 40),
-      new MeshBasicMaterial({ color: WATER_RENDER.color, transparent: true, opacity: WATER_RENDER.opacity }),
-    );
+  private addWater(w: WaterDef, index: number): void {
+    const mat = this.unlitLayer(WATER_RENDER.color, WATER_RENDER.opacity);
+    mat.depthWrite = true; // the next pond lies a hair lower, so where they meet only one of them shows
+    const disc = new Mesh(new CircleGeometry(w.radius, 40), mat);
+    disc.renderOrder = GROUND_ORDER.water;
     disc.rotation.x = -Math.PI / 2; // lay it flat on the ground plane
-    disc.position.set(w.x, WATER_RENDER.y, w.y);
+    disc.position.set(w.x, WATER_RENDER.y - index * WATER_RENDER.yStep, w.y);
     this.group.add(disc);
+    const count = Math.round(w.radius * WATER_GLINT.perRadius);
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < count; i++) {
+      const r = (w.radius - WATER_GLINT.length) * Math.sqrt((i + 0.5) / count);
+      this.glintSpots.push({ x: w.x + Math.cos(i * golden) * r, z: w.y + Math.sin(i * golden) * r, phase: i * golden });
+    }
+  }
+
+  /** The pale shore of the ponds, and the glints on them. Where two ponds meet, the shore stops at the water. */
+  private addWaterEdges(world: World): void {
+    const shoreMat = this.unlitLayer(WATER_GLINT.color, WATER_GLINT.shoreOpacity);
+    for (const w of world.water) {
+      const shore = new Mesh(new RingGeometry(w.radius, w.radius + WATER_GLINT.shore, 40), shoreMat);
+      shore.renderOrder = GROUND_ORDER.water + 0.5; // after and below every pond, so that it shows only outside them
+      shore.rotation.x = -Math.PI / 2;
+      shore.position.set(w.x, WATER_RENDER.y - world.water.length * WATER_RENDER.yStep, w.y);
+      this.group.add(shore);
+    }
+    const flat = new CircleGeometry(1, 6);
+    flat.rotateX(-Math.PI / 2);
+    this.glints = new FlatCopies(flat, this.unlitLayer(WATER_GLINT.color, WATER_GLINT.opacity), this.glintSpots.length, GROUND_ORDER.glint, SHADOW.y, true);
+    this.group.add(this.glints.mesh);
+    this.moveWater(0);
+  }
+
+  /** A see-through ground layer that follows the time of day. */
+  private unlitLayer(color: number, opacity: number): MeshBasicMaterial {
+    const mat = groundLayer(color, opacity);
+    this.unlit.push({ mat, full: mat.color.clone() });
+    return mat;
+  }
+
+  /** Give the unlit layers the colour of the light (daylight.ts), as the scene's lights do for the rest. No allocation. */
+  setDaylight(light: Light): void {
+    for (const { mat, full } of this.unlit) mat.color.setRGB(full.r * light.r, full.g * light.g, full.b * light.b);
+  }
+
+  /** Move the glints to this moment. No allocation. The renderer only reads the clock. */
+  moveWater(timeSec: number): void {
+    for (let i = 0; i < this.glintSpots.length; i++) {
+      const { x, z, phase } = this.glintSpots[i];
+      const open = Math.max(0, Math.sin(timeSec * WATER_GLINT.hz * Math.PI * 2 + phase));
+      this.glints!.lay(i, x, z, WATER_GLINT.length * open, WATER_GLINT.width * open, GLINT_TURN);
+    }
+  }
+
+  /** One soft shadow under everything that stands. */
+  private addPropShadows(): void {
+    const copies = new FlatCopies(softDisc(), softLayer(SHADOW.color, SHADOW.propOpacity), this.propShadows.length, GROUND_ORDER.propShadow, SHADOW.y);
+    this.propShadows.forEach(({ x, z, r }, i) => copies.lay(i, x, z, r, r));
+    this.group.add(copies.mesh);
   }
 
   /** §4.2 — the PINE FOREST scatter: a deterministic jittered grid of zero-asset pines (a thin trunk
@@ -434,6 +491,7 @@ export class WorldRenderer {
     canopies.instanceMatrix.needsUpdate = true;
     this.group.add(trunks);
     this.group.add(canopies);
+    for (const t of trees) this.propShadows.push({ x: t.x, z: t.z, r: P.canopyRadius });
   }
 
   /** §hedgerow — the HEDGE that lines the corridor: a dense scatter of low bushes across the ribbon, with
@@ -473,6 +531,7 @@ export class WorldRenderer {
     }
     mesh.instanceMatrix.needsUpdate = true;
     this.group.add(mesh);
+    for (const b of bushes) this.propShadows.push({ x: b.x, z: b.z, r: H.bushRadius });
   }
 
   /** §hedgerow — the HAZEL COPSE: a sparse stand of multi-stem hazel (a short trunk + a broad rounded
@@ -522,6 +581,7 @@ export class WorldRenderer {
     canopies.instanceMatrix.needsUpdate = true;
     this.group.add(trunks);
     this.group.add(canopies);
+    for (const t of trees) this.propShadows.push({ x: t.x, z: t.z, r: C.canopyRadius });
   }
 
   /** §desert — the SONORAN DESERT scatter: a SPARSE deterministic jittered grid of zero-asset desert props
@@ -576,6 +636,7 @@ export class WorldRenderer {
       arms.instanceMatrix.needsUpdate = true;
       this.group.add(trunks);
       this.group.add(arms);
+      for (const c of cacti) this.propShadows.push({ x: c.x, z: c.z, r: DC.radius * 2 });
     }
 
     // ROCKS / boulders — a few low tan boulders on a sparse jittered grid (offset seeds from the cacti).
@@ -602,6 +663,7 @@ export class WorldRenderer {
       }
       boulders.instanceMatrix.needsUpdate = true;
       this.group.add(boulders);
+      for (const rk of rocks) this.propShadows.push({ x: rk.x, z: rk.z, r: rk.s });
     }
   }
 
@@ -659,6 +721,7 @@ export class WorldRenderer {
     canopies.instanceMatrix.needsUpdate = true;
     this.group.add(trunks);
     this.group.add(canopies);
+    for (const t of trees) this.propShadows.push({ x: t.x, z: t.z, r: S.canopyRadius });
   }
 
   /** §4.6 D1c-i — register a cover material for the seasonal re-tint, but ONLY for a FOLIAGE biome
@@ -670,6 +733,7 @@ export class WorldRenderer {
   /** Build a cover prop in the shape that fits its biome (the kind dispatch). The
    *  stealth mechanic treats every kind identically — only the look differs. */
   private addCover(spot: HidingSpotDef): void {
+    this.propShadows.push({ x: spot.x, z: spot.y, r: spot.radius * SHADOW.cover });
     switch (spot.kind) {
       case 'grass':
         this.addGrassCluster(spot);
@@ -811,7 +875,7 @@ export class WorldRenderer {
    *  + a generous margin (BIOME_RENDER.baseMargin) and sits a hair BELOW the biome ground planes
    *  (BIOME_RENDER.baseY < 0), so it fills the bare VOID past a biome edge with a calm ground tone
    *  (PALETTE.groundBase) instead of the stark dark `background` — killing the diagonal void-seam at
-   *  the iso yaw. Built ONCE (unlock-independent, like the grid); the opaque biome/locked planes at
+   *  the iso yaw. Built ONCE (unlock-independent); the opaque biome/locked planes at
    *  y=0 draw OVER it via depth, so the by-design locked dim / fog veil / boundary wall are untouched
    *  — the base shows ONLY where no plane covers it. Lit like the biome grounds (MeshStandardMaterial,
    *  flat +Y normal → uniform), so it reads as the same ground material continuing outward. */
@@ -835,26 +899,5 @@ export class WorldRenderer {
     base.rotation.x = -Math.PI / 2;
     base.position.set((minX + maxX) / 2, BIOME_RENDER.baseY, (minY + maxY) / 2);
     this.group.add(base);
-  }
-
-  /** One faint grid covering the bounding box of every biome (one line per unit). */
-  private addGrid(world: World): void {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const id of world.order) {
-      const r = world.biomes[id].def.bounds;
-      minX = Math.min(minX, r.minX);
-      minY = Math.min(minY, r.minY);
-      maxX = Math.max(maxX, r.maxX);
-      maxY = Math.max(maxY, r.maxY);
-    }
-    const span = Math.max(maxX - minX, maxY - minY);
-    const grid = new GridHelper(span, Math.round(span), 0xffffff, 0xffffff); // white, so the material alone colours the lines
-    this.gridMat = grid.material;
-    this.gridMat.color.setHex(SEASONAL.gridLine[this.season]);
-    grid.position.set((minX + maxX) / 2, 0, (minY + maxY) / 2);
-    this.group.add(grid);
   }
 }
