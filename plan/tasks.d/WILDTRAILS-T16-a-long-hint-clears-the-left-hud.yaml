@@ -1,0 +1,58 @@
+- id: WILDTRAILS-T16
+  title: "screen text: a long hint on a computer screen wraps clear of the place, catch and credit lines"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the style sheet and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.6
+  files:
+    - src/style.css
+    - src/rendering/__tests__/hud-contrast.test.ts
+  design: |
+    On a computer screen a long hint banner runs under the left column of the HUD (time, MEADOW, "Caught this visit",
+    credits, target chip), and the HUD text is drawn over the hint's first words.
+    Cause: .hud-banner in src/style.css is `position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 92vw`. At 600px high, 18% is 108px, the same band as .hud-biome (top 97px),
+    .hud-status (top 118px) and the credits, which sit at left 8px and reach to about x=155. A hint wider than about
+    640px on a 960px screen therefore reaches under them. On a phone the banner already moves to top 262px, below that
+    column, so only wider screens are affected.
+    1. Add `--hud-left-clear: 176px` to :root: the right edge of the widest left-column box (the target chip, about
+       x=155 in the pictures) plus a margin. If .hud-target sets its own max-width, derive the value from it instead.
+    2. Add `@media (min-width: 601px) { .hud-banner { max-width: calc(100vw - 2 * var(--hud-left-clear)); } }`, so a long
+       hint stays centred and wraps onto a second line between the two HUD columns. Keep its top, colours, font and
+       timing.
+    3. Add the test to the existing src/rendering/__tests__/hud-contrast.test.ts (added by WILDTRAILS-T8, which already
+       reads src/style.css for the HUD). It checks, for screen widths 601, 960 and 1920, that a centred banner at the
+       wide-screen max-width starts to the right of --hud-left-clear. Add no new test file.
+    A person takes new reference pictures for the nightly visual check if a picture changes.
+    INVARIANT phone-place: on a phone the banner keeps `top: 262px`, below the left column.
+  acceptance:
+    - claim: "On a screen 601px or wider, a centred banner at its widest starts right of the left HUD column."
+      proof: "unit test: WILDTRAILS-T16 a hint banner on a wide screen clears the left HUD column"
+    - claim: "The wide-screen limit is written with the shared clearance value."
+      proof: "grep: var(--hud-left-clear)) in src/style.css"
+    - claim: "invariant:phone-place the phone banner keeps its place below the left column."
+      proof: "grep: top: 262px in src/style.css"
+      kind: guard
+  rationale: |
+    note-a3830f0fdca1d7c6. A hint the game shows a player is hidden by the game's own HUD; only its place on screen changes.
+    Seen: in play-17790880372/computer-keyboard-runs-up-8-the-research.jpg and computer-keyboard-runs-up-9-the-bait.jpg
+    (960x600) the hint banner spans from about x=80 to x=880 at y=108-148. Its text begins "...uite — the round-the-clock
+    grass forager, AT NIGHT, over SEED bait (its true diet)."; the words before "uite" lie under "Caught this visit: 3",
+    which is drawn on top of the banner. In computer-keyboard-runs-up-5-after-a-minute.jpg a shorter hint ("Not the one —
+    seek a meadow forager at DUSK, as the light fades.") spans x=170-790 and clears the column. On the phone
+    (phone-touch-sneaks-up-5-after-a-minute.jpg) the same long hint wraps to three lines at y=262 and is whole.
+    Concluded: on a computer, any hint longer than about 640px loses its first words, which are the words that tell the
+    player whether the catch was the one asked for. Cause read in src/style.css at e9311f545 (.hud-banner, .hud-biome,
+    .hud-status) and src/rendering/Banner.ts (sets textContent only, no width).
+    Settled by lookup: is this already filed? -> no; WILDTRAILS-T8 gave the HUD text a backing for contrast and T4 changed
+    the phone hints' words, neither moves or limits the banner (plan/tasks.d/WILDTRAILS-*).
+    Settled by lookup: does the phone need it? -> no; `@media (max-width: 600px) .hud-banner { top: 262px }` already puts
+    it below the column (src/style.css).
+    Settled by lookup: where does the test go? -> the existing src/rendering/__tests__/hud-contrast.test.ts, from
+    WILDTRAILS-T8 (merged), so the task adds no new module under src/.
+    Rule 19 span: one claim (the style rules the test reads) needs src/style.css and its test together, so risk high, band span.
