@@ -22,10 +22,10 @@ once it is reached. If every goal here is reached, plan nothing.
 3. **The player becomes a naturalist.** Players make progress by learning how animals live: what they eat, when they are
    out, where they shelter. The facts are true, and nothing rewards grinding or punishes a day away.
 4. **It always opens and always says what is wrong.** A device that cannot draw the game gets a plain sentence.
-5. **Every land teaches by doing.** The first lands teach with missions such as "catch 2 at dawn". Several later ones, such as
-   the Highlands and the Moor, have no mission of their own and leave the lesson to the text
-   (docs/gameplay-arc-review-recon.md). The goal is reached when each land has at least one mission that uses its lesson.
-   Such a mission opens nothing and blocks nothing.
+5. **Every land teaches by doing.** The first lands teach with missions such as "catch 2 at dawn". The Pine Forest, the Cave and
+   the Alpine have no mission at all (`MISSIONS` in `src/utils/constants.ts`, 2026-12-24) and leave their lesson to the text
+   (docs/gameplay-arc-review-recon.md). The goal is reached when each of the three has one mission that uses its lesson. Such
+   a mission opens nothing and blocks nothing.
 6. **An empty page invites.** In the journal, an animal that is still missing from an open land shows "???" and nothing else.
    It should give one true clue, such as when it is out, where it shelters or what it eats. Its name stays a surprise.
 7. **Always a next step.** Without opening a panel, the player sees what to look for now and where. If that animal is not out
