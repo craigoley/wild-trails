@@ -9,6 +9,7 @@
  * in the rendering layer, never in src/game/.
  */
 
+import { onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { canStartResearch, isResearchReady, researchState } from '../game/Research';
 import { groupResearchByArea, type ResearchAreaGroup } from './researchGroups';
@@ -233,8 +234,7 @@ export class ResearchPanel {
       btn.className = 'shop-buy';
       btn.textContent = `Start ${CREDITS.glyph} ${p.cost}`;
       btn.disabled = !canStartResearch(journal, id);
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      onPress(btn, () => {
         this.onStart(id);
         this.refresh(journal);
       });
@@ -247,8 +247,7 @@ export class ResearchPanel {
       btn.className = 'shop-buy';
       btn.textContent = p.creditTopUp !== undefined ? `Complete ${CREDITS.glyph} ${p.creditTopUp}` : 'Complete';
       btn.disabled = p.creditTopUp !== undefined && journal.credits < p.creditTopUp;
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      onPress(btn, () => {
         this.onComplete(id);
         this.refresh(journal);
       });

@@ -10,6 +10,7 @@
  * READS the journal + live bait state; the buy mutates them; onBuy() persists.
  */
 
+import { onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { baitBuyState, buyBait } from '../game/Economy';
 import { equipTool, ownsTool } from '../game/Tools';
@@ -125,8 +126,7 @@ export class ShopPanel {
       const btn = document.createElement('button');
       btn.className = 'shop-buy';
       btn.textContent = SHOP.equipLabel;
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      onPress(btn, () => {
         if (equipTool(journal, id)) {
           this.onEquip(id); // sync game.tool + persist
           this.refresh(journal, this.baitState!);
@@ -167,9 +167,8 @@ export class ShopPanel {
       btn.textContent = `${CREDITS.glyph} ${SHOP.baitPrice}`;
       btn.disabled = state === 'cant-afford'; // greyed; the price reads as "needed"
     }
-    // Disabled buttons still fire pointerdown (unlike click); buyBait guards (defence in depth).
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    // A disabled button can still get a pointerdown (but no click); buyBait guards against it.
+    onPress(btn, () => {
       if (buyBait(journal, baitState, id)) {
         this.onBuy(); // persist
         this.refresh(journal, baitState); // reflect the new balance + count + button state

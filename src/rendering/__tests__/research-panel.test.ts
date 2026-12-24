@@ -117,3 +117,15 @@ describe('R0b reward effect — completing a project reveals the deeper card lay
     expect(document.querySelector('.journal-grid')!.textContent).toContain(note);
   });
 });
+
+describe('ResearchPanel — by keyboard and screen reader', () => {
+  it('WILDTRAILS-T3 a research button answers a click with no pointer press', () => {
+    const j = createJournal();
+    addCredits(j, 1000);
+    const onStart = vi.fn((id: string) => startResearch(j, id));
+    const p = new ResearchPanel(document.body, onStart, vi.fn());
+    p.refresh(j);
+    document.querySelector<HTMLButtonElement>('.research-list .shop-buy:enabled')!.click();
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+});

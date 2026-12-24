@@ -14,6 +14,7 @@
  * READS bait state; the selection flows through the intent, never mutated here.
  */
 
+import { onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { isBaitSelectable, type BaitState } from '../game/Bait';
 import { BAIT_DISPLAY, BAIT_ORDER, type BaitId } from '../utils/constants';
@@ -94,8 +95,7 @@ export class BaitPanel {
       `<span class="bait-select-label">${index + 1} ${disp.label}</span>` +
       `<span class="bait-select-count">×${bait.counts[id]}</span>`;
 
-    row.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    onPress(row, () => {
       this.onSelect(index); // writes baitSelect; the sim ignores it if this bait is empty
       this.setOpen(false); // pick → close → deploy
     });

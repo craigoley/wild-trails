@@ -14,6 +14,7 @@
  * normal dismiss); `onSkip` = begin play AND skip the prompts.
  */
 
+import { onPress } from '../utils/press';
 import { START_SCREEN } from '../utils/constants';
 
 /** Inline SVG hill silhouettes (procedural, zero-asset) — layered for depth. */
@@ -55,16 +56,14 @@ export class StartScreen {
 
     this.primary = document.createElement('button');
     this.primary.className = 'start-primary';
-    this.primary.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    onPress(this.primary, () => {
       this.begin(callbacks.onStart);
     });
 
     this.skip = document.createElement('button');
     this.skip.className = 'start-skip';
     this.skip.textContent = START_SCREEN.skip;
-    this.skip.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    onPress(this.skip, () => {
       this.begin(callbacks.onSkip);
     });
 

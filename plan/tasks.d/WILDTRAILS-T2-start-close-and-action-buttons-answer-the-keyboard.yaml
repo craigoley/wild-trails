@@ -2,8 +2,7 @@
   title: "controls: Start, Close and the action buttons answer Enter, Space and screen readers"
   repo: wild-trails
   type: implement
-  status: queued
-  dispatch_hold: true # built by hand in "Make Wild Trails look and play better"
+  status: merged
   attempts: 0
   origin: operator
   verify: auto

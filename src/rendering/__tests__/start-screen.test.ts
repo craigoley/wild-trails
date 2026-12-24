@@ -53,3 +53,14 @@ describe('StartScreen — closeable into play (not an uncloseable modal)', () =>
     expect((document.querySelector('.start-skip') as HTMLElement).style.display).toBe('none');
   });
 });
+
+describe('StartScreen — by keyboard and screen reader', () => {
+  it('WILDTRAILS-T2 the Start button answers a click with no pointer press', () => {
+    const onStart = vi.fn();
+    const s = new StartScreen(document.body, { onStart, onSkip: vi.fn() });
+    s.show(true);
+    document.querySelector<HTMLButtonElement>('.start-primary')!.click();
+    expect(s.isOpen()).toBe(false);
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+});

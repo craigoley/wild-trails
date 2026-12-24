@@ -1,0 +1,41 @@
+- id: WILDTRAILS-T11
+  title: "panels: an open panel takes the focus, and closing it gives the focus back"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: high # one change across the files that must agree (Rule 19)
+  depends_on: [WILDTRAILS-T2, WILDTRAILS-T3]
+  priority: 0.8
+  files:
+    - src/main.ts
+    - src/rendering/modalClass.ts
+    - src/rendering/__tests__/modal-focus.test.ts
+  design: |
+    A key user opens the journal with the Journal button or J. The HUD, with the button that had the focus, is hidden by
+    the body class `modal-open`, so the focus falls back to the page. The next Tab starts at the top of the page, and a
+    screen reader says nothing about the panel.
+    1. src/rendering/modalClass.ts also exports `class ModalFocus` with one method, `sync(open: boolean): void`.
+       sync(true) remembers document.activeElement and moves the focus to the first `.overlay-close` button that is inside
+       an overlay whose inline style display is not `none`. When there is no such button (the start screen has none), it
+       does nothing. sync(false) gives the focus back to the remembered element when that element is still in the page,
+       and forgets it.
+    2. src/main.ts makes one ModalFocus and calls sync(modalOpen) right after syncModalOpenClass(modalOpen), inside the
+       same `if (modalOpen !== modalOpenPrev)`. The class is removed first, so the button can be focused again.
+       The open state must be read before the focus moves: in sync(true) the remembered element is already hidden, and a
+       browser may have moved document.activeElement to body. So ModalFocus also listens to `focusin` on document and
+       keeps the last focused element that is not inside an overlay (`[class$="-overlay"]`).
+    3. The test runs under jsdom, as the other tests in that folder do.
+    INVARIANT mouse-and-touch-unchanged: when nothing had the focus before a panel opened, closing it focuses nothing.
+  acceptance:
+    - claim: "Opening a panel moves the focus to its close button."
+      proof: "unit test: WILDTRAILS-T11 an open panel takes the focus"
+    - claim: "Closing it gives the focus back to the button that opened it."
+      proof: "unit test: WILDTRAILS-T11 a closed panel gives the focus back"
+    - claim: "invariant:mouse-and-touch-unchanged closing a panel focuses nothing when nothing had the focus."
+      proof: "unit test: WILDTRAILS-T11 closing focuses nothing when nothing had the focus"
+  rationale: |
+    Roadmap goal 2 (decided): every control works by touch, by key and with a screen reader.
+    WILDTRAILS-T2 and T3 made each button answer a key. This makes the panels usable in a row of key presses.

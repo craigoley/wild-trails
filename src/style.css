@@ -1776,6 +1776,9 @@ body.find-card-open .hud-bait-notice {
    passive stack (below the credits). Small + low-contrast so the clean play screen stays clean; it
    PULSES gently (.is-near) when the tracked species wanders near. Hidden in menus (body.modal-open). */
 .hud-target {
+  font: inherit;
+  color: inherit;
+  text-align: left;
   position: fixed;
   top: 168px;
   left: 14px;
@@ -1980,4 +1983,10 @@ body.find-card-open .hud-bait-notice {
   color: #0c130c;
   background: rgba(151, 230, 160, 0.85);
   border-color: rgba(151, 230, 160, 0.85);
+}
+
+/* A key user must see which button has the focus. A tap never shows this. */
+button:focus-visible {
+  outline: 3px solid #ffd34d;
+  outline-offset: 3px;
 }

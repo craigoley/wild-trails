@@ -78,6 +78,6 @@ describe('TargetChip — the tap target (additive; no roam change)', () => {
   it('exposes a button role for the tap affordance', () => {
     new TargetChip(document.body);
     const el = document.querySelector('.hud-target') as HTMLElement;
-    expect(el.getAttribute('role')).toBe('button');
+    expect(el.tagName).toBe('BUTTON'); // a real one: it takes the focus and answers keys
   });
 });

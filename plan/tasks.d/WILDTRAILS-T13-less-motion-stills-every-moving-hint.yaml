@@ -1,0 +1,30 @@
+- id: WILDTRAILS-T13
+  title: "style: a player who asks for less motion gets hints that stand still"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: operator
+  verify: auto
+  risk: low
+  priority: 0.6
+  files:
+    - src/style.css
+    - src/rendering/__tests__/less-motion.test.ts
+  design: |
+    Phones and computers have a setting for less motion. src/style.css honours it for the start screen, the target chip,
+    the detail sheet and the card for a new animal. It does not for `.bait-hint`, which bobs for as long as it shows, and
+    `.action-bait.pulse`, which grows and flashes.
+    1. Add one `@media (prefers-reduced-motion: reduce)` block next to these two rules that sets `animation: none` for both.
+    2. `.touch-hint` stays as it is. Its animation fades it out and nothing else hides it.
+    3. The test reads the style sheet as src/rendering/__tests__/hud-contrast.test.ts does. It finds each selector whose
+       rule has an `animation` other than none, and expects a rule for the same selector with `animation: none` inside a
+       reduced-motion block. `.touch-hint` is the one named exception, with its reason.
+    INVARIANT fade-kept: the touch hint still fades out by itself.
+  acceptance:
+    - claim: "Every moving part of the screen text stands still when the player asks for less motion."
+      proof: "unit test: WILDTRAILS-T13 each animation has a still version"
+    - claim: "invariant:fade-kept the touch hint still fades out."
+      proof: "unit test: WILDTRAILS-T13 the touch hint still fades out"
+  rationale: |
+    Roadmap goal 2 (decided): it plays for everyone, on a phone and on a computer.

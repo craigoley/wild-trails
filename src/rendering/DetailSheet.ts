@@ -9,6 +9,7 @@
  * DOM lives here in the rendering layer, never in src/game/.
  */
 
+import { onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { speciesThumbHtml } from './speciesPortrait';
 import { speciesDetailFor, type SpeciesDetail } from '../game/speciesDetail';
@@ -39,8 +40,7 @@ export class DetailSheet {
     handle.className = 'detail-handle';
     handle.setAttribute('role', 'button');
     handle.setAttribute('aria-label', 'Close');
-    handle.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    onPress(handle, (e) => {
       e.stopPropagation();
       this.setOpen(false);
     });

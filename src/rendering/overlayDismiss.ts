@@ -1,3 +1,5 @@
+import { onPress } from '../utils/press';
+
 /**
  * Standard modal-dismiss affordances for a full-screen overlay, so a panel is
  * never a soft-trap. Wires THREE close paths onto an overlay:
@@ -25,9 +27,8 @@ export function addOverlayDismiss(
   x.className = 'overlay-close';
   x.setAttribute('aria-label', 'Close');
   x.textContent = '✕';
-  // pointerdown (fires immediately on touch); stop it reaching the backdrop.
-  x.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
+  // stopPropagation: the press must not reach the backdrop.
+  onPress(x, (e) => {
     e.stopPropagation();
     close();
   });

@@ -3959,9 +3959,12 @@ export const CATCH_NET = {
   sparkSize: 0.085,
   sparkReach: 1.5,
   sparkHeight: 1.3,
+  /** Every second spark flies less far and most rise less high, as shares, so that the burst looks loose. */
+  sparkShortReach: 0.6,
+  sparkLowHeight: 0.65,
 } as const;
 
-/** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss (roadmap 6). */
+/** Vibration on a phone that has it, milliseconds on (and off, on). A catch feels different from a miss. */
 export const HAPTICS = { shake: [12], caught: [25, 45, 60], escaped: [70] } as const;
 
 /** How long a text stays up so that it can be read during play: a moment to notice it, and then a time for each word. */
@@ -5934,4 +5937,10 @@ export const ONBOARDING = {
     journal: 'Caught one! Tap the book to read about it.',
     missions: 'Tap the flag to see what to do next.',
   },
+} as const;
+
+/** Buttons (see press.ts). A click this soon after the finger or mouse button lifts is the end of a tap that the button
+ *  has already answered. Browsers send it within about 300 ms. */
+export const PRESS = {
+  clickAfterTapMs: 500,
 } as const;
