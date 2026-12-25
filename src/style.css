@@ -1170,13 +1170,34 @@ body.find-card-open .hud-bait-notice {
  * biome reads dimmed ("· locked") — there, but not yours yet. */
 .journal-biome {
   grid-column: 1 / -1;
+  /* A land header is a button (a tap folds or opens its land): keep the plain heading look. */
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0 0 4px;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #ffe2a6;
   margin-top: 6px;
-  padding-bottom: 4px;
   border-bottom: 1px solid rgba(255, 207, 107, 0.25);
+}
+/* The open/closed marker — drawn, so the header's text is unchanged. */
+.journal-biome::after {
+  content: '▸';
+  float: right;
+  margin-left: 8px;
+}
+.journal-biome[aria-expanded='true']::after {
+  content: '▾';
+}
+/* A folded land's cards: the `hidden` attribute must beat the card's own display. */
+.journal-card[hidden] {
+  display: none;
 }
 .journal-biome:first-child {
   margin-top: 0;

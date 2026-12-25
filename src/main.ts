@@ -616,7 +616,10 @@ function applyPanelTransitions(): void {
   if (controls.intent.journalToggle) {
     controls.intent.journalToggle = false;
     journalPanel.setOpen(!journalPanel.isOpen());
-    if (journalPanel.isOpen()) journalPanel.refresh(journal);
+    if (journalPanel.isOpen()) {
+      journalPanel.refresh(journal);
+      journalPanel.showLand(game.currentBiome); // opens on the land the player is standing in
+    }
   }
   // Missions toggle (M).
   if (controls.intent.missionToggle) {
