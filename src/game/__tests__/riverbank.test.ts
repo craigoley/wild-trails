@@ -111,3 +111,38 @@ describe('Riverbank — ⚠️ the NON-FORCED mastery challenge (the #48 inverse
     expect(j.missions['research-rabbit-dawn']?.completed).toBe(true);
   });
 });
+
+describe('WILDTRAILS-T27 — the otter and the water vole are drawn apart by size', () => {
+  const riverbankIds = (Object.keys(SPECIES) as (keyof typeof SPECIES)[]).filter((id) => SPECIES[id].biome === 'riverbank');
+
+  it('WILDTRAILS-T27 the otter is drawn far larger than the water vole', () => {
+    expect(SPECIES.otter.size / SPECIES.watervole.size).toBeGreaterThanOrEqual(1.6);
+  });
+
+  it('WILDTRAILS-T27 the otter is the largest animal drawn on the riverbank', () => {
+    expect(riverbankIds).toContain('otter');
+    for (const id of riverbankIds) {
+      if (id === 'otter') continue;
+      expect(SPECIES.otter.size, `otter vs ${id}`).toBeGreaterThan(SPECIES[id].size);
+    }
+  });
+
+  it('WILDTRAILS-T27 the otter and the water vole catch as before', () => {
+    expect(SPECIES.otter).toMatchObject({
+      baseCatchRate: 0.15,
+      baseFleeSpeed: 4.6,
+      detectionRadius: 4.2,
+      bait: 'fish',
+      activityWindow: 'dusk',
+      fleesToWater: true,
+    });
+    expect(SPECIES.watervole).toMatchObject({
+      baseCatchRate: 0.38,
+      baseFleeSpeed: 3.4,
+      detectionRadius: 2.8,
+      bait: 'greens',
+      activityWindow: 'day',
+      fleesToWater: true,
+    });
+  });
+});

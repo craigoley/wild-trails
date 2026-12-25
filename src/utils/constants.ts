@@ -1895,7 +1895,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.38,
     bait: 'greens',
     color: 0x6b5a45,
-    size: 0.4,
+    size: 0.3, // the small bankside grazer — drawn about half the otter's length
     profile:
       'The water vole grazes bankside grasses, then dives off the bank with a plop when startled. One of the fastest-declining mammals anywhere.',
     // §55 reuse: the vole leaps INTO the river when startled (like the frog) — out of the
@@ -1971,7 +1971,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.15,
     bait: 'fish', // §4.1.5 — a fish hunter of the whole river
     color: 0x5a4632,
-    size: 0.46,
+    size: 0.56, // the large river hunter — the biggest animal on the riverbank
     profile:
       'A sleek river hunter: the otter works the water at dusk for fish, hunting underwater with whiskers that feel the current. At the first alarm it slips into the river and is gone.',
     // §55 reuse: the otter slips INTO the river to escape — the dip-net's biome deepens (the
