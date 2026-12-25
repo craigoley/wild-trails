@@ -108,7 +108,7 @@ describe('achievability — the win is REACHABLE with shipped content (no grind)
     const missionPts = MISSION_ORDER.reduce((s, id) => s + MISSIONS[id].rewardPoints, 0);
     const speciesPts = SPECIES_ORDER.length * RANK.perSpeciesFound;
     const top = RANKS[RANKS.length - 1].minPoints;
-    expect(missionPts).toBe(591); // §migration +67; §desert +55; §savanna +55 (savanna-survey 30 + savanna-hunt 25) — additive, only RAISES the ceiling
+    expect(missionPts).toBe(666); // §migration +67; §desert +55; §savanna +55 (savanna-survey 30 + savanna-hunt 25); §lands-teach +75 — additive, only RAISES the ceiling
     expect(SPECIES_ORDER.length).toBe(76); // +6 §hedgerow chain — bigger roster, bigger win bar
     expect(missionPts + speciesPts).toBeGreaterThanOrEqual(top); // clears with margin
   });
