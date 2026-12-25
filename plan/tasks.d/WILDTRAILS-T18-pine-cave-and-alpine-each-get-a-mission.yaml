@@ -2,6 +2,9 @@
   title: "missions: the Pine Forest, the Cave and the Alpine each give the player one thing to do"
   repo: wild-trails
   type: implement
+  # refusal-amendment (WILDTRAILS-T18, run DAEMON-1798179990453-7@a076ec9c36695d6a5361313003253854639b80b5, 2026-12-25T06:50:03.583Z): the worker refused criterion 1 [needs-operator-input] — proposed add-precondition: record the operator decision the worker needs as a precondition, then re-dispatch
+  #   worker evidence: The task requires `rewardPoints: 25` on all three new missions, which raises the mission-points total from 591 to 666, so I can't keep 591 by changing game code without breaking the task design.
+  #   this task is held from dispatch until its record changes; an Architect must make the change above
   status: queued
   attempts: 0
   origin: architect
