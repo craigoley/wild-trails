@@ -58,7 +58,7 @@
     Change no price, no unlock rule, no gate and nothing a saved journal holds: a new mission id becomes one more entry
     in journal.missions through the existing evaluateCatch, as the desert and savanna missions did.
     INVARIANT opens-and-blocks-nothing: missionSetBiomes() and every unlock stay the same; completing the three new missions unlocks no land and does not change isGameComplete.
-    INVARIANT chip-unchanged: defaultTrackedMission never picks one of the three new missions, because standalone missions are not tracked.
+    INVARIANT chip-unchanged: defaultTrackedMission never picks one of the three new missions, because it skips standalone missions. A player can still tap Track on one, as on every other unfinished mission; resolveTracked keeps that choice.
   acceptance:
     - claim: "The Pine Forest mission is completed by a capercaillie caught over greens bait, and not by one caught with no bait or over another bait."
       proof: "unit test: WILDTRAILS-T18 the pine forest mission needs a capercaillie over greens bait"
@@ -73,7 +73,7 @@
     - claim: "invariant:opens-and-blocks-nothing completing the three land missions unlocks no land, and the lands whose missions gate the win are the same as before."
       proof: "unit test: WILDTRAILS-T18 the land missions open and block nothing"
       kind: guard
-    - claim: "invariant:chip-unchanged the play-screen chip still tracks only progression missions, never one of the three land missions."
+    - claim: "invariant:chip-unchanged the play-screen chip never picks one of the three land missions by itself; it shows one only when the player taps Track on it, as for every other unfinished mission."
       proof: "unit test: WILDTRAILS-T18 the play-screen chip never tracks a land mission"
       kind: guard
   rationale: |
