@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { JournalPanel } from '../JournalPanel';
+import { Controls } from '../../input/Controls';
 import { createJournal, recordCatch, JOURNAL_SCHEMA_VERSION } from '../../state/Journal';
 import { PANEL_LABELS, SPECIES, SPECIES_INFO } from '../../utils/constants';
 
@@ -79,6 +80,17 @@ describe('WILDTRAILS-T22 journal card reads at a glance', () => {
     const more = document.querySelector('details.card-more') as HTMLDetailsElement;
     expect(more.querySelector('summary')!.textContent).toBe(PANEL_LABELS.cardMore);
     expect(PANEL_LABELS.cardMore).toBe('Field notes');
+    // Space and Enter on the focused summary are the browser's to press: the game's catch key must
+    // leave them alone (not cancel them, not queue a catch), or the fold never opens from a keyboard.
+    const intent = new Controls(document.body).intent;
+    const summary = more.querySelector('summary')!;
+    for (const key of [' ', 'Enter']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      summary.dispatchEvent(ev);
+      window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+      expect(ev.defaultPrevented).toBe(false);
+      expect(intent.catchPressed).toBe(false);
+    }
     more.open = true;
     expect(more.open).toBe(true);
     expect(more.textContent).toContain(SPECIES_INFO.hedgehog.fieldNote);
