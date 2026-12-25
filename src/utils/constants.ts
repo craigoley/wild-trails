@@ -4418,6 +4418,11 @@ export const ANIMAL_MODEL_BASE = {
   eelHeadStretchZ: 1.3,
   eelBellyHeightR: 0.3, // × segment radius
   eelBellyWidthR: 1.2, // × segment radius
+  // --- the bird's tail (a thin flat tapered wedge fixed at the rear of the body) ---
+  birdBodyStretchZ: 1.25, // the egg-ish body is stretched along z by this much
+  birdTailRadiusR: 0.3, // × size — the tail's half width at the root, when a species sets none
+  birdTailRootR: 0.8, // × the body's rear depth — the root sits a little inside the body
+  birdTailFlatR: 0.2, // the tail's thickness as a fraction of its width (thin and flat)
 } as const;
 
 /** Per-species model config: the shape KIND plus its distinguishing feature
@@ -4432,7 +4437,15 @@ export const SPECIES_MODEL: Record<
     earRadiusR?: number;
     tailLengthR?: number;
     tailRadiusR?: number;
+    /** Bird: the pitch of the tail in radians. 0 points straight back, above 0 cocks it up, below 0
+     *  lets it droop. Read only when `tailLengthR` is set (a bird with no tail draws none). */
+    tailCockRad?: number;
+    /** Quadruped: body length × size. When set it replaces ANIMAL_MODEL_BASE.bodyLengthR. */
+    bodyLengthR?: number;
+    /** Quadruped: leg height × size. When set it replaces ANIMAL_MODEL_BASE.legHeightR. */
+    legHeightR?: number;
     beakLengthR?: number;
+    /** Bird: crest height × size. 0 draws no crest; unset draws the default plume. */
     crestHeightR?: number;
     spikeCount?: number;
     spikeLengthR?: number;
@@ -4550,8 +4563,11 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0x2a2a2a, // black head
     beakLengthR: 0.4,
-    crestHeightR: 0.3,
+    crestHeightR: 0, // no crest in life
+    tailLengthR: 1.2, // a medium tail that droops a little
+    tailCockRad: -0.25,
   },
+  // The water vole: a short round blunt body (shorter than the shared quadruped's 1.6).
   watervole: {
     kind: 'mouse',
     accent: 0x4a3b2a,
@@ -4559,18 +4575,23 @@ export const SPECIES_MODEL: Record<
     earRadiusR: 0.2,
     tailLengthR: 0.9,
     tailRadiusR: 0.09,
+    bodyLengthR: 1.2,
   },
   greywagtail: {
     kind: 'bird',
     accent: 0xf2e04a, // lemon-yellow underparts
     beakLengthR: 0.45,
-    crestHeightR: 0.2,
+    crestHeightR: 0,
+    tailLengthR: 2.0, // the longest tail of the four, held level, longer than its body
+    tailCockRad: 0,
   },
   dipper: {
     kind: 'bird',
     accent: 0xffffff, // white bib
     beakLengthR: 0.4,
-    crestHeightR: 0.25,
+    crestHeightR: 0,
+    tailLengthR: 1.0, // a short tail cocked steeply up, as it bobs on a midstream rock
+    tailCockRad: 1.05,
   },
   // Riverbank fish-eaters (§4.1.5) — the kingfisher (bird, long dagger beak) + the otter (a
   // low quadruped, the mouse build with a long thick tail).
@@ -4578,8 +4599,11 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0xe88a4a, // orange breast
     beakLengthR: 0.9, // the long dagger bill
-    crestHeightR: 0.2,
+    crestHeightR: 0,
+    tailLengthR: 0.4, // a stub of a tail, held level
+    tailCockRad: 0,
   },
+  // The otter: a long sleek body on short legs, with its thick tail.
   otter: {
     kind: 'mouse',
     accent: 0xcdbfa6, // pale throat
@@ -4587,6 +4611,8 @@ export const SPECIES_MODEL: Record<
     earRadiusR: 0.14,
     tailLengthR: 1.3,
     tailRadiusR: 0.22,
+    bodyLengthR: 2.6,
+    legHeightR: 0.22,
   },
   // Coast (§4.2) — four shore birds (the BIRD build) + the grey seal (the MAMMAL build, large,
   // round, tiny ears + a short tail for the flippers/read).

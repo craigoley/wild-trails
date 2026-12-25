@@ -210,8 +210,8 @@ function buildQuadruped(def: SpeciesDef): Group {
   const accent = flatMat(cfg.accent);
 
   const bodyR = s * B.bodyRadiusR;
-  const bodyLen = s * B.bodyLengthR;
-  const legH = s * B.legHeightR;
+  const bodyLen = s * (cfg.bodyLengthR ?? B.bodyLengthR);
+  const legH = s * (cfg.legHeightR ?? B.legHeightR);
   const headR = s * B.headRadiusR;
   const bodyY = legH + bodyR;
 
@@ -281,7 +281,10 @@ function buildBird(def: SpeciesDef): Group {
 
   // Egg-ish body (a slightly squashed sphere).
   const bodyMesh = add(g, new SphereGeometry(bodyR, SEG, SEG), body, 0, bodyY, 0);
-  bodyMesh.scale.set(1, 1.1, 1.25);
+  bodyMesh.scale.set(1, 1.1, B.birdBodyStretchZ);
+
+  // A tail, only for the species that set one (its length, width and pitch come from SPECIES_MODEL).
+  if (cfg.tailLengthR !== undefined) addBirdTail(g, body, s, bodyR * B.birdBodyStretchZ, bodyY, cfg);
 
   // Two stub legs.
   const legR = s * B.legRadiusR * 0.8;
@@ -296,10 +299,34 @@ function buildBird(def: SpeciesDef): Group {
   const beak = add(g, new ConeGeometry(s * B.snoutRadiusR * 0.7, s * (cfg.beakLengthR ?? 0.4), SEG), accent,
     0, headY, headZ + headR);
   beak.rotation.x = Math.PI / 2;
-  const crest = add(g, new ConeGeometry(headR * 0.3, s * (cfg.crestHeightR ?? 0.6), SEG), accent,
-    0, headY + headR, headZ);
-  crest.rotation.x = -0.5; // jaunty forward-flick plume
+  const crestH = cfg.crestHeightR ?? 0.6;
+  if (crestH !== 0) {
+    const crest = add(g, new ConeGeometry(headR * 0.3, s * crestH, SEG), accent,
+      0, headY + headR, headZ);
+    crest.rotation.x = -0.5; // jaunty forward-flick plume
+  }
   return g;
+}
+
+/** A bird's tail: a thin flat tapered wedge in the body colour, rooted at the rear of the body (-z)
+ *  and pitched by `tailCockRad` (0 = straight back, above 0 cocked up, below 0 drooping). `rearZ` is
+ *  how far behind the body centre the body ends; `bodyY` is the body centre's height. */
+function addBirdTail(
+  g: Group, mat: MeshStandardMaterial, s: number, rearZ: number, bodyY: number,
+  cfg: (typeof SPECIES_MODEL)[keyof typeof SPECIES_MODEL],
+): Mesh {
+  const B = ANIMAL_MODEL_BASE;
+  const len = s * (cfg.tailLengthR ?? 0);
+  const cock = cfg.tailCockRad ?? 0;
+  const rootZ = -rearZ * B.birdTailRootR;
+  // The cone's tip (+y) is turned to point along (0, sin cock, -cos cock), away from the body.
+  const dirY = Math.sin(cock);
+  const dirZ = -Math.cos(cock);
+  const tail = add(g, new ConeGeometry(s * (cfg.tailRadiusR ?? B.birdTailRadiusR), len, SEG), mat,
+    0, bodyY + (dirY * len) / 2, rootZ + (dirZ * len) / 2);
+  tail.rotation.x = cock - Math.PI / 2;
+  tail.scale.z = B.birdTailFlatR; // flatten the cone's depth (vertical once laid back): thin and flat
+  return tail;
 }
 
 /** A low round body bristling with spikes, small snout, tiny legs. */
