@@ -11,15 +11,18 @@
  */
 
 import {
+  BIOMES,
   MISSIONS,
   RESEARCH_PROJECTS,
   SPECIES,
   SPECIES_ORDER,
+  TARGET_CHIP,
   type BiomeId,
   type DayPhase,
   type SpeciesId,
 } from '../utils/constants';
 import type { Journal } from '../state/Journal';
+import { isActiveAt } from './Species';
 
 /** The biome's SIGNATURE species — the first of that biome in SPECIES_ORDER (the pedagogical primary). */
 export function signatureSpecies(biome: BiomeId): SpeciesId {
@@ -92,4 +95,61 @@ export function speciesForResearch(projectId: string): SpeciesId | null {
     if (m) return speciesForChallenge(m.requirement);
   }
   return speciesForChallenge(p.activityRequirement);
+}
+
+/** Where to go and when to look for the tracked target; each null when the player is already right. */
+export interface TargetWhereWhen {
+  where: BiomeId | null;
+  when: DayPhase | null;
+}
+
+/** The time to name for an animal with `window` (or an explicit required `phase`), or null when it is out now. */
+function whenToLook(required: DayPhase | undefined, window: DayPhase | 'any', phase: DayPhase): DayPhase | null {
+  const t = required ?? window;
+  if (t === 'any') return null;
+  return isActiveAt(t, phase) ? null : t;
+}
+
+/** Which land to go to and when to look, for a MISSION's target — read from the requirement itself (a
+ *  time-of-day mission counts any land; a land mission counts any animal there), not the portrayed species
+ *  alone. ⚠️ Pass `out` to REUSE one object per frame — no per-frame allocation. Null for an unknown id.
+ *  Display-only: it reads mission defs, the current biome and the day phase, nothing else. */
+export function targetWhereWhen(
+  missionId: string,
+  biome: BiomeId,
+  phase: DayPhase,
+  out: TargetWhereWhen,
+): TargetWhereWhen | null {
+  const def = MISSIONS[missionId];
+  if (!def) return null;
+  const req = def.requirement;
+  let where: BiomeId | null = null;
+  let when: DayPhase | null = null;
+  switch (req.kind) {
+    case 'catch-species':
+    case 'track-and-catch':
+    case 'research': {
+      const sp = SPECIES[req.species];
+      where = sp.biome === biome ? null : sp.biome;
+      when = whenToLook(req.kind === 'research' ? req.phase : undefined, sp.activityWindow, phase);
+      break;
+    }
+    case 'catch-in-biome':
+      where = req.biome === biome ? null : req.biome;
+      break;
+    case 'catch-in-timephase':
+      when = req.phase === phase ? null : req.phase;
+      break;
+  }
+  out.where = where;
+  out.when = when;
+  return out;
+}
+
+/** The chip's third line ("Woodland · out at night", "Wetland", "out at dusk"), or '' when there is nothing to add. */
+export function whereWhenLine(ww: TargetWhereWhen | null): string {
+  if (!ww) return '';
+  const land = ww.where ? BIOMES[ww.where].displayName : '';
+  const time = ww.when ? TARGET_CHIP.when[ww.when] : '';
+  return land && time ? land + TARGET_CHIP.separator + time : land || time;
 }

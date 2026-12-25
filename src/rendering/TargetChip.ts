@@ -10,7 +10,7 @@
 import { onPress } from '../utils/press';
 import { SPECIES } from '../utils/constants';
 import { speciesThumbHtml } from './speciesPortrait';
-import type { CatchTarget } from '../game/catchTarget';
+import { whereWhenLine, type CatchTarget, type TargetWhereWhen } from '../game/catchTarget';
 
 export class TargetChip {
   private readonly el: HTMLButtonElement;
@@ -39,25 +39,32 @@ export class TargetChip {
   }
 
   /** Show the tracked target (portrait + name · p/c), or hide when null. `near` toggles the pulse. */
-  update(target: CatchTarget | null, thumbUrl: string | null, near: boolean): void {
+  update(target: CatchTarget | null, thumbUrl: string | null, near: boolean, ww: TargetWhereWhen | null = null): void {
     if (!target) {
       if (this.sig !== '') {
         this.el.style.display = 'none';
         this.el.classList.remove('is-near');
+        this.el.setAttribute('aria-label', 'Show target details');
         this.sig = '';
       }
       return;
     }
-    const sig = `${target.species}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}`;
+    const sig = `${target.species}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
     if (sig !== this.sig) {
       this.sig = sig;
       const def = SPECIES[target.species];
+      const line = whereWhenLine(ww);
       this.el.innerHTML =
         speciesThumbHtml(target.species, thumbUrl) +
         `<span class="hud-target-text">` +
         `<span class="hud-target-name">${def.displayName}</span>` +
         `<span class="hud-target-count">${target.progress}/${target.count}</span>` +
+        (line ? `<span class="hud-target-where">${line}</span>` : '') +
         `</span>`;
+      this.el.setAttribute(
+        'aria-label',
+        `${def.displayName}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
+      );
       this.el.style.display = '';
     }
     this.el.classList.toggle('is-near', near); // the gentle "there it is" pulse
