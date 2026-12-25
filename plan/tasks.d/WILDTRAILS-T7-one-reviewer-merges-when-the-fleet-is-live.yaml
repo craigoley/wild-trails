@@ -3,7 +3,7 @@
   repo: wild-trails
   type: implement
   status: queued
-  dispatch_hold: true
+  operator_build: true
   attempts: 0
   origin: operator
   verify: auto
@@ -16,8 +16,8 @@
     - .github/workflows/dependabot-auto-merge.yml
     - CLAUDE.md
   design: |
-    The owner said on 2026-12-25 that the fleet goes live here. The hold stays only because the fleet cannot push workflow
-    files: a person or a Claude Code session opens this pull request.
+    The owner said on 2026-12-25 that the fleet goes live here. The fleet cannot push workflow files, so `operator_build` is set:
+    a person or a Claude Code session opens this pull request, and the fleet reviews and merges it.
     Today the Claude review fixes and merges pull requests, and the sweeper starts it again for old ones.
     1. The prompt loses its Fix and Merge phases: the review posts one summary comment. The job's contents permission
        becomes read.
