@@ -50,8 +50,6 @@ export class ResearchPanel {
   private readonly list: HTMLDivElement;
   private open = false;
   private signature = '';
-  /** Whether the player has opened the folded Completed line — survives a redraw (Complete re-renders). */
-  private completedOpen = false;
   private journal: Journal | null = null;
   /** §HUD catch-target (i) — the cached species-thumbnail getter (RTT, from main); swatch until wired. */
   private thumbUrl: ThumbUrl = () => null;
@@ -147,16 +145,17 @@ export class ResearchPanel {
 
   /** One closed `<details>` — "Completed · N" — holding a short row per finished study (name + the
    *  Complete ✓ badge; no portrait, blurb or activity line). Native details: tap/Enter/Space open it
-   *  and a screen reader hears its state, so no handler is needed beyond remembering it across redraws. */
+   *  and a screen reader hears its state. Every redraw starts it closed. */
   private completedFold(ids: string[]): HTMLDetailsElement {
     const fold = document.createElement('details');
     fold.className = 'research-completed';
-    fold.open = this.completedOpen;
-    fold.addEventListener('toggle', () => {
-      this.completedOpen = fold.open;
-    });
     const summary = document.createElement('summary');
     summary.className = 'research-area';
+    // Space / Enter on the focused summary belong to the browser (it toggles the details). Stop them here
+    // so the window-level key handler (Space = catch) neither cancels that default nor fires a catch.
+    summary.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+    });
     summary.textContent = `${PANEL_LABELS.missionsCompleted} · ${ids.length}`;
     fold.appendChild(summary);
     for (const id of ids) {

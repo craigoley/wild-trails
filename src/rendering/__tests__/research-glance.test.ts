@@ -5,6 +5,7 @@ import { completedResearchIds, groupResearchByArea } from '../researchGroups';
 import { createJournal } from '../../state/Journal';
 import type { Journal } from '../../state/Journal';
 import { addCredits } from '../../game/Economy';
+import { Controls } from '../../input/Controls';
 import { RESEARCH_ORDER, RESEARCH_PROJECTS } from '../../utils/constants';
 
 beforeEach(() => {
@@ -78,6 +79,45 @@ describe('WILDTRAILS-T24 research panel at a glance', () => {
     document.body.innerHTML = '';
     render(j);
     expect(document.querySelector('details.research-completed summary')?.textContent).toBe('Completed · 2');
+  });
+
+  it('WILDTRAILS-T24 the Completed line is closed again after a Complete redraw', () => {
+    const j = wetlandPlayer();
+    finish(j, 'study-hedgehog');
+    // a second study is ready to complete
+    j.research['study-after-dark'] = {
+      started: true,
+      progress: RESEARCH_PROJECTS['study-after-dark'].activityRequirement.count,
+      completed: false,
+    };
+    const onComplete = vi.fn((id: string) => {
+      j.research[id].completed = true;
+    });
+    const p = new ResearchPanel(document.body, vi.fn(), onComplete);
+    p.refresh(j);
+    (document.querySelector('details.research-completed') as HTMLDetailsElement).open = true;
+    const btn = [...document.querySelectorAll<HTMLButtonElement>('.research-list > .research-row button')].find(
+      (b) => b.textContent?.startsWith('Complete'),
+    )!;
+    btn.click();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    const fold = document.querySelector('details.research-completed') as HTMLDetailsElement;
+    expect(fold.querySelector('summary')?.textContent).toBe('Completed · 2');
+    expect(fold.open).toBe(false);
+  });
+
+  it('WILDTRAILS-T24 Space on the Completed summary is left to the browser, not the catch key', () => {
+    const controls = new Controls(document.body);
+    const j = wetlandPlayer();
+    finish(j, 'study-hedgehog');
+    render(j);
+    const summary = document.querySelector('details.research-completed summary') as HTMLElement;
+    for (const key of [' ', 'Enter']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      summary.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(controls.intent.catchPressed).toBe(false);
   });
 
   it('WILDTRAILS-T24 no Completed line while nothing is finished', () => {
