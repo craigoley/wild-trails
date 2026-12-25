@@ -79,31 +79,53 @@ describe('WILDTRAILS-T24 research panel at a glance', () => {
     document.body.innerHTML = '';
     render(j);
     expect(document.querySelector('details.research-completed summary')?.textContent).toBe('Completed · 2');
-  });
 
-  it('WILDTRAILS-T24 the Completed line is closed again after a Complete redraw', () => {
-    const j = wetlandPlayer();
-    finish(j, 'study-hedgehog');
-    // a second study is ready to complete
-    j.research['study-after-dark'] = {
+    // The line is closed on EVERY redraw, even after the player left it expanded: a Start redraw
+    // and a Complete redraw (the study then moves into the fold) both rebuild it closed.
+    document.body.innerHTML = '';
+    const k = wetlandPlayer();
+    finish(k, 'study-after-dark');
+    k.research['study-hedgehog'] = {
       started: true,
-      progress: RESEARCH_PROJECTS['study-after-dark'].activityRequirement.count,
+      progress: RESEARCH_PROJECTS['study-hedgehog'].activityRequirement.count,
       completed: false,
-    };
-    const onComplete = vi.fn((id: string) => {
-      j.research[id].completed = true;
+    }; // ready to complete (no knowledge gate, no top-up)
+    const onStart = vi.fn((id: string) => {
+      k.research[id] = { started: true, progress: 0, completed: false };
+      k.credits -= RESEARCH_PROJECTS[id].cost;
     });
-    const p = new ResearchPanel(document.body, vi.fn(), onComplete);
-    p.refresh(j);
-    (document.querySelector('details.research-completed') as HTMLDetailsElement).open = true;
-    const btn = [...document.querySelectorAll<HTMLButtonElement>('.research-list > .research-row button')].find(
-      (b) => b.textContent?.startsWith('Complete'),
-    )!;
-    btn.click();
-    expect(onComplete).toHaveBeenCalledTimes(1);
-    const fold = document.querySelector('details.research-completed') as HTMLDetailsElement;
-    expect(fold.querySelector('summary')?.textContent).toBe('Completed · 2');
-    expect(fold.open).toBe(false);
+    const onComplete = vi.fn((id: string) => {
+      k.research[id].completed = true;
+    });
+    const panel = new ResearchPanel(document.body, onStart, onComplete);
+    panel.refresh(k);
+    const expand = () => {
+      // what the browser does when the player opens it: set open, then fire `toggle`
+      const d = document.querySelector('details.research-completed') as HTMLDetailsElement;
+      d.open = true;
+      d.dispatchEvent(new Event('toggle'));
+    };
+    const pressNamed = (prefix: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('.research-list > .research-row button')]
+        .find((b) => b.textContent?.startsWith(prefix) && !b.disabled)!
+        .click();
+    const foldNow = () => document.querySelector('details.research-completed') as HTMLDetailsElement;
+
+    expand();
+    pressNamed('Start');
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(foldNow().open).toBe(false);
+
+    expand();
+    pressNamed('Complete');
+    expect(onComplete).toHaveBeenCalledWith('study-hedgehog');
+    expect(document.querySelectorAll('details.research-completed')).toHaveLength(1);
+    expect(foldNow().querySelector('summary')?.textContent).toBe('Completed · 2');
+    expect(foldNow().open).toBe(false);
+    expect(openNames()).not.toContain('The Hedgehog at Dusk');
+    expect([...foldNow().querySelectorAll('.research-name')].map((n) => n.textContent)).toContain(
+      'The Hedgehog at Dusk',
+    );
   });
 
   it('WILDTRAILS-T24 Space on the Completed summary is left to the browser, not the catch key', () => {
@@ -116,8 +138,14 @@ describe('WILDTRAILS-T24 research panel at a glance', () => {
       const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
       summary.dispatchEvent(ev);
       expect(ev.defaultPrevented).toBe(false);
+      summary.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
     }
     expect(controls.intent.catchPressed).toBe(false);
+    // the catch key itself is still live away from the summary
+    const away = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    window.dispatchEvent(away);
+    expect(away.defaultPrevented).toBe(true);
+    expect(controls.intent.catchPressed).toBe(true);
   });
 
   it('WILDTRAILS-T24 no Completed line while nothing is finished', () => {
