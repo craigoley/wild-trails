@@ -73,7 +73,8 @@ device playtest. The fleet's own PRs show the change in the `Play` pictures.
 
 The Claude review only comments. The fleet cannot push `.github/workflows/` files,
 so a person or a session opens those PRs. Dependabot's minor and patch updates
-merge themselves once the checks pass; a major one waits for a person.
+merge themselves once the checks pass. The fleet decides on a major one and on any
+update of a package that ships in the game (`three`).
 
 ## Roadmap
 See `plan/roadmap.md`.
