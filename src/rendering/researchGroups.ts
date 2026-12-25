@@ -74,6 +74,11 @@ export function isProjectVisible(journal: Journal, p: ResearchProject): boolean 
   return b === null || isAreaAccessed(journal, b);
 }
 
+/** Every completed study, in RESEARCH_ORDER — the rows of the panel's folded Completed line. */
+export function completedResearchIds(journal: Journal): string[] {
+  return RESEARCH_ORDER.filter((id) => journal.research[id]?.completed === true);
+}
+
 export interface ResearchAreaGroup {
   area: BiomeId;
   displayName: string;
@@ -81,6 +86,9 @@ export interface ResearchAreaGroup {
   accessed: boolean;
   /** Project ids to render as full cards (the visible ones), in RESEARCH_ORDER. */
   visibleIds: string[];
+  /** The visible ids a player can still act on: `visibleIds` minus the finished studies, same
+   *  order. The panel renders THESE as cards; finished ones fold into one Completed line. */
+  openIds: string[];
   /** P1 — for a LOCKED area, the breadcrumb describing how to reach it: the (relocated) access
    *  project's name + the accessed PREREQ area you do the work in. Set ONLY when that prereq is
    *  itself accessed (the one-area-ahead horizon); null when the area is accessed, when no research
@@ -118,6 +126,7 @@ export function groupResearchByArea(journal: Journal): ResearchAreaGroup[] {
       displayName: BIOMES[area].displayName,
       accessed,
       visibleIds,
+      openIds: visibleIds.filter((id) => journal.research[id]?.completed !== true),
       reach,
     });
   }

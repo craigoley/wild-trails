@@ -12,7 +12,7 @@
 import { keepFocus, onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { canStartResearch, isResearchReady, researchState } from '../game/Research';
-import { groupResearchByArea, type ResearchAreaGroup } from './researchGroups';
+import { completedResearchIds, groupResearchByArea, type ResearchAreaGroup } from './researchGroups';
 import type { Journal } from '../state/Journal';
 import {
   BIOMES,
@@ -131,11 +131,49 @@ export class ResearchPanel {
     // gating breadcrumb renders as a visible card when reachable — the one-area-ahead
     // horizon). The hide rule lives in researchGroups (activity-area accessed OR started).
     for (const g of groupResearchByArea(journal)) {
+      // A reached land with no study left to do gets no section — its finished studies live in the
+      // folded Completed line below. A locked land keeps its header + breadcrumb/teaser regardless.
+      if (g.accessed && g.openIds.length === 0) continue;
       this.list.appendChild(ResearchPanel.areaHeader(g));
-      for (const id of g.visibleIds) this.list.appendChild(this.row(id));
+      for (const id of g.openIds) this.list.appendChild(this.row(id));
       // P1 — a locked section shows its how-to-reach breadcrumb (one ahead) or "more lands ahead".
       if (!g.accessed) this.list.appendChild(ResearchPanel.collapsedTeaser(g));
     }
+    const finished = completedResearchIds(journal);
+    if (finished.length > 0) this.list.appendChild(this.completedFold(finished));
+  }
+
+  /** One closed `<details>` — "Completed · N" — holding a short row per finished study (name + the
+   *  Complete ✓ badge; no portrait, blurb or activity line). Native details: tap/Enter/Space open it
+   *  and a screen reader hears its state. Every redraw starts it closed. */
+  private completedFold(ids: string[]): HTMLDetailsElement {
+    const fold = document.createElement('details');
+    fold.className = 'research-completed';
+    const summary = document.createElement('summary');
+    summary.className = 'research-area';
+    // Space / Enter on the focused summary belong to the browser (it toggles the details). Stop them here
+    // so the window-level key handler (Space = catch) neither cancels that default nor fires a catch.
+    summary.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+    });
+    summary.textContent = `${PANEL_LABELS.missionsCompleted} · ${ids.length}`;
+    fold.appendChild(summary);
+    for (const id of ids) {
+      const row = document.createElement('div');
+      row.className = 'research-row';
+      const info = document.createElement('div');
+      info.className = 'research-info';
+      const name = document.createElement('div');
+      name.className = 'research-name';
+      name.textContent = RESEARCH_PROJECTS[id].name;
+      info.appendChild(name);
+      const done = document.createElement('div');
+      done.className = 'research-done';
+      done.textContent = 'Complete ✓';
+      row.append(info, done);
+      fold.appendChild(row);
+    }
+    return fold;
   }
 
   /** A section header per area — dimmed with a "· locked" suffix when not yet reached
