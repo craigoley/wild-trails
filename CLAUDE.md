@@ -62,8 +62,18 @@ no API endpoints — static client app. The live address is
 https://wild-trails-game.vercel.app.
 
 ## PR workflow
-Branch from latest main, PR, never commit to main directly. Visual/feel PRs open
-as **DRAFT** — they need a device playtest before merge.
+Branch from latest main, PR, never commit to main directly. The **Remudero fleet**
+builds the tasks in `plan/tasks.d/`, reviews every pull request and merges it when
+the required checks pass: `Lint`, `Test`, `Build`, `E2E smoke (L2)` and
+`remudero-review`. A pull request needs an `Acceptance:` block (claim and proof)
+and a `Remudero-Task:` line, or that review cannot pass.
+
+A visual or feel PR that a person or a session opens stays a **DRAFT** until a
+device playtest. The fleet's own PRs show the change in the `Play` pictures.
+
+The Claude review only comments. The fleet cannot push `.github/workflows/` files,
+so a person or a session opens those PRs. Dependabot's minor and patch updates
+merge themselves once the checks pass; a major one waits for a person.
 
 ## Roadmap
 See `plan/roadmap.md`.
