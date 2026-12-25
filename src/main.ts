@@ -35,7 +35,7 @@ import { TrackPrints } from './rendering/TrackPrints';
 import { createThumbnailRenderer } from './rendering/thumbnailRenderer';
 import { TargetChip } from './rendering/TargetChip';
 import { DetailSheet } from './rendering/DetailSheet';
-import { targetForMission, type CatchTarget } from './game/catchTarget';
+import { targetForMission, targetWhereWhen, type CatchTarget, type TargetWhereWhen } from './game/catchTarget';
 import { resolveTracked, isTargetNear } from './game/trackedTarget';
 import { HUD, isDebugEnabled } from './rendering/HUD';
 import { TimeIndicator } from './rendering/TimeIndicator';
@@ -248,6 +248,7 @@ const findCard = new FindCard(app);
 let trackedOverride: string | null = null;
 // ⚠️ A single reused target object — targetForMission fills it each frame (no per-frame allocation).
 const targetScratch: CatchTarget = { species: 'fieldmouse', progress: 0, count: 0 };
+const whereWhenScratch: TargetWhereWhen = { where: null, when: null }; // T20 — reused per frame, no alloc
 missionPanel.setOnTrack((id) => {
   trackedOverride = id; // the chip picks it up next frame; the panel toggled its own button in place
 });
@@ -590,7 +591,8 @@ function frame(nowMs: number): void {
   const near =
     !l2Frozen && target !== null &&
     isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
-  targetChip.update(target, target ? thumbUrl(target.species) : null, near);
+  const whereWhen = trackedId ? targetWhereWhen(trackedId, game.currentBiome, game.dayPhase, whereWhenScratch) : null;
+  targetChip.update(target, target ? thumbUrl(target.species) : null, near, whereWhen);
   hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
   timeIndicator.update(game.dayPhase, game.timeSec);
   // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the

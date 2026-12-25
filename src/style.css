@@ -1888,6 +1888,22 @@ body.find-card-open .hud-bait-notice {
   color: #cfe0c8;
   letter-spacing: 0.03em;
 }
+/* T20 — where to go and when the animal is out ("Woodland · out at night"). Quiet, wraps within the chip's
+   existing width at most two lines, and never an ellipsis (that would cut the time off). */
+.hud-target-where {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b9c9b3;
+  margin-top: 1px;
+  line-height: 1.1;
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
 /* The gentle "there it is" pulse — a soft glow + a breath of scale, NOT a flashing alarm. */
 .hud-target.is-near {
   border-color: rgba(151, 230, 160, 0.85);
