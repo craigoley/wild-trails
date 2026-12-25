@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { JournalPanel } from '../JournalPanel';
 import { createJournal, recordCatch, JOURNAL_SCHEMA_VERSION } from '../../state/Journal';
-import { SPECIES_INFO } from '../../utils/constants';
+import { PANEL_LABELS, SPECIES, SPECIES_INFO } from '../../utils/constants';
 
 const head = (s: string) => s.slice(0, 30); // a stable prefix to match against textContent
 
@@ -44,5 +44,86 @@ describe('Richer species card (§4.1a) — field-guide page for a DISCOVERED spe
 
   it('discovery alone reveals the card (all-on-catch; current schema v7)', () => {
     expect(JOURNAL_SCHEMA_VERSION).toBe(7);
+  });
+});
+
+const toggled = (d: Element) => new Promise<void>((r) => d.addEventListener('toggle', () => r(), { once: true }));
+const recordedCards = () => [...document.querySelectorAll('.journal-card:not(.journal-silhouette)')];
+const cardOf = (name: string) => recordedCards().find((c) => c.querySelector('.card-name')!.textContent === name)!;
+
+describe('WILDTRAILS-T22 journal card reads at a glance', () => {
+  it('WILDTRAILS-T22 a journal card shows its name and facts with the notes folded', () => {
+    const j = createJournal();
+    recordCatch(j, 'hedgehog', 1);
+    new JournalPanel(document.body).refresh(j);
+    const card = cardOf(SPECIES.hedgehog.displayName);
+    const more = card.querySelector('details.card-more') as HTMLDetailsElement;
+    expect(more).not.toBeNull();
+    expect(more.open).toBe(false);
+    expect(card.querySelectorAll('details').length).toBe(1);
+    for (const sel of ['.card-name', '.card-facts', '.card-meta']) {
+      const el = card.querySelector(sel)!;
+      expect(el).not.toBeNull();
+      expect(more.contains(el)).toBe(false);
+    }
+    expect(card.querySelector('.card-facts')!.textContent).toContain('Diet:');
+    expect(card.querySelector('.card-facts')!.textContent).toContain('Habitat:');
+    expect(card.querySelector('.card-meta')!.textContent).toContain('Caught ×1');
+    expect(more.contains(card.querySelector('.card-fieldnote'))).toBe(true);
+  });
+
+  it('WILDTRAILS-T22 the field notes fold opens to the full notes', () => {
+    const j = createJournal();
+    recordCatch(j, 'hedgehog', 1);
+    new JournalPanel(document.body).refresh(j);
+    const more = document.querySelector('details.card-more') as HTMLDetailsElement;
+    expect(more.querySelector('summary')!.textContent).toBe(PANEL_LABELS.cardMore);
+    expect(PANEL_LABELS.cardMore).toBe('Field notes');
+    more.open = true;
+    expect(more.open).toBe(true);
+    expect(more.textContent).toContain(SPECIES_INFO.hedgehog.fieldNote);
+    expect(more.textContent).toContain(SPECIES_INFO.hedgehog.behaviour);
+    expect(more.textContent).toContain(SPECIES_INFO.hedgehog.status);
+  });
+
+  it('WILDTRAILS-T22 an open card stays open after a catch', async () => {
+    const j = createJournal();
+    recordCatch(j, 'hedgehog', 1);
+    recordCatch(j, 'frog', 1);
+    const p = new JournalPanel(document.body);
+    p.refresh(j);
+    const before = cardOf(SPECIES.hedgehog.displayName);
+    const more = before.querySelector('details') as HTMLDetailsElement;
+    const fired = toggled(more);
+    more.open = true;
+    await fired;
+    recordCatch(j, 'hedgehog', 2); // the count changes -> the grid rebuilds
+    p.refresh(j);
+    expect(cardOf(SPECIES.hedgehog.displayName)).not.toBe(before);
+    expect((cardOf(SPECIES.hedgehog.displayName).querySelector('details') as HTMLDetailsElement).open).toBe(true);
+    expect((cardOf(SPECIES.frog.displayName).querySelector('details') as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it('WILDTRAILS-T22 a journal card still holds every note', () => {
+    const j = createJournal();
+    recordCatch(j, 'hedgehog', 1);
+    new JournalPanel(document.body).refresh(j);
+    const card = cardOf(SPECIES.hedgehog.displayName);
+    const text = card.textContent!;
+    expect(text).toContain(head(SPECIES_INFO.hedgehog.fieldNote));
+    expect(text).toContain(head(SPECIES_INFO.hedgehog.behaviour));
+    expect(text).toContain(head(SPECIES.hedgehog.profile));
+    expect(text).toContain(head(SPECIES_INFO.hedgehog.status));
+    expect(card.querySelector('details .card-funfact')).not.toBeNull();
+    expect(card.querySelector('details .card-status')).not.toBeNull();
+  });
+
+  it("WILDTRAILS-T22 a missing animal's slot still hides its name", () => {
+    new JournalPanel(document.body).refresh(createJournal());
+    const slot = document.querySelector('.journal-silhouette')!;
+    expect(slot.querySelector('details')).toBeNull();
+    expect(slot.querySelector('.card-name')!.textContent).toBe('???');
+    expect(slot.querySelector('.card-fieldnote')).toBeNull();
+    expect(document.querySelector('.journal-grid')!.textContent).not.toContain(SPECIES.hedgehog.displayName);
   });
 });

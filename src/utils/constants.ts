@@ -715,6 +715,8 @@ export const PANEL_LABELS = {
   biomeKnown: 'known',
   /** The undiscovered-slot line — "Not yet recorded" (was "Not yet found"; the record vocabulary). */
   notYetRecorded: 'Not yet recorded',
+  /** The journal card's fold: the field note and every section below the at-a-glance facts. */
+  cardMore: 'Field notes',
 } as const;
 
 /** Copy for the §17.1 "Reach new lands" unlock-legibility block — the naturalist
