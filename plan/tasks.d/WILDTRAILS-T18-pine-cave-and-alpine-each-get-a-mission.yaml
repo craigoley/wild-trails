@@ -1,0 +1,100 @@
+- id: WILDTRAILS-T18
+  title: "missions: the Pine Forest, the Cave and the Alpine each give the player one thing to do"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the mission data and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/utils/constants.ts
+    - src/game/__tests__/missions.test.ts
+  design: |
+    Today a player who reaches the Pine Forest, the Cave or the Alpine opens the missions panel and finds nothing for that
+    land. The lesson of each land is only in the journal text. Add one optional mission per land that makes the player
+    use that lesson. Data only: three entries in MISSIONS and three ids in MISSION_ORDER (src/utils/constants.ts), placed
+    after 'savanna-hunt' and before the research challenges, next to the other land side-quests. Each one is
+    `standalone: true`, count 1, `rewardPoints: 25` and no creditReward, the same shape as 'desert-nocturne'.
+    1. 'pineforest-capercaillie', biome 'pineforest':
+       requirement { kind: 'research', species: 'capercaillie', bait: 'greens', count: 1 }.
+       Lesson: the giant grouse of the old pinewood feeds on the forest floor on pine shoots and blaeberry
+       (SPECIES_INFO.capercaillie, SPECIES.capercaillie.bait = 'greens'). Suggested copy: title "The Pinewood Giant",
+       description "The capercaillie lives only where old pines still stand, and by day it crops pine shoots and
+       blaeberry on the forest floor. Catch one over GREENS bait." Add a `hint` ("Not quite — the pinewood giant eats
+       pine shoots and blaeberry. Set out GREENS bait for it.").
+    2. 'cave-eel', biome 'cave':
+       requirement { kind: 'catch-species', species: 'eel', count: 1 }.
+       Lesson: the cave's biggest story, the critically endangered European eel that came from the Sargasso Sea and lives
+       in the dark pool (SPECIES_INFO.eel, WATER has the cave pool). Suggested copy: title "From the Sargasso Sea",
+       description "The European eel in the cave pool hatched in the Sargasso Sea and crossed the whole Atlantic to get
+       here. Look for it in the dark water and catch it."
+       Do NOT make the cave mission ask for a bat at a time of day: real bats roost by day, and roadmap goal 3 says the
+       facts are true. Fish bait is unlocked by research, so this mission asks for no bait.
+    3. 'alpine-snowbunting', biome 'alpine':
+       requirement { kind: 'research', species: 'snowbunting', bait: 'seeds', count: 1 }.
+       Lesson: the summit's climate squeeze, the bird with nowhere higher to go, which picks seeds from the scree
+       (SPECIES_INFO.snowbunting, SPECIES.snowbunting.bait = 'seeds'). Suggested copy: title "Nowhere Higher to Go",
+       description "The snow bunting picks seeds from the bare scree of the highest tops. As the snow retreats, it has
+       nowhere higher to go. Catch one over SEED bait." Add a `hint` about seed bait.
+    The bait is what makes the two bird missions a choice the player makes: the capercaillie and the snow bunting can
+    be caught with no bait, so a catch with no bait never completes them (the same rule as 'research-squirrel-seeds').
+    Seeds and greens are starting baits (BAIT.startingCount), so nothing waits on research or on money.
+    Keep every sentence true to the existing SPECIES_INFO text. A mission may name its animal, as 'hedgerow-edge',
+    'estuary-flyway' and 'savanna-hunt' already do.
+    Add the tests as a new describe block in the existing src/game/__tests__/missions.test.ts (do not create a new test
+    module) and drive evaluateCatch (src/game/Missions.ts) with catch events; import defaultTrackedMission from
+    src/game/trackedTarget.ts for the chip invariant.
+    Change no price, no unlock rule, no gate and nothing a saved journal holds: a new mission id becomes one more entry
+    in journal.missions through the existing evaluateCatch, as the desert and savanna missions did.
+    INVARIANT opens-and-blocks-nothing: missionSetBiomes() and every unlock stay the same; completing the three new missions unlocks no land and does not change isGameComplete.
+    INVARIANT chip-unchanged: defaultTrackedMission never picks one of the three new missions, because standalone missions are not tracked.
+  acceptance:
+    - claim: "The Pine Forest mission is completed by a capercaillie caught over greens bait, and not by one caught with no bait or over another bait."
+      proof: "unit test: WILDTRAILS-T18 the pine forest mission needs a capercaillie over greens bait"
+    - claim: "The Cave mission is completed by catching the European eel, and not by catching a bat."
+      proof: "unit test: WILDTRAILS-T18 the cave mission is met by catching the eel"
+    - claim: "The Alpine mission is completed by a snow bunting caught over seed bait, and not by one caught with no bait."
+      proof: "unit test: WILDTRAILS-T18 the alpine mission needs a snow bunting over seed bait"
+    - claim: "The Pine Forest, the Cave and the Alpine each have exactly one mission, and each is standalone."
+      proof: "unit test: WILDTRAILS-T18 the pine forest, the cave and the alpine each have one mission"
+    - claim: "The new Pine Forest mission is in the mission table."
+      proof: "grep: pineforest-capercaillie in src/utils/constants.ts"
+    - claim: "invariant:opens-and-blocks-nothing completing the three land missions unlocks no land, and the lands whose missions gate the win are the same as before."
+      proof: "unit test: WILDTRAILS-T18 the land missions open and block nothing"
+      kind: guard
+    - claim: "invariant:chip-unchanged the play-screen chip still tracks only progression missions, never one of the three land missions."
+      proof: "unit test: WILDTRAILS-T18 the play-screen chip never tracks a land mission"
+      kind: guard
+  rationale: |
+    Roadmap goal 5 (decided), "Every land teaches by doing": "The Pine Forest, the Cave and the Alpine have no mission at
+    all ... The goal is reached when each of the three has one mission that uses its lesson. Such a mission opens nothing
+    and blocks nothing." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md). Goals 1, 2 and 4 already
+    have their work merged or in open PRs (WILDTRAILS-T1, T2, T3, T4, T5, T12 merged; T11 #277 and T17 #280 open), so
+    goal 5 is the earliest decided goal with clear work left.
+    What the player notices: on reaching the Pine Forest, the Cave or the Alpine, the missions panel shows one new thing
+    to do there. Doing it teaches what the land is about: what the capercaillie eats in the old pinewood, where the eel
+    lives and where it came from, and what the snow bunting eats on a summit it cannot climb higher than.
+    Settled by lookup: is this already filed? -> no; no task in plan/tasks.d/ or plan/tasks.yaml mentions missions for
+    these lands (grep "mission" in plan/).
+    Settled by lookup: do these lands really have no mission today? -> yes; MISSION_ORDER has no entry with biome
+    pineforest, cave or alpine. Their unlock challenges ('research-squirrel-seeds', 'research-dipper-insects',
+    'research-grouse-greens') are set in the land before each one (woodland, riverbank, moor) (src/utils/constants.ts).
+    Settled by lookup: which lesson does each land carry? -> the old pinewood and the capercaillie's crisis, the
+    critically endangered eel, and the Alpine's "nowhere higher to go" (docs/gameplay-arc-review-recon.md section 4,
+    recommendation 5: "one optional, non-gating study mission per late biome").
+    Settled by lookup: can a standalone mission block anything? -> no; isBiomeSetComplete, missionSetBiomes,
+    gatingSetBiomes and isTrackable all skip `standalone` missions (src/game/Missions.ts, src/rendering/unlockLines.ts,
+    src/game/trackedTarget.ts).
+    Settled by lookup: does a "cave bats at midday" mission fit goal 3? -> no; real bats roost by day, so the cave
+    mission uses the eel instead (plan/roadmap.md goal 3, "The facts are true").
+    Settled by lookup: is the bait to hand? -> seeds and greens are starting baits; fish needs research, so the eel
+    mission asks for no bait (BAIT and the fish note on 'research-otter-fish' in src/utils/constants.ts).
+    Settled by lookup: does it move the 17 stored pictures? -> no; e2e/visual.spec.ts captures only the canvas, and
+    missions are shown in HTML panels.
+    Settled by lookup: where does the test go? -> into the existing src/game/__tests__/missions.test.ts, which already
+    imports MISSIONS and the mission evaluators, so the task adds no new module (roadmap "For whoever builds a task").
+    Overlap: src/utils/constants.ts is also edited by open PR #280 (WILDTRAILS-T17, START_SCREEN strings). This task
+    only touches MISSIONS and MISSION_ORDER, which are far apart in the file, so a rebase stays small.
