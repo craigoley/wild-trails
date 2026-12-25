@@ -7,6 +7,7 @@ import { createJournal, recordCatch } from '../../state/Journal';
 import { startResearch, evaluateResearch } from '../../game/Research';
 import { addCredits } from '../../game/Economy';
 import { SPECIES_INFO } from '../../utils/constants';
+import css from '../../style.css?raw';
 
 const fireDown = (el: Element) => el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 const ev = (species: string, biome: string, phase: string) =>
@@ -127,5 +128,28 @@ describe('ResearchPanel — by keyboard and screen reader', () => {
     p.refresh(j);
     document.querySelector<HTMLButtonElement>('.research-list .shop-buy:enabled')!.click();
     expect(onStart).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ResearchPanel — fits a phone panel', () => {
+  /** The declarations of the first top-level rule whose selector is exactly `selector`. */
+  const rule = (selector: string, source = css): string => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(source);
+    return m ? m[1] : '';
+  };
+
+  it('WILDTRAILS-T15 every research card fits a 390px-wide panel', () => {
+    expect(rule('.research-list')).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(rule('.research-row')).toMatch(/min-width:\s*0\s*;/);
+    expect(css).toContain('width: min(520px, 94vw)'); // the panel keeps its width
+  });
+
+  it('WILDTRAILS-T15 a phone shows the whole research progress line', () => {
+    const phone = /@media \(max-width: 600px\) \{\s*\.research-activity \{([^}]*)\}\s*\}/.exec(css);
+    expect(phone).not.toBeNull();
+    expect(phone![1]).toMatch(/white-space:\s*normal/);
+    expect(rule('.research-activity')).toMatch(/white-space:\s*nowrap/); // wide screens keep one line
+    expect(rule('.research-progress-label')).toMatch(/white-space:\s*nowrap/); // the bar's label is left alone
   });
 });
