@@ -29,6 +29,7 @@ export class StartScreen {
   private readonly root: HTMLDivElement;
   private readonly primary: HTMLButtonElement;
   private readonly skip: HTMLButtonElement;
+  private readonly notice: HTMLDivElement;
   private open = false;
 
   constructor(container: HTMLElement, callbacks: { onStart: () => void; onSkip: () => void }) {
@@ -54,6 +55,12 @@ export class StartScreen {
     tagline.className = 'start-tagline';
     tagline.textContent = START_SCREEN.tagline;
 
+    // A storage notice (filled by show) — a status region so a screen reader reads it.
+    this.notice = document.createElement('div');
+    this.notice.className = 'start-tagline start-notice';
+    this.notice.setAttribute('role', 'status');
+    this.notice.style.display = 'none';
+
     this.primary = document.createElement('button');
     this.primary.className = 'start-primary';
     onPress(this.primary, () => {
@@ -67,7 +74,7 @@ export class StartScreen {
       this.begin(callbacks.onSkip);
     });
 
-    panel.append(title, tagline, this.primary, this.skip);
+    panel.append(title, tagline, this.notice, this.primary, this.skip);
 
     // Begin-play dismiss paths — NO ✕ (Start is the action). A backdrop tap (a
     // press on the overlay itself, not the card) and Escape both begin play.
@@ -96,7 +103,9 @@ export class StartScreen {
   }
 
   /** Show the splash. `firstRun` picks the button label + whether Skip appears. */
-  show(firstRun: boolean): void {
+  show(firstRun: boolean, notice?: string): void {
+    this.notice.textContent = notice ?? '';
+    this.notice.style.display = notice ? 'block' : 'none';
     this.primary.textContent = firstRun ? START_SCREEN.start : START_SCREEN.continue;
     this.skip.style.display = firstRun ? 'block' : 'none'; // nothing to skip if returning
     this.setOpen(true);

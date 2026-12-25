@@ -52,7 +52,16 @@ import { missionBannerMessages, researchBannerMessages } from './rendering/missi
 import { AudioEngine } from './audio/AudioEngine';
 import { AmbientAudio } from './audio/AmbientAudio';
 import { loadSettings, saveSettings } from './state/Settings';
-import { createAutosaver, foundCount, isFound, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
+import {
+  createAutosaver,
+  foundCount,
+  isFound,
+  journalStorageState,
+  loadJournal,
+  recordCatch,
+  setBaitCounts,
+  type JournalStorageState,
+} from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
 import { Sharpness, sharpnessFrame } from './rendering/sharpness';
@@ -79,6 +88,7 @@ import {
   PLAYER,
   RESEARCH_PROJECTS,
   SIM_DT,
+  START_SCREEN,
   SUPPLY_POSTS,
   TARGET_CHIP,
   TOOLS,
@@ -320,7 +330,21 @@ const startScreen = new StartScreen(app, {
 if (l2Frozen) {
   skipOnboarding(onboarding);
 } else {
-  startScreen.show(firstRun);
+  // Say so when this page cannot keep the journal (reading `localStorage` itself can throw when blocked).
+  let storageState: JournalStorageState;
+  try {
+    storageState = journalStorageState(localStorage);
+  } catch {
+    storageState = 'blocked';
+  }
+  startScreen.show(
+    firstRun,
+    storageState === 'blocked'
+      ? START_SCREEN.storageBlocked
+      : storageState === 'newer'
+        ? START_SCREEN.storageNewer
+        : undefined,
+  );
 }
 // Tracks the body.modal-open flag so the per-frame sync only writes on transitions.
 let modalOpenPrev = false;

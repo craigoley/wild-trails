@@ -54,6 +54,31 @@ describe('StartScreen — closeable into play (not an uncloseable modal)', () =>
   });
 });
 
+describe('StartScreen — storage notice', () => {
+  it('WILDTRAILS-T17 the start screen shows a storage notice', () => {
+    const s = new StartScreen(document.body, { onStart: vi.fn(), onSkip: vi.fn() });
+    s.show(true, START_SCREEN.storageBlocked);
+    const line = document.querySelector<HTMLElement>('.start-notice')!;
+    expect(line.textContent).toBe(START_SCREEN.storageBlocked);
+    expect(line.getAttribute('role')).toBe('status');
+    expect(line.classList.contains('start-tagline')).toBe(true);
+    expect(line.style.display).not.toBe('none');
+  });
+
+  it('WILDTRAILS-T17 a normal start shows no storage notice', () => {
+    const s = new StartScreen(document.body, { onStart: vi.fn(), onSkip: vi.fn() });
+    s.show(true);
+    const line = document.querySelector<HTMLElement>('.start-notice')!;
+    expect(line.textContent).toBe('');
+    expect(line.style.display).toBe('none');
+    // A later show without a notice clears one shown before.
+    s.show(false, START_SCREEN.storageNewer);
+    s.show(false);
+    expect(line.textContent).toBe('');
+    expect(line.style.display).toBe('none');
+  });
+});
+
 describe('StartScreen — by keyboard and screen reader', () => {
   it('WILDTRAILS-T2 the Start button answers a click with no pointer press', () => {
     const onStart = vi.fn();
