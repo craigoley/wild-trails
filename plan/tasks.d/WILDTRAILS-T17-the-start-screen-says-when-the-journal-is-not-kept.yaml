@@ -1,0 +1,73 @@
+- id: WILDTRAILS-T17
+  title: "journal: the start screen says when this page cannot keep the journal"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the storage check, the start screen and the wiring in main must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/state/Journal.ts
+    - src/state/__tests__/journal-storage.test.ts
+    - src/rendering/StartScreen.ts
+    - src/rendering/__tests__/start-screen.test.ts
+    - src/utils/constants.ts
+    - src/main.ts
+  design: |
+    Today a player whose browser blocks or fills storage plays a whole round, closes the page and comes back to an
+    empty journal. Nothing ever told them: saveJournal and loadJournal swallow every storage error (src/state/Journal.ts),
+    which is right for not crashing but leaves the player blind. The same happens after a rollback: since WILDTRAILS-T1 a
+    journal written by a newer build is kept safe, but this page shows an empty journal and says nothing, so the player
+    thinks it is gone.
+    1. In src/state/Journal.ts add a pure, exported `journalStorageState(storage)` that takes the storage object (so tests
+       pass a fake) and returns 'ok' | 'blocked' | 'newer'. Inside one try/catch it reads the journal key, then writes and
+       removes a separate probe key (for example `wild-trails:probe`). Any throw (storage blocked, quota full) -> 'blocked'.
+       Stored text that parses to a schemaVersion above JOURNAL_SCHEMA_VERSION -> 'newer' (reuse isFromNewerBuild).
+       Anything else -> 'ok'. It never throws, never writes the journal key, and leaves no probe key behind.
+    2. Add two sentences to START_SCREEN in src/utils/constants.ts, in plain words, for example:
+       blocked: "This browser is not saving your journal, so today's finds will be gone when you close the page."
+       newer: "Your journal was saved by a newer version of the game. Reload the page to see it. Nothing here replaces it."
+    3. StartScreen.show takes an optional notice text. When it is given, one line under the tagline shows it, with
+       role="status" so a screen reader reads it; when it is not, that line is hidden and empty. Reuse the tagline's
+       look (class `start-tagline start-notice`) so src/style.css needs no new rule.
+    4. In src/main.ts, at boot, call journalStorageState(localStorage) inside a try/catch (reading `localStorage` itself
+       can throw when storage is blocked; treat that as 'blocked') and pass the matching sentence to startScreen.show.
+       A frozen L2 scene skips the start screen as today, so the 17 stored pictures do not change.
+    5. Add the probe test file src/state/__tests__/journal-storage.test.ts and the notice tests to the existing
+       src/rendering/__tests__/start-screen.test.ts.
+    Change no save rule, no schema and no price; nothing the journal holds changes.
+    INVARIANT normal-start-unchanged: when storage works and the journal is this build's, the start screen shows no notice.
+  acceptance:
+    - claim: "Storage that throws on a write, or a full store, is reported as blocked, and the check itself never throws."
+      proof: "unit test: WILDTRAILS-T17 storage that refuses a write is reported as blocked"
+    - claim: "A stored journal from a newer build is reported as newer, and the check leaves the stored text unchanged with no probe key behind."
+      proof: "unit test: WILDTRAILS-T17 a newer stored journal is reported and left untouched"
+    - claim: "The start screen shows the notice line, readable by a screen reader, when it is given one."
+      proof: "unit test: WILDTRAILS-T17 the start screen shows a storage notice"
+    - claim: "invariant:normal-start-unchanged with no notice the start screen shows no notice line."
+      proof: "unit test: WILDTRAILS-T17 a normal start shows no storage notice"
+      kind: guard
+    - claim: "Boot asks the storage check and hands its sentence to the start screen."
+      proof: "grep: journalStorageState( in src/main.ts"
+  rationale: |
+    Roadmap goal 1 (decided, the earliest with work left): "The journal is never lost ... through every update, rollback
+    and full or blocked storage" (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md). Goal 4 on the same
+    page adds "always says what is wrong".
+    What the player notices: on a browser that will not keep the journal, the first screen says so in one sentence before
+    they spend ten minutes catching; after a rollback it says the journal is safe and how to see it, instead of showing an
+    empty book with no word.
+    Settled by lookup: is this already filed? -> no; WILDTRAILS-T1 (merged) only stops an older build from overwriting a
+    newer journal, and WILDTRAILS-T5 (open PR #272) covers a device with no WebGL, not storage (plan/tasks.d/WILDTRAILS-*).
+    Settled by lookup: does the player hear about a failed save today? -> no; saveJournal and loadJournal catch every
+    error silently and main.ts never asks (src/state/Journal.ts, src/main.ts).
+    Settled by lookup: does this change what a saved journal holds (a "Not now" item)? -> no; it reads and probes a
+    separate key and writes nothing to the journal (plan/roadmap.md, Not now).
+    Settled by lookup: does it move the nightly pictures? -> no; frozen L2 scenes skip the start screen (src/main.ts).
+    Settled by lookup: where do the tests go? -> src/state/__tests__/ and the existing
+    src/rendering/__tests__/start-screen.test.ts, as the roadmap's "For whoever builds a task" requires.
+    Overlap: src/main.ts is also edited by open PRs #272, #275 and #277, and src/utils/constants.ts by #275; this task adds
+    one call at the start-screen lines and two strings in START_SCREEN, so a rebase should be small.
+    Rule 19 span: one player-facing claim needs the storage check, the start screen line and the boot wiring together.
