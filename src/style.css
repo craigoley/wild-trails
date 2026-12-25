@@ -11,12 +11,15 @@
   /* Behind every text and button on the play screen. The ground can be dark, bright or pale with snow, so the text brings
    * its own contrast (hud-contrast.test.ts holds it at 4.5 or more). */
   --hud-backing: rgba(8, 18, 12, 0.72);
-  /* The right edge of the left HUD column (the target chip) plus a margin: a hint banner on a wide screen stays right of it.
-   * On a wide screen the chip is capped at --hud-left-clear less its left inset and this margin (see .hud-target), so
-   * enlarged text can never push the chip past the clearance. */
+  /* The left HUD column on a wide screen, built from the target chip, its widest box. The chip starts at the inset and is
+   * at most --hud-target-max wide, so the column ends at --hud-left-edge. Every other box in it (time, biome, catch
+   * count, credits) is capped to end there too, because enlarged text would otherwise widen it without limit. A hint
+   * banner keeps --hud-left-clear (that edge plus a margin) free on each side. */
   --hud-left-inset: 14px;
+  --hud-target-max: 150px;
   --hud-left-margin: 12px;
-  --hud-left-clear: 176px;
+  --hud-left-edge: calc(var(--hud-left-inset) + var(--hud-target-max));
+  --hud-left-clear: calc(var(--hud-left-edge) + var(--hud-left-margin));
 }
 
 * {
@@ -131,6 +134,18 @@ body.modal-open .touch-stick-thumb {
   border-radius: 6px;
   background: var(--hud-backing);
 }
+/* On a wide screen these lines end at the left column's edge (--hud-left-edge), however big the text is. A longer line
+ * ends in an ellipsis, so a hint banner never runs under it. */
+@media (min-width: 601px) {
+  .hud-biome,
+  .hud-status,
+  .hud-credits {
+    max-width: calc(var(--hud-left-edge) - 8px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 
 /* --- Time-of-day indicator (top-left) ----------------------------------- */
 /* Always-visible: a phase pill (icon + label, the instant read) over a small
@@ -166,6 +181,21 @@ body.modal-open .touch-stick-thumb {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.9);
+}
+/* On a wide screen the time block also ends at the left column's edge: enlarged text shortens the phase label. */
+@media (min-width: 601px) {
+  .hud-time {
+    max-width: calc(var(--hud-left-edge) - 12px);
+  }
+  .time-pill {
+    max-width: 100%;
+  }
+  .time-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .time-arc {
   position: relative;
@@ -1810,8 +1840,8 @@ body.find-card-open .hud-bait-notice {
   box-sizing: border-box;
   max-width: 52vw;
 }
-/* On a wide screen the hint banner stays right of --hud-left-clear, so the chip stops short of it however big the text is:
-   a long species name ends in an ellipsis instead of widening the chip under the banner. */
+/* On a wide screen the chip is at most --hud-target-max wide (the clearance less the inset and the margin is that cap),
+   however big the text is: a long species name ends in an ellipsis instead of widening the chip under the banner. */
 @media (min-width: 601px) {
   .hud-target {
     max-width: calc(var(--hud-left-clear) - var(--hud-left-inset) - var(--hud-left-margin));
