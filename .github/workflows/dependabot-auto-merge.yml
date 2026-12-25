@@ -3,8 +3,9 @@ name: Dependabot auto-merge
 # Queues GitHub's auto-merge on Dependabot's minor and patch updates, so they land by themselves once every
 # required check passes: Lint, Test, Build, `E2E smoke (L2)`, which boots the built game in a browser and
 # catches an update that compiles but breaks the picture, and `remudero-review`, the fleet's review.
-# GitHub's auto-merge waits for required checks only. So this job first waits for the others, such as `Play`, and
-# queues nothing when one of them failed.
+# The other checks, such as `Play`, count too, on every update: the browser smoke's job has a last step for Dependabot,
+# "Wait for the checks that are not required" (ci.yml). It turns that required check red when one of them failed, so
+# neither GitHub's auto-merge nor the fleet can merge past it.
 # A major update, and any update of a package that ships in the game (`three`), is left to the fleet: its review
 # of dependency updates decides whether to merge. Such an update can pass every check and still break the picture.
 #
@@ -32,8 +33,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      checks: read
-      statuses: read
     steps:
       - name: Fetch Dependabot metadata
         id: meta
@@ -61,37 +60,6 @@ jobs:
           if [[ "$queue" == false ]]; then
             echo "::notice::Not queued (${UPDATE_TYPE:-unknown update type}, ${DEP_TYPE:-unknown dependency type}). The fleet decides on a major or runtime update."
           fi
-      - name: Wait for the checks that are not required
-        if: steps.gate.outputs.queue == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          deadline=$((SECONDS + 25 * 60))
-          sleep 60 # the other workflows register their checks in the meantime
-          while :; do
-            # This job is a check run too. Its name is `Auto-merge`, and it never waits for itself.
-            gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
-              --jq '.check_runs[] | select(.name != "Auto-merge") | [.status, (.conclusion // "-"), .name] | @tsv' > checks.tsv
-            # Vercel reports a commit status, not a check run. `remudero-review` is one too, but auto-merge waits for it.
-            gh api --paginate "repos/$REPO/commits/$SHA/status?per_page=100" \
-              --jq '.statuses[] | select(.context != "remudero-review")
-                | [(if .state == "pending" then "pending" else "completed" end), .state, .context] | @tsv' >> checks.tsv
-            failed=$(awk -F'\t' '$1 == "completed" && $2 !~ /^(success|skipped|neutral)$/ {print $3}' checks.tsv)
-            if [[ -n "$failed" ]]; then
-              echo "::error::Not queued, these checks failed: ${failed//$'\n'/, }"
-              exit 1
-            fi
-            pending=$(awk -F'\t' '$1 != "completed" {print $3}' checks.tsv)
-            [[ -z "$pending" && -s checks.tsv ]] && break
-            if ((SECONDS > deadline)); then
-              echo "::error::Not queued, still running after 25 minutes: ${pending//$'\n'/, }"
-              exit 1
-            fi
-            sleep 20
-          done
       # `--auto` waits for required checks only. Refuse to queue if the two that matter here are not required.
       - name: Queue auto-merge for minor and patch updates
         if: steps.gate.outputs.queue == 'true'
