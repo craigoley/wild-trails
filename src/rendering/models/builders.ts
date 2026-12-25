@@ -159,6 +159,10 @@ export function buildAnimalModel(def: SpeciesDef): Group {
       return buildGiraffe(def);
     case 'elephant':
       return buildElephant(def);
+    case 'bat':
+      return buildBat(def);
+    case 'eel':
+      return buildEel(def);
     default:
       return buildQuadruped(def); // mouse + rabbit + squirrel share the quadruped base
   }
@@ -474,6 +478,99 @@ function buildElephant(def: SpeciesDef): Group {
   for (const sx of [-1, 1]) {
     const tusk = add(g, new ConeGeometry(headR * 0.12, headR * 1.1, SEG), accent, sx * headR * 0.45, headY - headR * 0.45, headZ + headR * 0.5);
     tusk.rotation.x = Math.PI / 2 + 0.5; // point forward + a little down
+  }
+  return g;
+}
+
+/** A BAT: a small furry body, a head with two upright ear cones, and two thin flat wing membranes —
+ *  spread to the sides (`wingSpanR`) or wrapped round the body (`wingsFolded`). A round nose-leaf disc
+ *  on the face when `noseLeafR` is set. No beak, no crest, no legs. Foot-origin (the body rests on y = 0)
+ *  and facing +z, like every builder. */
+function buildBat(def: SpeciesDef): Group {
+  const B = ANIMAL_MODEL_BASE;
+  const cfg = SPECIES_MODEL[def.id];
+  const s = def.size;
+  const g = new Group();
+  const body = flatMat(def.color);
+  const accent = flatMat(cfg.accent);
+
+  const bodyR = s * B.batBodyRadiusR;
+  const halfLen = bodyR * B.batBodyStretchZ;
+  const headR = s * B.batHeadRadiusR;
+  const bodyY = bodyR;
+  const bodyMesh = add(g, new SphereGeometry(bodyR, SEG, SEG), body, 0, bodyY, 0);
+  bodyMesh.scale.set(1, 1, B.batBodyStretchZ);
+
+  const headY = bodyY + bodyR * B.batHeadRiseR;
+  const headZ = halfLen * B.batHeadForwardR;
+  add(g, new SphereGeometry(headR, SEG, SEG), body, 0, headY, headZ);
+
+  // Two upright ear cones on the head.
+  const earH = s * (cfg.earHeightR ?? 0.3);
+  const earR = s * (cfg.earRadiusR ?? 0.2);
+  for (const sx of [-1, 1]) {
+    add(g, new ConeGeometry(earR, earH, SEG), body,
+      sx * headR * B.batEarSplayR, headY + headR * B.batEarSeatR + earH / 2, headZ);
+  }
+
+  // The horseshoe nose-leaf: a thin round disc on the face, facing +z.
+  if (cfg.noseLeafR !== undefined) {
+    const leafR = s * cfg.noseLeafR;
+    const leaf = add(g, new CylinderGeometry(leafR, leafR, s * B.batNoseLeafThickR, SEG), accent,
+      0, headY, headZ + headR * B.batNoseLeafForwardR);
+    leaf.rotation.x = Math.PI / 2;
+  }
+
+  if (cfg.wingsFolded) {
+    // Wings wrapped round the body: a flattened ellipsoid hugging each flank.
+    const wingR = bodyR * B.batFoldedWingRadiusR;
+    for (const sx of [-1, 1]) {
+      const wing = add(g, new SphereGeometry(wingR, SEG, SEG), accent, sx * bodyR * B.batFoldedWingSeatR, bodyY, 0);
+      wing.scale.set(B.batFoldedWingScaleX, B.batFoldedWingScaleY, B.batFoldedWingScaleZ);
+    }
+  } else {
+    // Wings spread: a thin flat membrane from the body out to each wing tip.
+    const rootX = bodyR * B.batWingRootR;
+    const wingW = Math.max(0.001, (s * (cfg.wingSpanR ?? 2.5)) / 2 - rootX);
+    for (const sx of [-1, 1]) {
+      add(g, new BoxGeometry(wingW, s * B.batWingThickR, s * B.batWingChordR), accent,
+        sx * (rootX + wingW / 2), bodyY + bodyR * B.batWingLiftR, 0);
+    }
+  }
+  return g;
+}
+
+/** An EEL: a long, low body of a few tapering segments laid along z, a small blunt head at +z, a pale
+ *  belly strip along the underside. No legs, no ears. Foot-origin (it lies on y = 0), facing +z. */
+function buildEel(def: SpeciesDef): Group {
+  const B = ANIMAL_MODEL_BASE;
+  const cfg = SPECIES_MODEL[def.id];
+  const s = def.size;
+  const g = new Group();
+  const body = flatMat(def.color);
+  const accent = flatMat(cfg.accent);
+
+  const bodyR = s * B.eelBodyRadiusR;
+  const total = s * B.eelLengthR;
+  const n = B.eelSegments;
+  const segLen = total / n;
+  const radiusAt = (k: number): number => bodyR * (1 - B.eelTaper * (k / n));
+
+  // The small blunt head at the front (+z), stretched a little along z.
+  const headR = bodyR * B.eelHeadRadiusR;
+  const head = add(g, new SphereGeometry(headR, SEG, SEG), body, 0, headR, total / 2 - headR * B.eelHeadStretchZ);
+  head.scale.set(1, 1, B.eelHeadStretchZ);
+
+  // Tapering segments, head to tail. The cylinder axis (y) is turned onto z; its top radius is the front.
+  for (let i = 0; i < n; i++) {
+    const front = radiusAt(i);
+    const back = radiusAt(i + 1);
+    const z = total / 2 - (i + 0.5) * segLen;
+    const seg = add(g, new CylinderGeometry(front, back, segLen, SEG), body, 0, front, z);
+    seg.rotation.x = Math.PI / 2;
+    // The pale belly strip, flat on the ground under this segment.
+    const bellyH = ((front + back) / 2) * B.eelBellyHeightR;
+    add(g, new BoxGeometry(((front + back) / 2) * B.eelBellyWidthR, bellyH, segLen), accent, 0, bellyH / 2, z);
   }
   return g;
 }
