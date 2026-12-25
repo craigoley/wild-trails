@@ -11,7 +11,11 @@
   /* Behind every text and button on the play screen. The ground can be dark, bright or pale with snow, so the text brings
    * its own contrast (hud-contrast.test.ts holds it at 4.5 or more). */
   --hud-backing: rgba(8, 18, 12, 0.72);
-  /* The right edge of the left HUD column (the target chip) plus a margin: a hint banner on a wide screen stays right of it. */
+  /* The right edge of the left HUD column (the target chip) plus a margin: a hint banner on a wide screen stays right of it.
+   * On a wide screen the chip is capped at --hud-left-clear less its left inset and this margin (see .hud-target), so
+   * enlarged text can never push the chip past the clearance. */
+  --hud-left-inset: 14px;
+  --hud-left-margin: 12px;
   --hud-left-clear: 176px;
 }
 
@@ -1789,7 +1793,7 @@ body.find-card-open .hud-bait-notice {
   text-align: left;
   position: fixed;
   top: 168px;
-  left: 14px;
+  left: var(--hud-left-inset);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -1806,10 +1810,18 @@ body.find-card-open .hud-bait-notice {
   box-sizing: border-box;
   max-width: 52vw;
 }
+/* On a wide screen the hint banner stays right of --hud-left-clear, so the chip stops short of it however big the text is:
+   a long species name ends in an ellipsis instead of widening the chip under the banner. */
+@media (min-width: 601px) {
+  .hud-target {
+    max-width: calc(var(--hud-left-clear) - var(--hud-left-inset) - var(--hud-left-margin));
+  }
+}
 .hud-target .species-thumb {
   width: 30px;
   height: 30px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 .hud-target-text {
   display: flex;

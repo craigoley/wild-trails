@@ -63,6 +63,33 @@ describe('play screen text over the winter meadow', () => {
     }
   });
 
+  it('WILDTRAILS-T16 a hint banner on a wide screen starts right of the target chip, however big the text is', () => {
+    const root = (name: string): number => Number(css.match(new RegExp(`\\n {2}${name}: (\\d+)px;`))?.[1]);
+    const [clear, inset, margin] = [root('--hud-left-clear'), root('--hud-left-inset'), root('--hud-left-margin')];
+    expect([clear, inset, margin].every(Number.isFinite), 'the three left-column variables').toBe(true);
+    // The chip's left comes from the same inset the clearance is built on.
+    expect(css.match(/\n\.hud-target \{[^}]*\n {2}left: ([^;]+);/)?.[1]).toBe('var(--hud-left-inset)');
+    // The base chip cap is a share of the viewport; a wide screen swaps it for a pixel cap derived from the clearance.
+    const base = declared('.hud-target', 'max-width')!;
+    const vw = Number(base.match(/^(\d+)vw$/)?.[1]);
+    expect(vw, 'the base chip cap is in vw').toBeGreaterThan(0);
+    const wide = css.match(/@media \(min-width: 601px\) \{\s*\.hud-target \{([^}]*)\}/)?.[1];
+    expect(wide, 'a wide-screen .hud-target rule').toBeDefined();
+    expect(wide).toMatch(
+      /max-width: calc\(var\(--hud-left-clear\) - var\(--hud-left-inset\) - var\(--hud-left-margin\)\);/,
+    );
+    const cap = clear - inset - margin;
+    const pulse = Number(css.match(/@keyframes hud-target-pulse[\s\S]*?scale\((1\.\d+)\)/)?.[1]);
+    expect(pulse, 'the near-pulse scale').toBeGreaterThan(1);
+    // The reviewer's case: a 640px-wide screen with 150% text-only zoom, where the old 52vw cap let the chip grow to 332px.
+    for (const screen of [601, 640, 960, 1920]) {
+      const widest = Math.min(vw * screen / 100, cap); // the rendered chip never exceeds the wide-screen cap
+      const chipRight = inset + widest + (widest * (pulse - 1)) / 2; // transform: scale() grows it about its centre
+      const bannerLeft = (screen - (screen - 2 * clear)) / 2; // left: 50% less half of max-width: 100vw - 2 * clear
+      expect(bannerLeft, `${screen}px wide`).toBeGreaterThanOrEqual(chipRight);
+    }
+  });
+
   it('WILDTRAILS-T8 a disabled button reaches 3 on the winter meadow', () => {
     expect(declared('.action-btn.disabled', 'opacity')).toBeUndefined();
     const ground = '.action-btn'; // the disabled rule keeps the button's own backing
