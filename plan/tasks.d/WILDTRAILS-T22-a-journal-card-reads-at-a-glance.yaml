@@ -1,0 +1,82 @@
+- id: WILDTRAILS-T22
+  title: "panels: a journal card shows the animal's name and three facts, and its field notes are one tap away"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the card, its label, its style and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.85
+  files:
+    - src/rendering/JournalPanel.ts
+    - src/utils/constants.ts
+    - src/style.css
+    - src/rendering/__tests__/richer-card.test.ts
+  design: |
+    Today every recorded animal in the journal is a full page: JournalPanel.card (src/rendering/JournalPanel.ts) draws
+    the name, the field note (about 35 words), the facts line (Diet, Habitat, when it is out), Behavior, "Did you know",
+    "In the wild", "Through the year" for a migrant and "Research notes" once researched, then "Caught ×n". On a
+    390px-wide phone one card fills most of the screen, so a player who opens the journal to see what they have and
+    what is missing in a land scrolls past page after page of prose.
+    1. JournalPanel.card keeps in view: the swatch, `.card-name`, the `.card-facts` line exactly as today (Diet,
+       Habitat, the hour or CAVE_ACTIVITY_LABEL) and `.card-meta` ("Caught ×n · first <date>"). Those are the few
+       words: what it eats, where it lives, when it is out.
+    2. Everything else moves, unchanged and in today's order, into ONE native `<details class="card-more">` inside the
+       card body: `.card-fieldnote`, Behavior, Did you know, In the wild, Through the year and Research notes, with
+       their existing classes, labels and conditions. Its `<summary>` reads PANEL_LABELS.cardMore ("Field notes").
+       Closed by default.
+    3. A card the player opened stays open when refresh rebuilds the grid after a catch: keep a Set of open species ids
+       from the `toggle` event and set `open` again on rebuild. Nothing is saved.
+    4. The missing-animal slot (JournalPanel.silhouette, with its clue from WILDTRAILS-T19) does not change.
+    5. src/utils/constants.ts: add `cardMore: 'Field notes'` to PANEL_LABELS. Touch nothing else in that file.
+    6. src/style.css: `.card-more > summary` is a tap target at least 44px high in the quiet `.card-label` look, and its
+       marker turns when open; the sections inside keep their current rules.
+    7. A `<details>`/`<summary>` answers Enter and Space and tells a screen reader whether it is open, so goal 2 holds
+       with no key code.
+    8. Tests as a new describe block appended to the existing src/rendering/__tests__/richer-card.test.ts (already
+       jsdom and already building JournalPanel cards; no new test module). Its existing tests read `textContent` and
+       `.card-fieldnote`, which the closed `<details>` still holds, so they keep passing; do not change them. The
+       journal is HTML, so the 17 stored canvas pictures do not move (e2e/visual.spec.ts).
+    Changes no species text, no price, no unlock rule and nothing a saved journal holds: display only.
+    INVARIANT notes-kept: a recorded animal's card still holds its field note, behaviour, profile, status, seasonal note and research note under the same conditions as before.
+    INVARIANT name-stays-hidden: a missing animal's slot still shows neither its display name nor its field note.
+  acceptance:
+    - claim: "A recorded animal's card shows its name, its Diet, Habitat and hour line and its catch count outside the fold, and its field note and sections sit inside one closed details element."
+      proof: "unit test: WILDTRAILS-T22 a journal card shows its name and facts with the notes folded"
+    - claim: "The fold is labelled Field notes and opens to the full notes."
+      proof: "unit test: WILDTRAILS-T22 the field notes fold opens to the full notes"
+    - claim: "A card the player opened stays open after the journal is rebuilt by a new catch."
+      proof: "unit test: WILDTRAILS-T22 an open card stays open after a catch"
+    - claim: "The card builds the fold."
+      proof: "grep: card-more in src/rendering/JournalPanel.ts"
+    - claim: "invariant:notes-kept a recorded card still holds its field note, behaviour, profile, status, seasonal note and research note under the same conditions."
+      proof: "unit test: WILDTRAILS-T22 a journal card still holds every note"
+      kind: guard
+    - claim: "invariant:name-stays-hidden a missing animal's slot still shows neither its display name nor its field note."
+      proof: "unit test: WILDTRAILS-T22 a missing animal's slot still hides its name"
+      kind: guard
+  rationale: |
+    Roadmap goal 8 (decided), "Panels read at a glance": "On a phone, the journal, the missions and the research each
+    show what the player came for without scrolling, in few words. The rest is one tap away."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md). Goals 1 to 4 and 6 have their work merged,
+    goal 5 is filed as WILDTRAILS-T18 and goal 7 is open as PR #288 (WILDTRAILS-T20), so goal 8 is the earliest decided
+    goal with work left. WILDTRAILS-T21 takes the missions panel; this task takes the journal.
+    What the player notices: on a phone the journal reads as a list of animals with what each eats, where it lives and
+    when it is out, so a whole land fits on a screen or two; tapping "Field notes" on a card opens the full page.
+    Settled by lookup: is this already filed or decided? -> no; WILDTRAILS-T19 (merged) changed only the missing slot,
+    T11/T13 the focus and motion, and no shard in plan/tasks.d/WILDTRAILS-* folds the recorded card.
+    Settled by lookup: how long is a card today? -> the field note, behaviour, profile and status sentences are drawn
+    in full for every recorded animal (JournalPanel.card, SPECIES_INFO in src/utils/constants.ts, for example the field
+    mouse's 35-word field note).
+    Settled by lookup: does the fold hide the actionable facts? -> no; Diet, Habitat and the hour stay in view in
+    `.card-facts`, the same words the found card shows today.
+    Settled by lookup: do existing tests pin the notes in view? -> no; richer-card.test.ts checks textContent and the
+    presence of `.card-fieldnote`, which a closed details element keeps.
+    Settled by lookup: does the task add a src module that needs a caller? -> no; its tests go into the existing
+    richer-card.test.ts and the code changes JournalPanel.card, which src/main.ts already reaches.
+    Settled by lookup: does it move the 17 stored pictures? -> no; e2e/visual.spec.ts captures only the canvas.
+    Settled by lookup: does it touch a "Not now" item? -> no; display only (plan/roadmap.md).
+    Overlap: shares src/utils/constants.ts (PANEL_LABELS) and src/style.css with WILDTRAILS-T21, each adding its own key
+    and rule; the dispatcher builds them one after the other.
