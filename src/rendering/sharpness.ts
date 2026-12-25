@@ -30,9 +30,32 @@ export class Sharpness {
     return SHARPNESS.steps[this.step];
   }
 
+  /** The share of full sharpness drawn at now, without taking a frame. */
+  get share(): number {
+    return SHARPNESS.steps[this.step];
+  }
+
   private median(n: number): number {
     const sorted = this.frames.subarray(0, n).sort();
     const mid = n >> 1;
     return n % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
+}
+
+/**
+ * One frame of the sharpness loop, in the order src/main.ts runs it. The frame's panel transitions (J or the
+ * Journal button, M, R, the bait panel, the shop walk-in) run FIRST, and the panel guard is read only AFTER
+ * them, so the frame that opens a panel never ticks. Returns the share to draw at; while a panel is open or
+ * under ?freeze=1 that is the current share, never a lowered one.
+ */
+export function sharpnessFrame(
+  sharpness: Sharpness,
+  realDt: number,
+  frozen: boolean,
+  applyPanelTransitions: () => void,
+  anyPanelOpen: () => boolean,
+): number {
+  applyPanelTransitions();
+  if (frozen || anyPanelOpen()) return sharpness.share;
+  return sharpness.tick(realDt);
 }

@@ -54,7 +54,7 @@ import { loadSettings, saveSettings } from './state/Settings';
 import { createAutosaver, foundCount, isFound, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
-import { Sharpness } from './rendering/sharpness';
+import { Sharpness, sharpnessFrame } from './rendering/sharpness';
 import {
   createOnboarding,
   calmInReach,
@@ -535,6 +535,53 @@ function frame(nowMs: number): void {
   controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver && game.settled === 1 && game.targetChance < 1);
   controls.setCurrentBait(game.bait);
 
+  // The panel transitions run inside sharpnessFrame, BEFORE it reads the panel guard: a phone that cannot keep
+  // up draws fewer pixels, but not while a panel is open (those frames are not play), not on the frame that
+  // opens one, and not under ?freeze=1 (the stored pictures need one fixed size).
+  scene.setSharpness(sharpnessFrame(sharpness, realDt, l2Frozen, applyPanelTransitions, anyPanelOpen));
+
+  // Render the interpolated state. Renderers read prev+current; never mutate.
+  daylight.update(game, dt, l2Frozen);
+  scene.setDaylight(daylight.light);
+  worldRenderer.setDaylight(daylight.light);
+  worldRenderer.moveWater(game.timeSec);
+  trackPrints.update(game);
+  entities.sync(game, alpha, dt, l2Frozen); // dt + freeze drive the CJ1 walk cycle (frozen → neutral)
+  seasonalAmbient.update(game, alpha, dt, l2Frozen); // §4.6 D1c-ii — seasonal particles (frozen → static, no advance)
+  // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
+  // exponential ease never settles — the screenshot would drift forever). No effect on play.
+  scene.updateFollow(game, alpha, dt, l2Frozen);
+  scene.render();
+  hud.update(game);
+  // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),
+  // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
+  // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
+  // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
+  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
+  const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
+  missionPanel.setTracked(trackedId);
+  const near =
+    !l2Frozen && target !== null &&
+    isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
+  targetChip.update(target, target ? thumbUrl(target.species) : null, near);
+  hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
+  timeIndicator.update(game.dayPhase, game.timeSec);
+  // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
+  // gesture starts it, and when nothing changed — zero per-frame work in the common case).
+  ambient?.setScene(game.currentBiome, game.dayPhase);
+
+  // L2: signal first-frame-ready once, so Playwright waits before capturing.
+  if (!renderReadySignalled && app) {
+    renderReadySignalled = true;
+    signalRenderReady(app);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+/** This frame's UI edge actions: the panel toggles, mute, and the Field Supply walk-in. Called from
+ *  sharpnessFrame, which reads the panel guard only after these have run. */
+function applyPanelTransitions(): void {
   // Field Journal toggle (UI-only edge action; consumed at the boundary, not the
   // sim). Refresh on open so it shows the latest roster.
   if (controls.intent.journalToggle) {
@@ -591,49 +638,6 @@ function frame(nowMs: number): void {
     shopPanel.setOpen(true);
   }
   shopWasOpen = shopPanel.isOpen();
-
-  // Render the interpolated state. Renderers read prev+current; never mutate.
-  daylight.update(game, dt, l2Frozen);
-  scene.setDaylight(daylight.light);
-  worldRenderer.setDaylight(daylight.light);
-  worldRenderer.moveWater(game.timeSec);
-  trackPrints.update(game);
-  entities.sync(game, alpha, dt, l2Frozen); // dt + freeze drive the CJ1 walk cycle (frozen → neutral)
-  seasonalAmbient.update(game, alpha, dt, l2Frozen); // §4.6 D1c-ii — seasonal particles (frozen → static, no advance)
-  // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
-  // exponential ease never settles — the screenshot would drift forever). No effect on play.
-  scene.updateFollow(game, alpha, dt, l2Frozen);
-  // A phone that cannot keep up draws fewer pixels. Not while a panel is open (those frames are not play) and
-  // not under ?freeze=1 (the stored pictures need one fixed size).
-  // Panel state is read HERE, after the toggles and the shop walk-in above, so the frame that opens a panel
-  // does not tick.
-  if (!l2Frozen && !anyPanelOpen()) scene.setSharpness(sharpness.tick(realDt));
-  scene.render();
-  hud.update(game);
-  // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),
-  // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
-  // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
-  // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
-  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
-  const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
-  missionPanel.setTracked(trackedId);
-  const near =
-    !l2Frozen && target !== null &&
-    isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
-  targetChip.update(target, target ? thumbUrl(target.species) : null, near);
-  hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
-  timeIndicator.update(game.dayPhase, game.timeSec);
-  // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
-  // gesture starts it, and when nothing changed — zero per-frame work in the common case).
-  ambient?.setScene(game.currentBiome, game.dayPhase);
-
-  // L2: signal first-frame-ready once, so Playwright waits before capturing.
-  if (!renderReadySignalled && app) {
-    renderReadySignalled = true;
-    signalRenderReady(app);
-  }
-
-  requestAnimationFrame(frame);
 }
 
 requestAnimationFrame(frame);
