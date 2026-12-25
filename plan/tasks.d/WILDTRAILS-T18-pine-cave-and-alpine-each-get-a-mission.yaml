@@ -12,6 +12,10 @@
   files:
     - src/utils/constants.ts
     - src/game/__tests__/missions.test.ts
+    - src/game/__tests__/win-condition.test.ts
+  replaces_pinned:
+    - path: src/game/__tests__/win-condition.test.ts
+      value: "591"
   design: |
     Today a player who reaches the Pine Forest, the Cave or the Alpine opens the missions panel and finds nothing for that
     land. The lesson of each land is only in the journal text. Add one optional mission per land that makes the player
@@ -47,6 +51,10 @@
     Add the tests as a new describe block in the existing src/game/__tests__/missions.test.ts (do not create a new test
     module) and drive evaluateCatch (src/game/Missions.ts) with catch events; import defaultTrackedMission from
     src/game/trackedTarget.ts for the chip invariant.
+    The three rewards raise the total of all mission points from 591 to 666. src/game/__tests__/win-condition.test.ts
+    pins that total, so change its `toBe(591)` to `toBe(666)` and add "§lands-teach +75" to the comment on that line, as
+    the migration, desert and savanna missions did. Change nothing else in that file: the test that the total clears the
+    top rank must stay as it is, and RANKS does not change.
     Change no price, no unlock rule, no gate and nothing a saved journal holds: a new mission id becomes one more entry
     in journal.missions through the existing evaluateCatch, as the desert and savanna missions did.
     INVARIANT opens-and-blocks-nothing: missionSetBiomes() and every unlock stay the same; completing the three new missions unlocks no land and does not change isGameComplete.
