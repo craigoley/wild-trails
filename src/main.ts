@@ -23,6 +23,7 @@ import { readTestSeed, readTestSeason, isFrozen, applyTestScene, mirrorForPlayer
 import { seasonOf } from './game/Season';
 import { Controls } from './input/Controls';
 import { SceneManager } from './rendering/SceneManager';
+import { orStartupNotice } from './rendering/startupNotice';
 import { WorldRenderer } from './rendering/WorldRenderer';
 import { EntityRenderer } from './rendering/EntityRenderer';
 import { AmbientRenderer } from './rendering/AmbientRenderer';
@@ -54,6 +55,7 @@ import { loadSettings, saveSettings } from './state/Settings';
 import { createAutosaver, foundCount, isFound, loadJournal, recordCatch, setBaitCounts } from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
 import { ShopPanel } from './rendering/ShopPanel';
+import { Sharpness, sharpnessFrame } from './rendering/sharpness';
 import {
   createOnboarding,
   calmInReach,
@@ -159,7 +161,7 @@ const refreshMissionPanel = (): void => {
 
 // --- Adapters & rendering (impure; read state) ----------------------------
 const controls = new Controls(app);
-const scene = new SceneManager(app);
+const scene = orStartupNotice(app, () => new SceneManager(app));
 const worldRenderer = new WorldRenderer(scene.scene, game.world);
 // §4.3 TL1 — seed the per-biome warmth grade from the loaded journal (a returning player's
 // studied biomes start warm; a fresh one starts in the quiet muted baseline). Cosmetic.
@@ -323,6 +325,16 @@ if (l2Frozen) {
 // Tracks the body.modal-open flag so the per-frame sync only writes on transitions.
 let modalOpenPrev = false;
 const modalFocus = new ModalFocus();
+/** Is ANY overlay panel open right now? Read it again after the toggles, not once at the top of the frame. */
+const anyPanelOpen = (): boolean =>
+  journalPanel.isOpen() ||
+  missionPanel.isOpen() ||
+  researchPanel.isOpen() ||
+  baitPanel.isOpen() ||
+  shopPanel.isOpen() ||
+  winScreen.isOpen() ||
+  startScreen.isOpen() ||
+  detailSheet.isOpen();
 // Transient banners for mission completions + biome unlocks (the missing
 // player-facing feedback — the unlock previously fired silently).
 const banner = new Banner(app);
@@ -360,10 +372,13 @@ let prevEncounterActive = false;
 let prevShakeIndex = 0;
 // L2: one-shot guard so the first-frame-ready signal fires exactly once.
 let renderReadySignalled = false;
+// How sharp to draw: steps down on a device that cannot keep up (rendering/sharpness.ts).
+const sharpness = new Sharpness();
 
 function frame(nowMs: number): void {
   let dt = (nowMs - lastMs) / 1000;
   lastMs = nowMs;
+  const realDt = dt; // before the clamp: Sharpness reads the true length of the frame and drops a pause itself
   dt = Math.min(dt, MAX_FRAME_DT);
 
   // Tracking puzzle (Plan #8b): the BOUNDARY tells the sim whether a tracking
@@ -506,15 +521,7 @@ function frame(nowMs: number): void {
   // Hide the gameplay HUD while ANY overlay panel is open (mobile layering fix) —
   // POLLED so it clears on every close path (✕ / backdrop / Escape / programmatic),
   // each of which ends with the panel reporting isOpen() === false.
-  const modalOpen =
-    journalPanel.isOpen() ||
-    missionPanel.isOpen() ||
-    researchPanel.isOpen() ||
-    baitPanel.isOpen() ||
-    shopPanel.isOpen() ||
-    winScreen.isOpen() ||
-    startScreen.isOpen() ||
-    detailSheet.isOpen();
+  const modalOpen = anyPanelOpen();
   if (modalOpen !== modalOpenPrev) {
     syncModalOpenClass(modalOpen);
     modalFocus.sync(modalOpen);
@@ -531,6 +538,53 @@ function frame(nowMs: number): void {
   controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver && game.settled === 1 && game.targetChance < 1);
   controls.setCurrentBait(game.bait);
 
+  // The panel transitions run inside sharpnessFrame, BEFORE it reads the panel guard: a phone that cannot keep
+  // up draws fewer pixels, but not while a panel is open (those frames are not play), not on the frame that
+  // opens one, and not under ?freeze=1 (the stored pictures need one fixed size).
+  scene.setSharpness(sharpnessFrame(sharpness, realDt, l2Frozen, applyPanelTransitions, anyPanelOpen));
+
+  // Render the interpolated state. Renderers read prev+current; never mutate.
+  daylight.update(game, dt, l2Frozen);
+  scene.setDaylight(daylight.light);
+  worldRenderer.setDaylight(daylight.light);
+  worldRenderer.moveWater(game.timeSec);
+  trackPrints.update(game);
+  entities.sync(game, alpha, dt, l2Frozen); // dt + freeze drive the CJ1 walk cycle (frozen → neutral)
+  seasonalAmbient.update(game, alpha, dt, l2Frozen); // §4.6 D1c-ii — seasonal particles (frozen → static, no advance)
+  // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
+  // exponential ease never settles — the screenshot would drift forever). No effect on play.
+  scene.updateFollow(game, alpha, dt, l2Frozen);
+  scene.render();
+  hud.update(game);
+  // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),
+  // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
+  // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
+  // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
+  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
+  const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
+  missionPanel.setTracked(trackedId);
+  const near =
+    !l2Frozen && target !== null &&
+    isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
+  targetChip.update(target, target ? thumbUrl(target.species) : null, near);
+  hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
+  timeIndicator.update(game.dayPhase, game.timeSec);
+  // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
+  // gesture starts it, and when nothing changed — zero per-frame work in the common case).
+  ambient?.setScene(game.currentBiome, game.dayPhase);
+
+  // L2: signal first-frame-ready once, so Playwright waits before capturing.
+  if (!renderReadySignalled && app) {
+    renderReadySignalled = true;
+    signalRenderReady(app);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+/** This frame's UI edge actions: the panel toggles, mute, and the Field Supply walk-in. Called from
+ *  sharpnessFrame, which reads the panel guard only after these have run. */
+function applyPanelTransitions(): void {
   // Field Journal toggle (UI-only edge action; consumed at the boundary, not the
   // sim). Refresh on open so it shows the latest roster.
   if (controls.intent.journalToggle) {
@@ -587,44 +641,6 @@ function frame(nowMs: number): void {
     shopPanel.setOpen(true);
   }
   shopWasOpen = shopPanel.isOpen();
-
-  // Render the interpolated state. Renderers read prev+current; never mutate.
-  daylight.update(game, dt, l2Frozen);
-  scene.setDaylight(daylight.light);
-  worldRenderer.setDaylight(daylight.light);
-  worldRenderer.moveWater(game.timeSec);
-  trackPrints.update(game);
-  entities.sync(game, alpha, dt, l2Frozen); // dt + freeze drive the CJ1 walk cycle (frozen → neutral)
-  seasonalAmbient.update(game, alpha, dt, l2Frozen); // §4.6 D1c-ii — seasonal particles (frozen → static, no advance)
-  // Frozen (L2) scenes snap the camera to the player so the capture is byte-stable (the normal
-  // exponential ease never settles — the screenshot would drift forever). No effect on play.
-  scene.updateFollow(game, alpha, dt, l2Frozen);
-  scene.render();
-  hud.update(game);
-  // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),
-  // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
-  // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
-  // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
-  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
-  const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
-  missionPanel.setTracked(trackedId);
-  const near =
-    !l2Frozen && target !== null &&
-    isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
-  targetChip.update(target, target ? thumbUrl(target.species) : null, near);
-  hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
-  timeIndicator.update(game.dayPhase, game.timeSec);
-  // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
-  // gesture starts it, and when nothing changed — zero per-frame work in the common case).
-  ambient?.setScene(game.currentBiome, game.dayPhase);
-
-  // L2: signal first-frame-ready once, so Playwright waits before capturing.
-  if (!renderReadySignalled && app) {
-    renderReadySignalled = true;
-    signalRenderReady(app);
-  }
-
-  requestAnimationFrame(frame);
 }
 
 requestAnimationFrame(frame);

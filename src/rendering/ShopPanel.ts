@@ -10,7 +10,7 @@
  * READS the journal + live bait state; the buy mutates them; onBuy() persists.
  */
 
-import { onPress } from '../utils/press';
+import { keepFocus, onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { baitBuyState, buyBait } from '../game/Economy';
 import { equipTool, ownsTool } from '../game/Tools';
@@ -129,7 +129,7 @@ export class ShopPanel {
       onPress(btn, () => {
         if (equipTool(journal, id)) {
           this.onEquip(id); // sync game.tool + persist
-          this.refresh(journal, this.baitState!);
+          keepFocus(this.list, () => this.refresh(journal, this.baitState!));
         }
       });
       ctl = btn;
@@ -171,7 +171,7 @@ export class ShopPanel {
     onPress(btn, () => {
       if (buyBait(journal, baitState, id)) {
         this.onBuy(); // persist
-        this.refresh(journal, baitState); // reflect the new balance + count + button state
+        keepFocus(this.list, () => this.refresh(journal, baitState)); // reflect the new balance + count + button state
       }
     });
 

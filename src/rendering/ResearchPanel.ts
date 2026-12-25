@@ -9,7 +9,7 @@
  * in the rendering layer, never in src/game/.
  */
 
-import { onPress } from '../utils/press';
+import { keepFocus, onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
 import { canStartResearch, isResearchReady, researchState } from '../game/Research';
 import { groupResearchByArea, type ResearchAreaGroup } from './researchGroups';
@@ -236,7 +236,7 @@ export class ResearchPanel {
       btn.disabled = !canStartResearch(journal, id);
       onPress(btn, () => {
         this.onStart(id);
-        this.refresh(journal);
+        keepFocus(this.list, () => this.refresh(journal));
       });
       return btn;
     }
@@ -249,7 +249,7 @@ export class ResearchPanel {
       btn.disabled = p.creditTopUp !== undefined && journal.credits < p.creditTopUp;
       onPress(btn, () => {
         this.onComplete(id);
-        this.refresh(journal);
+        keepFocus(this.list, () => this.refresh(journal));
       });
       return btn;
     }
