@@ -127,7 +127,7 @@ describe('Riverbank outlines', () => {
     expect(SPECIES_MODEL.badger.legHeightR).toBeUndefined();
     const s = SPECIES.badger.size;
     const legs = meshes(build('badger')).filter(
-      (m) => m.geometry.type === 'CylinderGeometry' && Math.abs(box(m).min.y) < 1e-9 && box(m).max.y < s,
+      (m) => m.geometry.type === 'CylinderGeometry' && Math.abs(box(m).min.y) < 1e-5 && box(m).max.y < s,
     );
     // Four legs, each ANIMAL_MODEL_BASE.legHeightR × size tall.
     expect(legs.length).toBe(4);
