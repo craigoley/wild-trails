@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { JournalPanel } from '../JournalPanel';
 import { MissionPanel } from '../MissionPanel';
+import { Controls } from '../../input/Controls';
 import { createJournal, recordCatch } from '../../state/Journal';
 import { MISSIONS, MISSION_ORDER } from '../../utils/constants';
 import { unlockLines } from '../unlockLines';
@@ -105,6 +106,19 @@ describe('WILDTRAILS-T21 Mission panel — what to do now, later lands in one fo
     expect(rowTitles(more)).toContain(titleOf('woodland-survey'));
     expect(more.querySelector('summary')!.textContent).toMatch(/^Later lands · \d+$/);
     expect(kids[kids.length - 1]).toBe(more);
+  });
+
+  it('WILDTRAILS-T21 Space and Enter on the later-lands fold are left to the browser, not the catch key', () => {
+    new MissionPanel(document.body).refresh(createJournal(), telemetry, false);
+    const intent = new Controls(document.body).intent;
+    const summary = document.querySelector('.mission-more > summary') as HTMLElement;
+    for (const key of [' ', 'Enter']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      summary.dispatchEvent(ev);
+      window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+      expect(ev.defaultPrevented).toBe(false);
+      expect(intent.catchPressed).toBe(false);
+    }
   });
 
   it('WILDTRAILS-T21 the later-lands fold keeps its state and follows unlocks', () => {
