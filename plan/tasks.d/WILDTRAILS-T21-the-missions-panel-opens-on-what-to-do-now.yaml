@@ -1,0 +1,110 @@
+- id: WILDTRAILS-T21
+  title: "panels: the missions panel opens on what the player can do now, and later lands are one tap away"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure split, the panel that renders it, its label, its style and its tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/rendering/missionGroups.ts
+    - src/rendering/MissionPanel.ts
+    - src/utils/constants.ts
+    - src/style.css
+    - src/rendering/__tests__/panel-groups.test.ts
+    - src/rendering/__tests__/panel-organization.test.ts
+  design: |
+    Today a new player who opens the missions panel on a phone sees no mission at all. MissionPanel.refresh
+    (src/rendering/MissionPanel.ts) first draws the "Reach new lands" block with one line for EVERY gating set and every
+    successor in BIOME_SET_UNLOCK (meadow, hedgerow, woodland, wetland, highlands, riverbank, coast, moor, tidal: about
+    fourteen boxed lines, several with research sub-lines), and only then the "Active" section, which is every incomplete
+    mission in MISSION_ORDER (groupMissions, src/rendering/missionGroups.ts): 31 rows on a fresh journal, most of them
+    in lands the player cannot enter yet (woodland, wetland, hedgerow, copse, estuary, desert, savanna, the highland
+    research challenges). The panel is min(520px, 94vw) wide and at most 88dvh high, so the missions the player can do
+    now start several screens down.
+    1. Pure rule, in src/rendering/missionGroups.ts: export `isLandOpen(journal, biome)` = BIOMES[biome].unlocked ||
+       journal.unlockedBiomes.includes(biome) (the Meadow is open from the start, BIOMES in src/utils/constants.ts), and
+       `splitByOpenLand(journal, ids)` that returns `{ now: string[]; later: string[] }`, keeping the order of `ids`:
+       a mission goes to `later` when isLandOpen(journal, MISSIONS[id].biome) is false. groupMissions stays exactly as
+       it is.
+    2. Pure rule, same file: export `nextStepLines(lines, journal)` that splits unlockLines(journal) (already filtered
+       to `unlocks !== null`) into `{ now, later }`: `now` holds the lines whose setBiome is open and that are not
+       alreadyUnlocked (what the player is working towards); `later` holds the rest (the paths already walked, shown as
+       a quiet check, and the sets of lands not yet reached).
+    3. MissionPanel.refresh draws, in this order inside .mission-list: the "Reach new lands" header and its `now` lines;
+       the "Active" section with the `now` missions; then ONE native `<details class="mission-more">` whose
+       `<summary class="mission-section">` reads PANEL_LABELS.missionsLater(n) (n = later missions + later lines), holding
+       the `later` unlock lines and the `later` mission rows, built with the same appendUnlockBlock/row code as today;
+       then the "Completed" section as today. An empty part draws nothing (no header with nothing under it, no fold
+       when n is 0). On a fresh journal the panel opens on two lines (Meadow to Woodland, Meadow to Hedgerow) and the
+       Meadow missions.
+    4. The fold keeps its open or closed state when refresh rebuilds the list (store it on the `toggle` event and set
+       `open` again after the rebuild), so a catch never snaps it shut under the player's thumb. Add
+       `|u${journal.unlockedBiomes.join(',')}` to the refresh signature, as JournalPanel does, so a land opened by a
+       research project moves its missions up at once.
+    5. src/utils/constants.ts: add to PANEL_LABELS a `missionsLater: (n: number) => string` such as
+       `Later lands · ${n}`. Touch nothing else in that file.
+    6. src/style.css: `.mission-more > summary` is a tap target at least 44px high with the look of .mission-section,
+       and its marker turns when open; nothing else in the mission panel changes.
+    7. A `<details>`/`<summary>` answers Enter and Space and tells a screen reader whether it is open, so goal 2 holds
+       with no extra key code.
+    8. Tests: the pure rules as a new describe block in the existing src/rendering/__tests__/panel-groups.test.ts; the
+       panel order and the fold as a new describe block in the existing
+       src/rendering/__tests__/panel-organization.test.ts (already jsdom). The existing unlock-block.test.ts and
+       panel-organization.test.ts tests query the DOM, which still holds every line, so they keep passing; do not edit
+       them. The panel is HTML, so the 17 stored canvas pictures do not move (e2e/visual.spec.ts).
+    Changes no mission, no price, no unlock rule and nothing a saved journal holds: display only.
+    INVARIANT every-mission-listed: every mission in MISSION_ORDER still appears exactly once in the missions panel, in the open list, in the fold or under Completed.
+    INVARIANT unlock-lines-kept: every unlock line with an onward land that unlockLines returns is still drawn in the panel, as a next step or in the fold.
+    INVARIANT groups-unchanged: groupMissions still splits every mission into Active and Completed exactly as before.
+  acceptance:
+    - claim: "splitByOpenLand puts a mission in a land the player has not reached into later, and a mission in the Meadow or an unlocked land into now, keeping the order."
+      proof: "unit test: WILDTRAILS-T21 missions in lands not reached yet go to later"
+    - claim: "nextStepLines keeps only the unlock lines of open lands that are still to be reached, and moves walked paths and the sets of closed lands to later."
+      proof: "unit test: WILDTRAILS-T21 only the next unlock steps stay in view"
+    - claim: "On a fresh journal the panel shows the next-step lines, then the Meadow missions, before any mission of a closed land, and the closed lands sit in one closed fold."
+      proof: "unit test: WILDTRAILS-T21 a fresh journal opens on the Meadow missions"
+    - claim: "The fold stays open when the panel is rebuilt after a catch, and a land opened by research moves its missions out of the fold."
+      proof: "unit test: WILDTRAILS-T21 the later-lands fold keeps its state and follows unlocks"
+    - claim: "The panel builds its open list from the split."
+      proof: "grep: splitByOpenLand( in src/rendering/MissionPanel.ts"
+    - claim: "invariant:every-mission-listed every mission in MISSION_ORDER still appears exactly once in the missions panel."
+      proof: "unit test: WILDTRAILS-T21 every mission is still listed once"
+      kind: guard
+    - claim: "invariant:unlock-lines-kept every unlock line with an onward land is still drawn in the panel."
+      proof: "unit test: WILDTRAILS-T21 every unlock line is still drawn"
+      kind: guard
+    - claim: "invariant:groups-unchanged groupMissions still splits a fresh journal into all Active and no Completed."
+      proof: "unit test: a fresh journal -> all Active, Completed empty (the empty-section case)"
+      kind: guard
+  rationale: |
+    Roadmap goal 8 (decided), "Panels read at a glance": "On a phone, the journal, the missions and the research each
+    show what the player came for without scrolling, in few words. The rest is one tap away."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md). Goals 1 to 4 and 6 have their work merged
+    (WILDTRAILS-T1 to T17, T19), goal 5 is filed as WILDTRAILS-T18 and goal 7 is open as PR #288 (WILDTRAILS-T20), so
+    goal 8 is the earliest decided goal with work left.
+    What the player notices: tapping Missions on a phone opens on what they can do in the lands they can reach now,
+    under the one or two "reach the next land" lines that matter, instead of a wall of boxes about lands far away. The
+    rest is behind one "Later lands" line that opens with a tap, Enter or Space.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/WILDTRAILS-* changes what the
+    missions panel lists or its order (T3/T11/T12 keys and focus, T15 research card width, T18 mission data, T20 the
+    chip), and plan/tasks.yaml holds no WILDTRAILS task.
+    Settled by lookup: does the panel list missions of closed lands today? -> yes; groupMissions walks all of
+    MISSION_ORDER and a fresh journal has all of it Active (src/rendering/__tests__/panel-groups.test.ts, "a fresh
+    journal -> all Active").
+    Settled by lookup: can a mission of a closed land make progress? -> no; only the Meadow's two missions are
+    catch-in-timephase, every other mission needs an animal or a catch in its own land (meets() in src/game/Missions.ts,
+    MISSIONS in src/utils/constants.ts), so folding them hides nothing the player can do now.
+    Settled by lookup: how many unlock lines come before the first mission? -> one per gating set and successor in
+    BIOME_SET_UNLOCK, about fourteen on a fresh journal (src/rendering/unlockLines.ts, src/utils/constants.ts).
+    Settled by lookup: do existing tests pin the full list in view? -> no; unlock-block.test.ts and
+    panel-organization.test.ts query the DOM and text, which the fold keeps, and the Meadow to Woodland line they read
+    stays in view.
+    Settled by lookup: does it move the 17 stored pictures? -> no; e2e/visual.spec.ts captures only the canvas.
+    Settled by lookup: does it touch a "Not now" item? -> no; display only, no price, unlock rule or saved field changes
+    (plan/roadmap.md).
+    Overlap: src/utils/constants.ts is also edited by WILDTRAILS-T18 (MISSIONS) and PR #288 (strings beside TARGET_CHIP),
+    and WILDTRAILS-T22 adds a different key to PANEL_LABELS; this task adds one key to PANEL_LABELS only.
