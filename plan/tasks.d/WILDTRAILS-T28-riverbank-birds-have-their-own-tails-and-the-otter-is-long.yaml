@@ -1,0 +1,129 @@
+- id: WILDTRAILS-T28
+  title: "animals: on the Riverbank each bird has its own tail, and the otter is long and low beside the round water vole"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the new shape fields live in constants and the builders that read them live in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/utils/constants.ts
+    - src/rendering/models/builders.ts
+    - src/rendering/__tests__/riverbank-outlines.test.ts
+  design: |
+    Today the Riverbank, the fifth land in BIOME_ORDER (src/utils/constants.ts), has six animals drawn with two shapes.
+    The reed bunting, grey wagtail, dipper and kingfisher are all kind 'bird' (buildBird in
+    src/rendering/models/builders.ts): an egg on two stub legs with a beak and a crest, and no tail. Their sizes are
+    0.28 to 0.32 (SPECIES). Only the beak length and the colour differ. None of the four has a crest in life, yet each
+    draws one. The grey wagtail's signature is a tail wag (SPECIES_BEHAVIOR, src/rendering/signature.ts) and its
+    profile says "bobbing its long tail", but the model has no tail to wag. The water vole and the otter are both kind
+    'mouse' (buildQuadruped) with the same body length and leg height (ANIMAL_MODEL_BASE). They differ only by size 0.40
+    against 0.46 and the tail.
+    1. src/utils/constants.ts: add three optional fields to the SPECIES_MODEL record type, each with a doc comment:
+       `tailCockRad` (declared exactly as `tailCockRad?: number`; the pitch of a bird's tail in radians: 0 points straight back, above 0 cocks it up, below 0 lets it
+       droop), `bodyLengthR` and `legHeightR` (× size; when set they replace ANIMAL_MODEL_BASE.bodyLengthR and
+       .legHeightR for that species' quadruped body). A bird's tail reads the existing `tailLengthR` and `tailRadiusR`.
+       Set the six Riverbank entries to their true outlines and keep each `accent` and `beakLengthR`:
+       - grey wagtail: the longest tail of the four, held level (`tailCockRad` 0), longer than its body.
+       - reed bunting: a medium tail that droops a little.
+       - dipper: a short tail cocked steeply up, as it bobs on a midstream rock.
+       - kingfisher: a stub tail held level. Its long dagger bill stays its mark.
+       - all four: `crestHeightR: 0` (none of them has a crest).
+       - otter: a long sleek body on short legs (`bodyLengthR` well above 1.6, `legHeightR` below 0.42). It keeps its
+         thick tail.
+       - water vole: a short round blunt body (`bodyLengthR` below 1.6). It keeps its small ears and short tail.
+       Keep SPECIES (size, colour, gait, diet, fleesToWater) and SPECIES_BEHAVIOR unchanged. Touch no other entry.
+    2. src/rendering/models/builders.ts:
+       - buildBird draws a tail only when `tailLengthR` is set, by calling a new helper `addBirdTail(...)` in the same
+         file: a thin flat tapered shape in the body colour, fixed at the rear of the body (-z) and pitched by
+         `tailCockRad`. It draws the crest only when `crestHeightR` is not 0. A
+         bird with no `tailLengthR` and a crest height above 0 builds the same meshes in the same places as today.
+       - buildQuadruped reads `bodyLengthR` and `legHeightR` from SPECIES_MODEL when set and otherwise from
+         ANIMAL_MODEL_BASE. With neither set, every dimension is the same as today.
+       - Use the existing add() and flatMat() helpers, take every dimension from constants (no magic numbers, as the
+         file header asks), and keep every model foot-origin (lowest point at y = 0) and facing +z.
+       - The Coast task WILDTRAILS-T26 and the Cave task WILDTRAILS-T25 also edit these two files. If either has merged
+         when this task is built and buildBird already draws a tail, or SPECIES_MODEL already has a field for tail pitch,
+         body length or leg height, reuse that field and do not add a second one. A tail-pitch field is always named
+         `tailCockRad`: if one exists under another name, rename it and its readers. If buildBird
+         already draws a tail through a helper with another name, rename that helper to `addBirdTail` and keep its
+         behaviour. Do not change their species.
+    3. The gaits and the signature beats do not change. The wagtail's wag (signature.ts) now visibly swings a tail.
+       Nothing in src/game/ changes. Nothing saved, priced or unlocked changes.
+    4. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/riverbank-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as ground-layers.test.ts and season-contrast.test.ts do). It measures each model with
+    Box3.setFromObject and counts the meshes. The riverbank, per-species-character, season-contrast and ground-layers
+    tests stay green and are not changed.
+    Pictures: the stored `riverbank-river` picture (e2e/visual.spec.ts, at=40,80) shows the Riverbank, so it may move.
+    Reseed it in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md. Put
+    before and after pictures of the Riverbank in the pull request.
+    INVARIANT foot-origin: every Riverbank animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Riverbank mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT plain-bird-kept: a bird with no tailLengthR, such as the robin, still builds a body, two legs, a head, a beak and a crest and nothing else.
+    INVARIANT plain-quadruped-kept: a quadruped with no bodyLengthR or legHeightR, such as the badger, still has the body length and leg height of ANIMAL_MODEL_BASE.
+  acceptance:
+    - claim: "The grey wagtail, reed bunting, dipper and kingfisher each have a tail. The wagtail's is the longest, the dipper's tail tip stands higher than its back, and the kingfisher's is the shortest."
+      proof: "unit test: WILDTRAILS-T28 each riverbank bird has its own tail"
+    - claim: "None of the four Riverbank birds has a crest mesh."
+      proof: "unit test: WILDTRAILS-T28 the riverbank birds have no crest"
+    - claim: "The four Riverbank birds have four different outlines: for every pair, length to height or the tail's pitch differs by at least 10 percent."
+      proof: "unit test: WILDTRAILS-T28 the four riverbank birds have four different outlines"
+    - claim: "The otter's length to height ratio is at least 1.3 times the water vole's, and the otter stands lower on its legs."
+      proof: "unit test: WILDTRAILS-T28 the otter is long and low beside the water vole"
+    - claim: "The bird tail is pitched by its own optional numeric field in the SPECIES_MODEL record type."
+      proof: "grep: tailCockRad?: number in src/utils/constants.ts"
+    - claim: "buildBird calls the new tail helper, so the game's bird models really draw the tail."
+      proof: "grep: addBirdTail( in src/rendering/models/builders.ts"
+    - claim: "invariant:foot-origin every Riverbank animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T28 every riverbank model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Riverbank mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T28 every riverbank animal still draws over the world"
+      kind: guard
+    - claim: "invariant:plain-bird-kept the robin still builds a body, two legs, a head, a beak and a crest and nothing else."
+      proof: "unit test: WILDTRAILS-T28 a bird with no tail still builds as before"
+      kind: guard
+    - claim: "invariant:plain-quadruped-kept the badger still has ANIMAL_MODEL_BASE's body length and leg height."
+      proof: "unit test: WILDTRAILS-T28 a quadruped with no overrides still builds as before"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land
+    apart by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the Riverbank the grey wagtail trails a long tail that swings when it wags. The dipper
+    has a short tail cocked up, the reed bunting's tail droops, and the kingfisher is all bill with a stub of a tail.
+    No bird has a false crest any more. The otter is long and low, and the water vole is round and blunt. Before any
+    name appears, the player can tell which of the six they are creeping up on. The journal portrait and the target
+    chip show the same outlines. The picture is now true too, as goal 3 asks.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1 to 7 are reached (T1 and T10 are
+    merged in plan/tasks.d, and the harness's merged list holds T2 to T20). Goal 8 is filed in full: T21, T22 and T24
+    are merged and T23 is open PR #301. Goal 9 has work left: only the Cave
+    (T25, PR #304) and the Coast (T26, PR #303) are taken.
+    Settled by lookup: is it already filed or decided? -> no. No shard in plan/tasks.d/WILDTRAILS-* names the Riverbank
+    species or buildQuadruped's body length. T25's rationale names the Tidal and Estuary waders as the next shape work,
+    but the Riverbank comes earlier: it is fifth in BIOME_ORDER, ahead of the Coast, Cave, Tidal and Estuary
+    (src/utils/constants.ts).
+    Settled by lookup: how is the Riverbank drawn today? -> four birds of kind 'bird' with crests 0.2 to 0.3 and no
+    tail, sizes 0.28 to 0.32. The vole and the otter are kind 'mouse' with one shared body length and leg height
+    (SPECIES_MODEL and ANIMAL_MODEL_BASE in src/utils/constants.ts, buildBird and buildQuadruped in
+    src/rendering/models/builders.ts).
+    Settled by lookup: are the outlines true? -> yes. The wagtail's profile says "bobbing its long tail" and it is the
+    one species tagged 'wag' (SPECIES_BEHAVIOR). The dipper "bobs on a midstream rock" and the otter is "a sleek river
+    hunter" (SPECIES profiles).
+    Settled by lookup: does it touch the sim or "Not now"? -> no. Gait, diet, size and fleesToWater stay
+    (src/game/__tests__/riverbank.test.ts, per-species-character.test.ts). src/game/ never imports three, and nothing
+    saved, priced or unlocked changes (plan/roadmap.md).
+    Settled by lookup: can a unit test see the shape? -> yes. buildAnimalModel runs in Node with three, as
+    ground-layers.test.ts and season-contrast.test.ts already show.
+    Settled by lookup: does it move the stored pictures? -> possibly `riverbank-river` (e2e/visual.spec.ts). The reseed
+    steps are in e2e/README.md.
+    Shapes are made in code (roadmap "Always"): the tail is a primitive. No new asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The new fields in constants.ts and the builders that
+    read them must land together: either file alone does not compile or draws nothing new.
+    Overlap: T25 (PR #304) and T26 (PR #303) edit the same two files, so dispatch builds this task after them. Its
+    design reuses any tail or body field they add, so the three tasks never add two names for one idea.
