@@ -44,7 +44,9 @@ function flatMat(color: number): MeshStandardMaterial {
 
 /** Add a mesh at (x, y, z) to `g`, returning it for further tweaks. Entity meshes get the high
  *  render order so they draw after (over) the world. */
-function add(g: Group, geo: BufferGeometry, mat: MeshStandardMaterial, x: number, y: number, z: number): Mesh {
+function add(
+  g: Group, geo: BufferGeometry, mat: MeshStandardMaterial, x: number, y: number, z: number,
+): Mesh<BufferGeometry, MeshStandardMaterial> {
   const m = new Mesh(geo, mat);
   m.position.set(x, y, z);
   m.renderOrder = ENTITY_RENDER_ORDER;
@@ -265,7 +267,7 @@ function buildQuadruped(def: SpeciesDef): Group {
   return g;
 }
 
-/** A plump bird: round upright body, two stub legs, head + beak + crest. */
+/** A bird with species-specific leg height, beak pitch and optional crest, neck, tail and wings. */
 function buildBird(def: SpeciesDef): Group {
   const B = ANIMAL_MODEL_BASE;
   const cfg = SPECIES_MODEL[def.id];
@@ -274,39 +276,42 @@ function buildBird(def: SpeciesDef): Group {
   const body = flatMat(def.color);
   const accent = flatMat(cfg.accent);
 
-  const bodyR = s * B.bodyRadiusR * 1.15; // rounder than the quadruped
-  const legH = s * B.legHeightR * 0.7 * (cfg.birdLegR ?? 1); // short stubs
-  const headR = s * B.headRadiusR * 0.85;
+  const bodyR = s * B.bodyRadiusR * B.birdBodyRadiusR;
+  const legH = s * B.legHeightR * B.birdLegHeightR * (cfg.birdLegR ?? 1);
+  const headR = s * B.headRadiusR * B.birdHeadRadiusR;
   const bodyY = legH + bodyR;
-  const bodyHalfLen = bodyR * 1.25; // the egg is stretched 1.25 along z
 
   // Egg-ish body (a slightly squashed sphere).
   const bodyMesh = add(g, new SphereGeometry(bodyR, SEG, SEG), body, 0, bodyY, 0);
-  bodyMesh.scale.set(1, 1.1, 1.25);
+  bodyMesh.scale.set(1, B.birdBodyStretchY, B.birdBodyStretchZ);
 
-  // Two stub legs.
-  const legR = s * B.legRadiusR * 0.8;
+  const legR = s * B.legRadiusR * B.birdLegRadiusR;
   for (const sx of [-1, 1]) {
-    add(g, new CylinderGeometry(legR, legR, legH, SEG), accent, sx * bodyR * 0.4, legH / 2, 0);
+    add(g, new CylinderGeometry(legR, legR, legH, SEG), accent, sx * bodyR * B.birdLegSpreadR, legH / 2, 0);
   }
 
   // Head high on the front, beak + crest.
-  const seatY = bodyY + bodyR * 0.7;
-  const seatZ = bodyR * 0.55;
+  const seatY = bodyY + bodyR * B.birdHeadLiftR;
+  const seatZ = bodyR * B.birdHeadForwardR;
   // A neck lifts the head and carries it a little forward; with no neck the head sits on the seat as before.
   const neckRise = s * (cfg.neckLengthR ?? 0);
   const neckReach = neckRise * B.birdNeckReachR;
   const headY = seatY + neckRise;
   const headZ = seatZ + neckReach;
   add(g, new SphereGeometry(headR, SEG, SEG), body, 0, headY, headZ);
-  const beak = add(g, new ConeGeometry(s * B.snoutRadiusR * 0.7, s * (cfg.beakLengthR ?? 0.4), SEG), accent,
-    0, headY, headZ + headR);
-  beak.rotation.x = Math.PI / 2;
-  const crest = add(g, new ConeGeometry(headR * 0.3, s * (cfg.crestHeightR ?? 0.6), SEG), accent,
-    0, headY + headR, headZ);
-  crest.rotation.x = -0.5; // jaunty forward-flick plume
+  const beakLen = s * (cfg.beakLengthR ?? B.birdBeakLengthR);
+  const droop = cfg.beakDroopRad ?? 0;
+  // The cone rotates about its center. Offset the center to keep the base seated at the head.
+  const beak = add(g, new ConeGeometry(s * B.snoutRadiusR * B.birdBeakRadiusR, beakLen, SEG), accent,
+    0, headY - Math.sin(droop) * beakLen / 2, headZ + headR + (Math.cos(droop) - 1) * beakLen / 2);
+  beak.rotation.x = Math.PI / 2 + droop;
+  const crestHeight = s * (cfg.crestHeightR ?? B.birdCrestHeightR);
+  if (crestHeight > 0) {
+    const crest = add(g, new ConeGeometry(headR * B.birdCrestRadiusR, crestHeight, SEG), accent,
+      0, headY + headR, headZ);
+    crest.rotation.x = B.birdCrestPitchRad;
+  }
 
-  // The outline settings — each draws extra meshes AFTER the six above, so a bird with none of them is unchanged.
   if (neckRise > 0) {
     // A cylinder from the old head seat to the raised head, leaning forward with it.
     const neckLen = Math.hypot(neckRise, neckReach);
@@ -314,12 +319,7 @@ function buildBird(def: SpeciesDef): Group {
       0, seatY + neckRise / 2, seatZ + neckReach / 2);
     neck.rotation.x = Math.atan2(neckReach, neckRise);
   }
-  const tailLen = s * (cfg.tailLengthR ?? 0);
-  if (tailLen > 0) {
-    // A short flat tail; a quarter of it lies inside the body's back end, the rest trails behind.
-    add(g, new BoxGeometry(bodyR * B.birdTailWidthR, bodyR * B.birdTailThickR, tailLen), accent,
-      0, bodyY + bodyR * B.birdTailLiftR, -bodyHalfLen - tailLen * 0.25);
-  }
+  addBirdTail(g, def, bodyMesh, bodyR, accent);
   const wingLen = s * (cfg.wingLengthR ?? 0);
   if (wingLen > 0) {
     // Two folded wings along the flanks: flat ellipsoids from the shoulder back, their tips trailing past the body.
@@ -330,6 +330,36 @@ function buildBird(def: SpeciesDef): Group {
     }
   }
   return g;
+}
+
+function addBirdTail(
+  g: Group, def: SpeciesDef, body: Mesh<BufferGeometry, MeshStandardMaterial>, bodyR: number, accent: MeshStandardMaterial,
+): void {
+  const B = ANIMAL_MODEL_BASE;
+  const cfg = SPECIES_MODEL[def.id];
+  const length = def.size * (cfg.tailLengthR ?? 0);
+  if (length <= 0) return;
+
+  const halfBodyLength = bodyR * body.scale.z;
+  const width = cfg.tailRadiusR === undefined ? bodyR * B.birdTailWidthR : 2 * def.size * cfg.tailRadiusR;
+  const geometry = new BoxGeometry(width, bodyR * B.birdTailThickR, length);
+  if (cfg.tailCockRad === undefined && cfg.tailRadiusR === undefined) {
+    // Length-only tails use the Coast's level accent box.
+    add(g, geometry, accent, 0, body.position.y + bodyR * B.birdTailLiftR,
+      -halfBodyLength - length * B.birdTailInsetR);
+    return;
+  }
+
+  // Taper the rear edge and move the front edge to the pivot on the bird's back.
+  const vertices = geometry.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    if (vertices.getZ(i) < 0) vertices.setX(i, vertices.getX(i) * B.birdTailTipWidthR);
+  }
+  geometry.translate(0, 0, -length / 2);
+  geometry.computeVertexNormals();
+  const tail = add(g, geometry, body.material, 0, body.position.y + bodyR * B.birdTailRootLiftR,
+    -halfBodyLength * B.birdTailRootReachR);
+  tail.rotation.x = cfg.tailCockRad ?? 0;
 }
 
 /** A low round body bristling with spikes, small snout, tiny legs. */
