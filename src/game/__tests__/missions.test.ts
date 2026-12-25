@@ -11,7 +11,7 @@ import {
 import { unlockBiome, isUnlocked, clampToUnlocked, createWorld } from '../World';
 import { createJournal } from '../../state/Journal';
 import { MISSIONS, MISSION_ORDER, BIOMES } from '../../utils/constants';
-import { defaultTrackedMission } from '../trackedTarget';
+import { defaultTrackedMission, resolveTracked } from '../trackedTarget';
 import type { Vec2 } from '../../utils/math';
 
 /** A meadow catch at a given phase. */
@@ -219,15 +219,14 @@ describe('Missions — WILDTRAILS-T18 the late lands each teach by doing', () =>
   it('WILDTRAILS-T18 the land missions open and block nothing', () => {
     const j = createJournal();
     const before = [...j.unlockedBiomes];
-    const setBiomes = missionSetBiomes();
-    for (const b of ['pineforest', 'cave', 'alpine'] as const) expect(setBiomes).not.toContain(b);
+    // The lands whose missions gate the win, as they were before the land missions.
+    expect([...missionSetBiomes()].sort()).toEqual(['hedgerow', 'meadow', 'wetland', 'woodland']);
     evaluateCatch(j, catchOf('capercaillie', 'pineforest', 'greens'));
     evaluateCatch(j, catchOf('eel', 'cave', null));
     const last = evaluateCatch(j, catchOf('snowbunting', 'alpine', 'seeds'));
     for (const id of NEW_IDS) expect(j.missions[id].completed).toBe(true);
     expect(last.unlocked).toEqual([]);
     expect(j.unlockedBiomes).toEqual(before);
-    expect(missionSetBiomes()).toEqual(setBiomes);
     expect(isGameComplete(j)).toBe(false);
   });
 
@@ -235,6 +234,11 @@ describe('Missions — WILDTRAILS-T18 the late lands each teach by doing', () =>
     const j = createJournal();
     for (const biome of ['pineforest', 'cave', 'alpine'] as const) {
       expect(NEW_IDS as readonly (string | null)[]).not.toContain(defaultTrackedMission(j, biome));
+    }
+    // Only the player's own tap on Track shows one, as for every other unfinished mission.
+    for (const id of NEW_IDS) {
+      expect(NEW_IDS as readonly (string | null)[]).not.toContain(resolveTracked(null, j, MISSIONS[id].biome));
+      expect(resolveTracked(id, j, MISSIONS[id].biome)).toBe(id);
     }
     // Even with every progression mission done, the chip falls to null rather than a land mission.
     for (const id of MISSION_ORDER) if (!MISSIONS[id].standalone) j.missions[id] = { progress: MISSIONS[id].requirement.count, completed: true };

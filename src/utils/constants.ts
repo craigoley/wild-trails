@@ -5164,7 +5164,7 @@ export const MISSIONS: Record<string, MissionDef> = {
     standalone: true, // the food-web teaching beat — the apex predator hunts at night
   },
   // §lands-teach — one optional study mission per late land. Standalone: opens nothing, blocks nothing,
-  // never tracked on the chip. Seeds and greens are starting baits, so nothing waits on research or money.
+  // never picked by the chip on its own. Seeds and greens are starting baits, so nothing waits on research or money.
   'pineforest-capercaillie': {
     id: 'pineforest-capercaillie',
     biome: 'pineforest',
