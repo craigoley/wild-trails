@@ -46,7 +46,7 @@ import { BaitPanel } from './rendering/BaitPanel';
 import { evaluateResearch, startResearch, completeResearch, isBaitUnlocked } from './game/Research';
 import { thrivingByBiome } from './game/Thriving';
 import { grantTool } from './game/Tools';
-import { syncModalOpenClass } from './rendering/modalClass';
+import { ModalFocus, syncModalOpenClass } from './rendering/modalClass';
 import { Banner } from './rendering/Banner';
 import { missionBannerMessages, researchBannerMessages } from './rendering/missionBanners';
 import { AudioEngine } from './audio/AudioEngine';
@@ -324,6 +324,7 @@ if (l2Frozen) {
 }
 // Tracks the body.modal-open flag so the per-frame sync only writes on transitions.
 let modalOpenPrev = false;
+const modalFocus = new ModalFocus();
 /** Is ANY overlay panel open right now? Read it again after the toggles, not once at the top of the frame. */
 const anyPanelOpen = (): boolean =>
   journalPanel.isOpen() ||
@@ -523,6 +524,7 @@ function frame(nowMs: number): void {
   const modalOpen = anyPanelOpen();
   if (modalOpen !== modalOpenPrev) {
     syncModalOpenClass(modalOpen);
+    modalFocus.sync(modalOpen);
     modalOpenPrev = modalOpen;
   }
 
