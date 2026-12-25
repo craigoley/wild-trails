@@ -1614,6 +1614,8 @@ body.find-card-open .hud-bait-notice {
 }
 .research-list {
   display: grid;
+  /* One column that can never be wider than the list (an auto column grows to the widest card's content). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 /* Per-area section header (the research panel groups by area). Mirrors the journal's
@@ -1644,6 +1646,7 @@ body.find-card-open .hud-bait-notice {
   padding: 2px 2px 4px;
 }
 .research-row {
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1684,6 +1687,12 @@ body.find-card-open .hud-bait-notice {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* On a phone the info column is narrow, so the line wraps and its "· X / N" count stays readable. */
+@media (max-width: 600px) {
+  .research-activity {
+    white-space: normal;
+  }
 }
 /* The research PROGRESS BAR — UNIFIED with its label so it never reads as an inert empty strip.
  * The bar CARRIES "Catch in the … · X / N" ON it (the fill = progress/count, set inline; the
