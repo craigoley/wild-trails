@@ -4170,7 +4170,9 @@ export type ModelKind =
   | 'squirrel'
   | 'frog'
   | 'giraffe'
-  | 'elephant';
+  | 'elephant'
+  | 'bat'
+  | 'eel';
 
 /** Low-poly segment count for spheres/cones/cylinders (kept low for facets). */
 export const MODEL_SEGMENTS = 8;
@@ -4388,6 +4390,34 @@ export const ANIMAL_MODEL_BASE = {
   headForwardR: 0.85,
   snoutLengthR: 0.5,
   snoutRadiusR: 0.22,
+  // --- 'bat' kind (Cave) — ratios of `size`, or of the bat's body radius where noted. ---
+  batBodyRadiusR: 0.4,
+  batBodyStretchZ: 1.3, // the furry body is stretched along z
+  batHeadRadiusR: 0.3,
+  batHeadRiseR: 0.35, // × body radius — how far the head sits above the body centre
+  batHeadForwardR: 0.85, // × the body's half length — head centre z
+  batEarSeatR: 0.5, // × head radius — the ear base sits this far above the head centre
+  batEarSplayR: 0.6, // × head radius — each ear's sideways offset from the midline
+  batWingChordR: 0.7, // front-to-back depth of an outspread wing membrane
+  batWingThickR: 0.04,
+  batWingRootR: 0.6, // × body radius — the wing root, tucked inside the body
+  batWingLiftR: 0.2, // × body radius — wings ride a little above the body centre
+  batFoldedWingRadiusR: 1.05, // × body radius — the folded wing's ellipsoid
+  batFoldedWingScaleX: 0.3,
+  batFoldedWingScaleY: 0.9,
+  batFoldedWingScaleZ: 1.4,
+  batFoldedWingSeatR: 0.75, // × body radius — how far out from the midline each folded wing sits
+  batNoseLeafThickR: 0.03,
+  batNoseLeafForwardR: 0.9, // × head radius — nose-leaf z, from the head centre
+  // --- 'eel' kind (Cave) ---
+  eelLengthR: 3.5,
+  eelBodyRadiusR: 0.2,
+  eelSegments: 5,
+  eelTaper: 0.7, // fraction of the body radius lost by the tail tip
+  eelHeadRadiusR: 1.05, // × body radius
+  eelHeadStretchZ: 1.3,
+  eelBellyHeightR: 0.3, // × segment radius
+  eelBellyWidthR: 1.2, // × segment radius
 } as const;
 
 /** Per-species model config: the shape KIND plus its distinguishing feature
@@ -4408,6 +4438,12 @@ export const SPECIES_MODEL: Record<
     spikeLengthR?: number;
     /** Frog: eye-bump radius as a fraction of body size. */
     eyeRadiusR?: number;
+    /** Bat: wing tip to wing tip, × size. */
+    wingSpanR?: number;
+    /** Bat: wings wrapped round the body instead of spread. */
+    wingsFolded?: boolean;
+    /** Bat: radius of the round nose-leaf disc on the face, × size. */
+    noseLeafR?: number;
   }
 > = {
   // Tiny, round, small ears, long thin tail, pointed snout.
@@ -4653,39 +4689,41 @@ export const SPECIES_MODEL: Record<
     tailLengthR: 1.2,
     tailRadiusR: 0.2,
   },
-  // Cave (§4.2) — four bats (the BIRD build, dark; the long-eared bat's tall ears via the crest) +
-  // the eel (the low MOUSE build, like the otter — a long serpentine body + a long tail, no real ears).
+  // Cave (§4.2) — four bats (the BAT build: wings + ears, no beak or legs) + the eel (the EEL build:
+  // a long low legless body that tapers to the tail).
   pipistrelle: {
-    kind: 'bird',
+    kind: 'bat',
     accent: 0x2e2620, // dark membrane wings
-    beakLengthR: 0.2,
-    crestHeightR: 0.12,
+    wingSpanR: 2.6, // the smallest, wings spread
+    earHeightR: 0.3,
+    earRadiusR: 0.2, // short rounded ears
   },
   daubentonbat: {
-    kind: 'bird',
+    kind: 'bat',
     accent: 0xc8bca8, // pale belly (the water bat)
-    beakLengthR: 0.2,
-    crestHeightR: 0.12,
+    wingSpanR: 3.4, // wider for its body — it skims the pool
+    earHeightR: 0.25,
+    earRadiusR: 0.18,
   },
   longearedbat: {
-    kind: 'bird',
+    kind: 'bat',
     accent: 0x3a3026,
-    beakLengthR: 0.2,
-    crestHeightR: 0.7, // the enormous ears (read as a tall crest)
+    wingSpanR: 2.4,
+    earHeightR: 1.0, // the enormous ears — nearly as long as the body
+    earRadiusR: 0.22,
   },
   horseshoebat: {
-    kind: 'bird',
+    kind: 'bat',
     accent: 0x5a4a3a,
-    beakLengthR: 0.2,
-    crestHeightR: 0.2,
+    wingSpanR: 2.4, // unused while the wings are wrapped
+    wingsFolded: true, // hangs wrapped in its wings
+    noseLeafR: 0.12, // the horseshoe nose-leaf
+    earHeightR: 0.35,
+    earRadiusR: 0.2,
   },
   eel: {
-    kind: 'mouse',
+    kind: 'eel',
     accent: 0x9aa890, // pale underside
-    earHeightR: 0.08, // ~no ears — a smooth serpentine head
-    earRadiusR: 0.08,
-    tailLengthR: 1.6, // a long serpentine tail-body
-    tailRadiusR: 0.22,
   },
   // Tidal/Saltmarsh (§4.2) — five waders (the BIRD build; the oystercatcher's long orange bill via the
   // beak; the avocet's up-curve via a long beak too). Long-legged shore birds, distinct bill lengths.
