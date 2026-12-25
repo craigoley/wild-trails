@@ -10,7 +10,11 @@ function reducedMotionBlocks(): string[] {
   for (let m = head.exec(sheet); m; m = head.exec(sheet)) {
     let depth = 1;
     let i = head.lastIndex;
-    while (depth > 0 && i < sheet.length) depth += sheet[i] === '{' ? 1 : sheet[i] === '}' ? -1 : 0, i++;
+    while (depth > 0 && i < sheet.length) {
+      if (sheet[i] === '{') depth += 1;
+      else if (sheet[i] === '}') depth -= 1;
+      i++;
+    }
     blocks.push(sheet.slice(head.lastIndex, i - 1));
   }
   return blocks;
