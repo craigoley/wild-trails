@@ -14,7 +14,7 @@
 import type { Journal } from '../state/Journal';
 import { foundCount, isFound } from '../state/Journal';
 import { addOverlayDismiss } from './overlayDismiss';
-import { groupSpeciesByBiome } from './journalGroups';
+import { groupSpeciesByBiome, missingClue } from './journalGroups';
 import { unlockedResearchLayers } from '../game/Research';
 import { thrivingForBiome, thrivingWord } from '../game/Thriving';
 import {
@@ -127,7 +127,7 @@ export class JournalPanel {
       this.grid.appendChild(head);
       for (const id of g.ids) {
         this.grid.appendChild(
-          isFound(journal, id) ? JournalPanel.card(id, journal) : JournalPanel.silhouette(),
+          isFound(journal, id) ? JournalPanel.card(id, journal) : JournalPanel.silhouette(id, g.unlocked),
         );
       }
     }
@@ -180,14 +180,16 @@ export class JournalPanel {
     return card;
   }
 
-  /** A dimmed, nameless slot for an undiscovered species (the pull). */
-  private static silhouette(): HTMLDivElement {
+  /** A dimmed, nameless slot for an undiscovered species (the pull). In an unlocked land it adds ONE
+   *  true clue (its hour or its diet); in a locked land it stays the plain shape. Never the name. */
+  private static silhouette(id: string, unlocked: boolean): HTMLDivElement {
     const card = document.createElement('div');
     card.className = 'journal-card journal-silhouette';
     // §4.3 census reframe — "Not yet recorded" keeps the record vocabulary (was "Not yet found").
     card.innerHTML =
       `<div class="silhouette-shape"></div>` +
       `<div class="card-body"><div class="card-name">???</div>` +
+      (unlocked ? `<div class="card-facts"><span>${missingClue(id)}</span></div>` : '') +
       `<div class="card-meta">${PANEL_LABELS.notYetRecorded}</div></div>`;
     return card;
   }

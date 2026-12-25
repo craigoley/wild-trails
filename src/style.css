@@ -1843,7 +1843,7 @@ body.find-card-open .hud-bait-notice {
   align-items: center;
   gap: 8px;
   padding: 4px 9px 4px 4px;
-  border-radius: 999px;
+  border-radius: 22px;
   background: var(--hud-backing);
   border: 1px solid rgba(255, 255, 255, 0.14);
   /* §chip-detail — TAPPABLE: a touch targets the chip (so the canvas-only roam guard skips it →
@@ -1887,6 +1887,19 @@ body.find-card-open .hud-bait-notice {
   font-weight: 700;
   color: #cfe0c8;
   letter-spacing: 0.03em;
+}
+/* T20 — where to go and when the animal is out ("Woodland · out at night"). Quiet, wraps within the chip's
+   existing width. It is two lines at the normal text size; at enlarged text it takes a third rather than clip,
+   because neither an ellipsis nor a line clamp may cut the time off. */
+.hud-target-where {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b9c9b3;
+  margin-top: 1px;
+  line-height: 1.1;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
 /* The gentle "there it is" pulse — a soft glow + a breath of scale, NOT a flashing alarm. */
 .hud-target.is-near {

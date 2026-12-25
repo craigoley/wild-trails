@@ -7,7 +7,15 @@
  * still renders a silhouette for un-found ids). No state mutation, no game logic.
  */
 
-import { BIOME_ORDER, BIOMES, SPECIES, SPECIES_ORDER, type BiomeId } from '../utils/constants';
+import {
+  ACTIVITY_LABEL,
+  BAIT_DISPLAY,
+  BIOME_ORDER,
+  BIOMES,
+  SPECIES,
+  SPECIES_ORDER,
+  type BiomeId,
+} from '../utils/constants';
 import { isFound, type Journal } from '../state/Journal';
 
 export interface BiomeGroup {
@@ -37,4 +45,15 @@ export function groupSpeciesByBiome(journal: Journal): BiomeGroup[] {
       unlocked: biome === 'meadow' || journal.unlockedBiomes.includes(biome),
     };
   });
+}
+
+/** ONE true clue for a species the player has not recorded yet — never its name. An animal with a set
+ *  hour gives that hour (when it is out says most about where to wait); a round-the-clock animal (the
+ *  whole Cave included) gives its diet, the same words as the found card's facts line, so it also
+ *  tells the player which bait to carry. Read straight from the species data; adds no new copy. */
+export function missingClue(id: string): string {
+  const def = SPECIES[id as keyof typeof SPECIES];
+  return def.activityWindow !== 'any'
+    ? ACTIVITY_LABEL[def.activityWindow]
+    : `Diet: ${BAIT_DISPLAY[def.bait].label}`;
 }

@@ -4190,6 +4190,15 @@ export const THUMBNAIL = {
  */
 export const TARGET_CHIP = {
   nearRadius: 9, // world units — roughly "on screen near you" at the iso framing
+  /** The third chip line's time label per DayPhase ("Woodland · out at night"). */
+  when: {
+    dawn: 'out at dawn',
+    day: 'out by day',
+    dusk: 'out at dusk',
+    night: 'out at night',
+  },
+  /** Joins the land and the time on the third chip line. */
+  separator: ' · ',
 } as const;
 
 /**
