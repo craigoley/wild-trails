@@ -1895,7 +1895,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.38,
     bait: 'greens',
     color: 0x6b5a45,
-    size: 0.4,
+    size: 0.3, // the small bankside grazer — drawn about half the otter's length
     profile:
       'The water vole grazes bankside grasses, then dives off the bank with a plop when startled. One of the fastest-declining mammals anywhere.',
     // §55 reuse: the vole leaps INTO the river when startled (like the frog) — out of the
@@ -1971,7 +1971,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.15,
     bait: 'fish', // §4.1.5 — a fish hunter of the whole river
     color: 0x5a4632,
-    size: 0.46,
+    size: 0.56, // the large river hunter — the biggest animal on the riverbank
     profile:
       'A sleek river hunter: the otter works the water at dusk for fish, hunting underwater with whiskers that feel the current. At the first alarm it slips into the river and is gone.',
     // §55 reuse: the otter slips INTO the river to escape — the dip-net's biome deepens (the
@@ -1993,7 +1993,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.5,
     bait: 'seeds',
     color: 0x9a5a4a,
-    size: 0.3,
+    size: 0.22,
     profile:
       'A small finch of coastal scrub and dunes, eating seeds from low plants. The breeding male flushes rose-pink — but it is in serious decline, hit hard by the loss of seeding ground.',
   },
@@ -2010,7 +2010,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.38,
     bait: 'greens',
     color: 0x33312e,
-    size: 0.42,
+    size: 0.5,
     profile:
       'A small, dark winter goose that grazes the eelgrass and saltmarsh of the shallow coast, traveling in loose chattering flocks low over the water.',
     seasonTag: 'winter-visitor', // §4.6 D1b — a winter visitor in good numbers (its status says so); scarce-not-gone in summer
@@ -2045,7 +2045,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     baseCatchRate: 0.32,
     bait: 'fish', // §4.1.5 — fish + scavenge
     color: 0xe6e8ec,
-    size: 0.4,
+    size: 0.5,
     profile:
       'A big, bold gull that takes fish and scavenges the shore — and, surprisingly, a bird in serious decline: the town gull masks a real fall in wild seabird colonies.',
   },
@@ -4390,6 +4390,17 @@ export const ANIMAL_MODEL_BASE = {
   headForwardR: 0.85,
   snoutLengthR: 0.5,
   snoutRadiusR: 0.22,
+  // --- 'bird' kind outline settings (SPECIES_MODEL neckLengthR / tailLengthR / wingLengthR). ---
+  birdNeckReachR: 0.45, // × the neck's rise — how far forward the neck carries the head
+  birdNeckRadiusR: 0.55, // × head radius — the neck's thickness
+  birdTailWidthR: 0.9, // × body radius
+  birdTailThickR: 0.2, // × body radius
+  birdTailLiftR: 0.1, // × body radius — the tail rides a little above the body centre
+  birdWingSideR: 0.85, // × body radius — each folded wing's sideways offset from the midline
+  birdWingThickR: 0.25, // × body radius — the wing's half width
+  birdWingDepthR: 0.5, // × body radius — the wing's half height
+  birdWingLiftR: 0.1, // × body radius — wings ride a little above the body centre
+  birdWingShoulderR: 0.5, // × body radius — the wing's front edge, ahead of the body centre
   // --- 'bat' kind (Cave) — ratios of `size`, or of the bat's body radius where noted. ---
   batBodyRadiusR: 0.4,
   batBodyStretchZ: 1.3, // the furry body is stretched along z
@@ -4457,6 +4468,12 @@ export const SPECIES_MODEL: Record<
     wingsFolded?: boolean;
     /** Bat: radius of the round nose-leaf disc on the face, × size. */
     noseLeafR?: number;
+    /** Bird: a neck between body and head — the head rises by this, × size, and moves forward a little. */
+    neckLengthR?: number;
+    /** Bird: two folded wings along the flanks, this long × size, whose tips reach back past the body. */
+    wingLengthR?: number;
+    /** Bird: a multiplier on the stub-leg height (default 1) — below 1 sits the bird low. */
+    birdLegR?: number;
   }
 > = {
   // Tiny, round, small ears, long thin tail, pointed snout.
@@ -4621,24 +4638,31 @@ export const SPECIES_MODEL: Record<
     accent: 0xc0533a, // rose-pink breast
     beakLengthR: 0.4,
     crestHeightR: 0.25,
+    neckLengthR: 0.15, // upright
+    tailLengthR: 0.2, // a short tail
   },
   brentgoose: {
     kind: 'bird',
     accent: 0xf0f0f0, // white stern
     beakLengthR: 0.5,
     crestHeightR: 0.15,
+    neckLengthR: 0.9, // the head stands on a neck
   },
   turnstone: {
     kind: 'bird',
     accent: 0xd98b4a, // tortoiseshell back
     beakLengthR: 0.45,
     crestHeightR: 0.2,
+    birdLegR: 0.5, // short legs: a low, stout bird
+    tailLengthR: 0.7, // a level tail behind the low body
   },
   herringgull: {
     kind: 'bird',
     accent: 0xf2c84a, // yellow bill
     beakLengthR: 0.6,
     crestHeightR: 0.15,
+    wingLengthR: 2.0, // long folded wings, tips crossing past the tail
+    tailLengthR: 0.4,
   },
   greyseal: {
     kind: 'mouse',
