@@ -23,6 +23,7 @@ import { readTestSeed, readTestSeason, isFrozen, applyTestScene, mirrorForPlayer
 import { seasonOf } from './game/Season';
 import { Controls } from './input/Controls';
 import { SceneManager } from './rendering/SceneManager';
+import { orStartupNotice } from './rendering/startupNotice';
 import { WorldRenderer } from './rendering/WorldRenderer';
 import { EntityRenderer } from './rendering/EntityRenderer';
 import { AmbientRenderer } from './rendering/AmbientRenderer';
@@ -159,7 +160,7 @@ const refreshMissionPanel = (): void => {
 
 // --- Adapters & rendering (impure; read state) ----------------------------
 const controls = new Controls(app);
-const scene = new SceneManager(app);
+const scene = orStartupNotice(app, () => new SceneManager(app));
 const worldRenderer = new WorldRenderer(scene.scene, game.world);
 // §4.3 TL1 — seed the per-biome warmth grade from the loaded journal (a returning player's
 // studied biomes start warm; a fresh one starts in the quiet muted baseline). Cosmetic.
