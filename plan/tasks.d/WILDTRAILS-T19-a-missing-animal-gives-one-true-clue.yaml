@@ -1,0 +1,73 @@
+- id: WILDTRAILS-T19
+  title: "journal: a missing animal in an open land gives one true clue, and its name stays a surprise"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the clue rule, the journal slot that shows it and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/rendering/journalGroups.ts
+    - src/rendering/JournalPanel.ts
+    - src/rendering/__tests__/journal-clue.test.ts
+  design: |
+    Today every animal the player has not caught yet shows the same slot in the journal: a dark shape, "???" and
+    "Not yet recorded" (JournalPanel.silhouette(), src/rendering/JournalPanel.ts). A player who opens the journal to
+    plan the next walk learns nothing from the slot.
+    1. In src/rendering/journalGroups.ts add a pure, exported `missingClue(id)` that returns ONE true sentence built
+       from the species data the found card already shows, never from the name:
+       - when SPECIES[id].activityWindow is not 'any': ACTIVITY_LABEL[window] (for example "Active at dawn"), because
+         when it is out tells the player most about where to stop and wait;
+       - otherwise (the round-the-clock animals, the whole Cave included): `Diet: ${BAIT_DISPLAY[bait].label}`, the
+         same words as the found card's facts line, so it also tells the player which bait to carry.
+       It reads only src/utils/constants.ts and adds no new copy there, so constants.ts is not touched.
+    2. JournalPanel.silhouette takes the species id and whether its land is unlocked (refresh already has `g.unlocked`
+       in the loop). In an unlocked land the slot shows one extra line with the clue, using the existing `card-facts`
+       class, so src/style.css needs no new rule. In a locked land the slot is exactly as today: the shape, "???" and
+       "Not yet recorded".
+    3. The slot never shows the display name, the field note, the profile or the status sentence.
+    4. Put the tests in the new file src/rendering/__tests__/journal-clue.test.ts (the roadmap's test folders).
+       Check e2e/README.md: if any of the 17 stored pictures shows an open journal, refresh those pictures in the
+       same pull request.
+    Changes no price, no unlock rule and nothing a saved journal holds.
+    INVARIANT name-stays-hidden: a missing animal's slot never shows its display name or its field note.
+    INVARIANT locked-land-plain: a missing animal in a land that is still locked shows only the shape, "???" and "Not yet recorded".
+  acceptance:
+    - claim: "missingClue gives the activity label for an animal with a set hour and the diet for a round-the-clock animal, and every clue is one of those true facts."
+      proof: "unit test: WILDTRAILS-T19 a missing animal's clue is its hour or its diet"
+    - claim: "In an open land, each missing animal's slot in the journal shows its clue line."
+      proof: "unit test: WILDTRAILS-T19 a missing animal in an open land shows its clue"
+    - claim: "invariant:name-stays-hidden a missing animal's slot still shows neither its display name nor its field note."
+      proof: "unit test: WILDTRAILS-T19 a missing animal's slot keeps its name hidden"
+      kind: guard
+    - claim: "invariant:locked-land-plain a missing animal in a locked land still shows only the shape, ??? and Not yet recorded."
+      proof: "unit test: WILDTRAILS-T19 a missing animal in a locked land shows no clue"
+      kind: guard
+    - claim: "The journal panel builds the missing slot from the clue rule."
+      proof: "grep: missingClue( in src/rendering/JournalPanel.ts"
+  rationale: |
+    Roadmap goal 6 (decided): "An empty page invites. In the journal, an animal that is still missing from an open land
+    shows '???' and nothing else. It should give one true clue, such as when it is out, where it shelters or what it
+    eats. Its name stays a surprise." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: opening the journal, the empty slots in the lands they can reach now say "Active at dusk"
+    or "Diet: Insects", so the journal tells them what to go and look for next, and the animal's name is still a
+    surprise when they catch it.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1, 2 and 4 were worked by merged
+    WILDTRAILS-T1..T17; goal 5 (missions for the Pine Forest, the Cave and the Alpine) is being filed as WILDTRAILS-T18
+    in open PR #281, so this task neither repeats it nor depends on it; goal 6 is next.
+    Settled by lookup: does the missing slot give any clue today? -> no; it renders only "???" and
+    PANEL_LABELS.notYetRecorded (src/rendering/JournalPanel.ts, silhouette()).
+    Settled by lookup: is it already filed? -> no; no shard in plan/tasks.d/WILDTRAILS-* and no task in plan/tasks.yaml
+    touches the missing slot.
+    Settled by lookup: is the clue true? -> it is read from SPECIES[id].activityWindow (the hour the spawn rule really
+    uses) or SPECIES[id].bait (the diet the found card already shows), via ACTIVITY_LABEL and BAIT_DISPLAY
+    (src/utils/constants.ts).
+    Settled by lookup: why not the hour for every animal? -> the Cave animals and the round-the-clock foragers are
+    'any'; "Active all day" would mislead for a Cave animal (CAVE_ACTIVITY_LABEL note in src/utils/constants.ts), so
+    those animals get their diet.
+    Settled by lookup: does it touch a "Not now" item? -> no; display only, nothing saved changes (plan/roadmap.md).
+    Settled by lookup: does an existing test pin the slot text? -> census-reframe.test.ts only requires "Not yet
+    recorded", and richer-card.test.ts and panel-organization.test.ts only require that no name leaks; both still hold.
