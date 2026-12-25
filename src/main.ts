@@ -45,7 +45,7 @@ import { BaitPanel } from './rendering/BaitPanel';
 import { evaluateResearch, startResearch, completeResearch, isBaitUnlocked } from './game/Research';
 import { thrivingByBiome } from './game/Thriving';
 import { grantTool } from './game/Tools';
-import { syncModalOpenClass } from './rendering/modalClass';
+import { ModalFocus, syncModalOpenClass } from './rendering/modalClass';
 import { Banner } from './rendering/Banner';
 import { missionBannerMessages, researchBannerMessages } from './rendering/missionBanners';
 import { AudioEngine } from './audio/AudioEngine';
@@ -322,6 +322,7 @@ if (l2Frozen) {
 }
 // Tracks the body.modal-open flag so the per-frame sync only writes on transitions.
 let modalOpenPrev = false;
+const modalFocus = new ModalFocus();
 // Transient banners for mission completions + biome unlocks (the missing
 // player-facing feedback — the unlock previously fired silently).
 const banner = new Banner(app);
@@ -516,6 +517,7 @@ function frame(nowMs: number): void {
     detailSheet.isOpen();
   if (modalOpen !== modalOpenPrev) {
     syncModalOpenClass(modalOpen);
+    modalFocus.sync(modalOpen);
     modalOpenPrev = modalOpen;
   }
 
