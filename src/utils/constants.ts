@@ -5907,6 +5907,12 @@ export const START_SCREEN = {
   start: 'Start',
   continue: 'Continue',
   skip: 'Skip tutorial',
+  /** One line under the tagline when this page cannot keep the journal. */
+  storageBlocked:
+    "This browser is not saving your journal, so today's finds will be gone when you close the page.",
+  /** One line under the tagline when a newer build's journal is stored. */
+  storageNewer:
+    'Your journal was saved by a newer version of the game. Reload the page to see it. Nothing here replaces it.',
 } as const;
 
 /**

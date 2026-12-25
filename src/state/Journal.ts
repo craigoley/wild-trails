@@ -381,6 +381,31 @@ function isFromNewerBuild(raw: string | null): boolean {
   }
 }
 
+/** A throwaway key the storage check writes and removes; the journal key is never written by the check. */
+const PROBE_KEY = 'wild-trails:probe';
+
+/** What the storage-like object (the `getItem` / `setItem` / `removeItem` trio) can do for the journal. */
+export type JournalStorageState = 'ok' | 'blocked' | 'newer';
+
+/**
+ * Can this page keep the journal? Reads the journal key, then writes and removes a separate probe key.
+ * Any throw (storage blocked, quota full) is 'blocked'; stored text from a newer build is 'newer'; else 'ok'.
+ * Never throws, never writes the journal key, and removes its probe key.
+ */
+export function journalStorageState(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+): JournalStorageState {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    storage.setItem(PROBE_KEY, '1');
+    storage.removeItem(PROBE_KEY);
+    return isFromNewerBuild(raw) ? 'newer' : 'ok';
+  } catch {
+    // A blocked or full store throws on the probe write (or even the read): the journal cannot be kept.
+    return 'blocked';
+  }
+}
+
 /**
  * Persist the journal. A private-mode / quota failure is swallowed (a no-op) so
  * the game keeps running with the in-memory journal — a failed save must NEVER
