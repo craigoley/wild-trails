@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { groupMissions } from '../missionGroups';
+import { groupMissions, isLandOpen, nextStepLines, splitByOpenLand } from '../missionGroups';
+import { unlockLines } from '../unlockLines';
 import { groupSpeciesByBiome } from '../journalGroups';
 import { createJournal, recordCatch, foundCount } from '../../state/Journal';
-import { BIOME_ORDER, MISSION_ORDER, SPECIES_ORDER } from '../../utils/constants';
+import { BIOME_ORDER, MISSIONS, MISSION_ORDER, SPECIES_ORDER } from '../../utils/constants';
 
 describe('groupMissions — Active vs Completed (pure)', () => {
   it('splits by completed-state, preserving MISSION_ORDER; every mission appears once', () => {
@@ -58,5 +59,45 @@ describe('groupSpeciesByBiome — by biome in world order (pure)', () => {
     const groups = groupSpeciesByBiome(createJournal());
     expect(groups.find((g) => g.biome === 'meadow')!.unlocked).toBe(true);
     expect(groups.find((g) => g.biome === 'highlands')!.unlocked).toBe(false);
+  });
+});
+
+describe('WILDTRAILS-T21 the missions panel opens on what to do now (pure)', () => {
+  it('WILDTRAILS-T21 missions in lands not reached yet go to later', () => {
+    const j = createJournal();
+    expect(isLandOpen(j, 'meadow')).toBe(true);
+    expect(isLandOpen(j, 'woodland')).toBe(false);
+    const fresh = splitByOpenLand(j, MISSION_ORDER);
+    expect(fresh.now.length).toBeGreaterThan(0);
+    expect(fresh.now.every((id) => MISSIONS[id].biome === 'meadow')).toBe(true);
+    expect(fresh.later.every((id) => MISSIONS[id].biome !== 'meadow')).toBe(true);
+    expect(fresh.later).toContain('woodland-survey');
+    // Order of the input is kept in both parts; nothing dropped or duplicated.
+    expect(fresh.now).toEqual(MISSION_ORDER.filter((id) => fresh.now.includes(id)));
+    expect(fresh.later).toEqual(MISSION_ORDER.filter((id) => fresh.later.includes(id)));
+    expect(fresh.now.length + fresh.later.length).toBe(MISSION_ORDER.length);
+    // A land opened in the journal moves its missions to now.
+    j.unlockedBiomes = ['woodland'];
+    const opened = splitByOpenLand(j, MISSION_ORDER);
+    expect(opened.now).toContain('woodland-survey');
+    expect(opened.later).not.toContain('woodland-survey');
+  });
+
+  it('WILDTRAILS-T21 only the next unlock steps stay in view', () => {
+    const j = createJournal();
+    const all = unlockLines(j).filter((l) => l.unlocks !== null);
+    const fresh = nextStepLines(unlockLines(j), j);
+    expect(fresh.now.length).toBeGreaterThan(0);
+    expect(fresh.now.every((l) => l.setBiome === 'meadow' && !l.alreadyUnlocked)).toBe(true);
+    expect(fresh.now.map((l) => l.unlocksName)).toContain('Woodland');
+    expect(fresh.now.length + fresh.later.length).toBe(all.length);
+    expect(fresh.later.every((l) => l.setBiome !== 'meadow')).toBe(true);
+    // A walked path (Meadow -> Woodland) leaves now; the open Woodland set's steps join now.
+    j.unlockedBiomes = ['woodland'];
+    const walked = nextStepLines(unlockLines(j), j);
+    expect(walked.now.some((l) => l.setBiome === 'meadow' && l.unlocks === 'woodland')).toBe(false);
+    expect(walked.later.some((l) => l.setBiome === 'meadow' && l.unlocks === 'woodland')).toBe(true);
+    expect(walked.now.every((l) => !l.alreadyUnlocked && l.unlocks !== null)).toBe(true);
+    expect(walked.now.every((l) => isLandOpen(j, l.setBiome))).toBe(true);
   });
 });

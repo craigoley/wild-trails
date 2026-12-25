@@ -13,8 +13,8 @@ import type { Journal } from '../state/Journal';
 import { currentRank, rankPointsTotal } from '../game/Missions';
 import { MISSIONS, MISSION_ORDER, PANEL_LABELS, UNLOCK_COPY, type SpeciesId } from '../utils/constants';
 import { addOverlayDismiss } from './overlayDismiss';
-import { groupMissions } from './missionGroups';
-import { unlockLines } from './unlockLines';
+import { groupMissions, splitByOpenLand, splitUnlockLines } from './missionGroups';
+import type { UnlockLine } from './unlockLines';
 import { speciesForChallenge } from '../game/catchTarget';
 import { speciesThumbHtml } from './speciesPortrait';
 
@@ -38,6 +38,8 @@ export class MissionPanel {
   private readonly debugLine: HTMLDivElement;
   private open = false;
   private signature = '';
+  /** The later-lands fold's open state, kept across rebuilds (set on its `toggle` event). */
+  private moreOpen = false;
   /** §HUD catch-target (ii) — tap-to-track: the in-session tracked mission (null = the auto default) +
    *  the boundary callback. Display-only; no persistence (the chip re-computes its default each load). */
   private trackedId: string | null = null;
@@ -113,6 +115,7 @@ export class MissionPanel {
         return `${id}:${p ? `${p.progress}${p.completed ? 'c' : ''}` : '-'}`;
       }).join('|') +
       `|r${journal.rankPoints}s${Object.keys(journal.species).length}` +
+      `|u${journal.unlockedBiomes.join(',')}` +
       (debug ? `|t${telemetry.progressed},${telemetry.completed}` : '');
     if (sig === this.signature) return;
     this.signature = sig;
@@ -124,12 +127,15 @@ export class MissionPanel {
     // the same journal state). An empty section renders no header (no forlorn empty
     // "Completed" early game).
     this.list.replaceChildren();
-    // §17.1 — the "Reach new lands" carrot: make the set→biome-unlock link legible,
-    // at the top of the scroll body (above the missions). Pure (unlockLines).
-    this.appendUnlockBlock(journal);
+    // §17.1 — the "Reach new lands" carrot, then the missions of lands the player can reach now; the
+    // lines and missions of lands not reached yet sit in ONE fold, then the done pile. Pure splits.
+    const lines = splitUnlockLines(journal);
     const { active, completed } = groupMissions(journal);
-    this.appendSection(PANEL_LABELS.missionsActive, active, journal);
-    this.appendSection(PANEL_LABELS.missionsCompleted, completed, journal);
+    const missions = splitByOpenLand(journal, active);
+    this.appendUnlockBlock(this.list, lines.now, true);
+    this.appendSection(this.list, PANEL_LABELS.missionsActive, missions.now, journal);
+    this.appendMore(lines.later, missions.later, journal);
+    this.appendSection(this.list, PANEL_LABELS.missionsCompleted, completed, journal);
 
     if (debug) {
       const t = telemetry;
@@ -142,16 +148,37 @@ export class MissionPanel {
     }
   }
 
-  /** The "Reach new lands" block (§17.1): one line per gating set that unlocks a
-   *  biome — in-progress shows the goal + "done of total"; an earned one shows a
-   *  quiet ✓; terminal sets (no onward biome) are omitted. No-op if none apply. */
-  private appendUnlockBlock(journal: Journal): void {
-    const lines = unlockLines(journal).filter((l) => l.unlocks !== null);
+  /** The later-lands fold: ONE native <details> (Enter/Space and open-state for free) holding the unlock
+   *  lines and mission rows of lands not reached yet. Draws nothing when both are empty. Its open state
+   *  survives a rebuild, so a catch never snaps it shut under the player's thumb. */
+  private appendMore(lines: readonly UnlockLine[], ids: readonly string[], journal: Journal): void {
+    const n = lines.length + ids.length;
+    if (n === 0) return;
+    const more = document.createElement('details');
+    more.className = 'mission-more';
+    const sum = document.createElement('summary');
+    sum.className = 'mission-section';
+    sum.textContent = PANEL_LABELS.missionsLater(n);
+    more.appendChild(sum);
+    this.appendUnlockBlock(more, lines, false);
+    for (const id of ids) more.appendChild(this.row(id, journal));
+    more.open = this.moreOpen;
+    more.addEventListener('toggle', () => {
+      this.moreOpen = more.open;
+    });
+    this.list.appendChild(more);
+  }
+
+  /** The "Reach new lands" lines (§17.1) into `into`: in-progress shows the goal + "done of total"; an
+   *  earned one shows a quiet ✓. `withHeader` draws the block header (only above a non-empty block). */
+  private appendUnlockBlock(into: HTMLElement, lines: readonly UnlockLine[], withHeader: boolean): void {
     if (lines.length === 0) return;
-    const head = document.createElement('div');
-    head.className = 'mission-section';
-    head.textContent = UNLOCK_COPY.blockHeader;
-    this.list.appendChild(head);
+    if (withHeader) {
+      const head = document.createElement('div');
+      head.className = 'mission-section';
+      head.textContent = UNLOCK_COPY.blockHeader;
+      into.appendChild(head);
+    }
     for (const l of lines) {
       const row = document.createElement('div');
       row.className = `unlock-line${l.alreadyUnlocked ? ' done' : ''}`;
@@ -179,7 +206,7 @@ export class MissionPanel {
           research +
           projectLine;
       }
-      this.list.appendChild(row);
+      into.appendChild(row);
     }
   }
 
@@ -199,13 +226,13 @@ export class MissionPanel {
   }
 
   /** Append a section header + its mission rows. No-op (no header) when empty. */
-  private appendSection(label: string, ids: readonly string[], journal: Journal): void {
+  private appendSection(into: HTMLElement, label: string, ids: readonly string[], journal: Journal): void {
     if (ids.length === 0) return;
     const head = document.createElement('div');
     head.className = 'mission-section';
     head.textContent = label;
-    this.list.appendChild(head);
-    for (const id of ids) this.list.appendChild(this.row(id, journal));
+    into.appendChild(head);
+    for (const id of ids) into.appendChild(this.row(id, journal));
   }
 
   /** One mission row — a species PORTRAIT (catch-target) + the text/progress. */
