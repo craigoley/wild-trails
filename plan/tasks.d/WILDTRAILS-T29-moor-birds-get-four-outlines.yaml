@@ -1,0 +1,130 @@
+- id: WILDTRAILS-T29
+  title: "animals: on the Moor the curlew stands tall on long legs, the grouse sits low, the stonechat cocks its tail and the twite trails its own"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants and the bird builder that draws them lives in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.75
+  files:
+    - src/utils/constants.ts
+    - src/rendering/models/builders.ts
+    - src/rendering/__tests__/moor-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+  design: |
+    Today the Moor, the seventh land in BIOME_ORDER (src/utils/constants.ts), draws its four birds with one shape. The
+    twite, stonechat, red grouse and curlew are all kind 'bird' (buildBird in src/rendering/models/builders.ts): an egg
+    on two stub legs, with a head, a beak, a crest and no tail. The twite (0x7a5a3a, size 0.28) and the stonechat
+    (0xc2542a, size 0.26) are two small brown eggs of nearly one size. They also move alike, because both run the
+    'songbird' budget and neither has a signature (SPECIES_BEHAVIOR). The red grouse (0.40) and the curlew (0.42) are
+    one larger egg, and only the curlew's 1.0 beak sets it apart. None of the four has a crest in life, yet each draws one.
+    1. src/utils/constants.ts, SPECIES_MODEL record type: these optional fields, each with a doc comment. The names are
+       shared with WILDTRAILS-T26 (the Coast) and WILDTRAILS-T28 (the Riverbank), so the three tasks never add two names
+       for one idea. If one of them has merged when this is built, reuse its field as it is and add only what is missing:
+       - `birdLegR?: number`, a multiplier on the bird's stub-leg height (default 1).
+       - `tailCockRad?: number`, the pitch of a bird's tail in radians. 0 points straight back, above 0 cocks it up and
+         below 0 lets it droop. A bird's tail length and width read the existing `tailLengthR` and `tailRadiusR`.
+       - `beakDroopRad?: number`, new here: how far the beak points down from straight ahead, in radians (default 0).
+       Set the four Moor entries to their true outlines and keep each `accent`:
+       - curlew, "one of the largest shorebirds ... a huge sickle bill": long legs (`birdLegR` at least 2.5), its 1.0
+         beak drooped down (`beakDroopRad` about 0.45), a short level tail.
+       - red grouse, "bursting up underfoot" from the heather: short legs (`birdLegR` about 0.5) and a short tail held
+         level, so it sits low and round.
+       - stonechat, "hawking insects from a low perch": a short tail cocked steeply up (`tailCockRad` about 0.6).
+       - twite, "a small upland finch": a longer tail that droops a little (`tailCockRad` about -0.2), longer than the
+         stonechat's.
+       - all four: `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. src/rendering/models/builders.ts, buildBird:
+       - leg height is multiplied by `cfg.birdLegR ?? 1`, and the body and head rise with it, so the model still stands
+         on the ground.
+       - when `tailLengthR` is set, draw a tail through the helper `addBirdTail(...)`: a thin flat tapered shape in the
+         body colour, fixed at the rear of the body (-z) and pitched by `tailCockRad`. If WILDTRAILS-T28 or T26 has
+         merged and buildBird already draws a tail, reuse that helper (renamed `addBirdTail` if it has another name).
+       - the beak is pitched down by `cfg.beakDroopRad ?? 0` about its base at the head.
+       - the crest is drawn only when `crestHeightR` is not 0.
+       - a bird with none of these settings and a crest above 0 builds the same meshes in the same places as today.
+       - use the existing add() and flatMat() helpers, take every dimension from constants (no magic numbers, as the
+         file header asks), keep every model foot-origin (lowest point at y = 0) and facing +z.
+    3. Gaits, budgets and signatures do not change. Nothing in src/game/ changes. Nothing saved, priced or unlocked
+       changes.
+    4. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/moor-outlines.test.ts builds each model with buildAnimalModel (headless
+    three in Node, as season-contrast.test.ts and cave-outlines.test.ts do). It measures each model with
+    Box3.setFromObject and counts the meshes. The moor, season-contrast and cave-outlines tests stay green unchanged.
+    Pictures: the stored `moor-heather` picture (e2e/visual.spec.ts, at=80,40) shows the Moor, so it may move. Reseed it
+    in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md, and commit
+    only that picture. Put before and after pictures of the Moor in the pull request.
+    INVARIANT plain-bird-kept: a bird with none of the new settings, such as the robin, still builds a body, two legs, a head, a beak and a crest in the same places.
+    INVARIANT foot-origin: every Moor animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Moor mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the four Moor birds keep their size, catch rate, flee speed, detection radius, bait and activity window.
+  acceptance:
+    - claim: "The curlew's legs are at least twice as tall as those of any other Moor bird, and the red grouse's are the shortest of the four."
+      proof: "unit test: WILDTRAILS-T29 the curlew stands tallest and the grouse sits lowest"
+    - claim: "The curlew's beak tip is lower than its beak base."
+      proof: "unit test: WILDTRAILS-T29 the curlew's bill curves down"
+    - claim: "The stonechat's tail tip stands higher than its back, and the twite's tail is longer than the stonechat's and does not point up."
+      proof: "unit test: WILDTRAILS-T29 the stonechat cocks its tail and the twite trails its own"
+    - claim: "None of the four Moor birds has a crest mesh."
+      proof: "unit test: WILDTRAILS-T29 the moor birds have no crest"
+    - claim: "The four Moor birds have four different outlines: for every pair, height to length differs by at least 10 percent or the tail pitch differs by at least 0.3 radians."
+      proof: "unit test: WILDTRAILS-T29 the four moor birds have four different outlines"
+    - claim: "buildBird pitches the beak by the new beak setting."
+      proof: "grep: cfg.beakDroopRad in src/rendering/models/builders.ts"
+    - claim: "buildBird draws the tail through its tail helper."
+      proof: "grep: addBirdTail( in src/rendering/models/builders.ts"
+    - claim: "invariant:plain-bird-kept the robin still builds a body, two legs, a head, a beak and a crest in the same places."
+      proof: "unit test: WILDTRAILS-T29 a bird with no outline settings builds as before"
+      kind: guard
+    - claim: "invariant:foot-origin every Moor animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T29 every moor model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Moor mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T29 every moor animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the four Moor birds keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T29 the moor birds catch as before"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the open heather the tall bird on long legs with a down-curved bill is the curlew. The
+    low round one in the heather is the red grouse. The small bird with its tail cocked up is the stonechat, and the
+    small one with a longer tail trailing behind is the twite. No bird wears a false crest. The player can tell which of
+    the four they are creeping up on before the name appears, and the journal portrait and the target chip show the same
+    shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (the merged
+    list holds WILDTRAILS-T2 to T24, and T1 is in plan/tasks.d). Goal 9 has work left. The Cave is merged (T25), the
+    Coast is filed (T26), and the Riverbank is filed (T27, and T28 in open PR #305). The Moor is the next land in
+    BIOME_ORDER after the Coast (src/utils/constants.ts).
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for twite, stonechat, redgrouse, curlew and
+    Moor finds only mission lists in T18 and T21.
+    Settled by lookup: how is the Moor drawn today? -> four kind 'bird' entries with crests 0.15 to 0.3, no tail and stub
+    legs. The twite (0.28) and the stonechat (0.26) are two small browns of nearly one size, and both run the 'songbird'
+    budget with no signature. The grouse is 0.40 and the curlew 0.42, set apart only by its beakLengthR 1.0 (SPECIES,
+    SPECIES_MODEL and SPECIES_BEHAVIOR in src/utils/constants.ts, buildBird in src/rendering/models/builders.ts).
+    Settled by lookup: are the outlines true? -> yes, by the game's own profiles. The curlew is "one of the largest
+    shorebirds ... a huge sickle bill", the stonechat hawks "from a low perch", the grouse bursts "up underfoot" from the
+    heather, and the twite is "a small upland finch" (SPECIES profiles, src/utils/constants.ts).
+    Settled by lookup: why the Moor before the Highlands? -> the Highlands has only two birds, and they already differ by
+    coat (ptarmigan pale grey 0xb8b4a4, dotterel orange-brown 0xa9763f) and by size (0.36 against 0.30). The Moor has two
+    near-identical small browns and a second pair of one size, so a player gains more here (SPECIES).
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: can a unit test see the shape? -> yes. buildAnimalModel runs in Node with three, as
+    season-contrast.test.ts and cave-outlines.test.ts already show (src/rendering/__tests__/).
+    Settled by lookup: does it move a stored picture? -> possibly `moor-heather` (e2e/visual.spec.ts, at=80,40). The
+    reseed steps are in e2e/README.md.
+    Shapes are made in code (roadmap "Always"): the tail and the beak pitch are primitives and a rotation. No new asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The new fields in constants.ts and the builder that
+    reads them must land together: either file alone does not compile or draws nothing new.
+    Overlap: WILDTRAILS-T26 and T28 edit the same two files, and T27 edits constants.ts, so dispatch serialises them. The
+    field and helper names (birdLegR, tailCockRad, addBirdTail) match theirs, so whichever merges first adds the field
+    and the others reuse it.
