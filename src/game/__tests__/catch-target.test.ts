@@ -1,4 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import css from '../../style.css?raw';
+import { TargetChip } from '../../rendering/TargetChip';
 import {
   signatureSpecies,
   phaseSpecies,
@@ -107,9 +110,267 @@ describe('catchTarget — speciesForResearch (the named challenge’s species, e
   });
 });
 
+/*
+ * WILDTRAILS-T20 — what the player can READ on the chip, not only what the formatter returns. The chip is HTML, so the
+ * frame loop's own calls (main.ts frame: targetForMission and targetWhereWhen into reused scratch, then
+ * targetChip.update) render a real chip here, and its where-line is laid out against the rules src/style.css gives it
+ * on that screen. Text-only zoom scales every font size and no px or vw length. jsdom does no layout, so a line's width
+ * is taken at a fixed width per character: NARROW (half an em) is less than any of the HUD's bold faces, WIDE more.
+ */
+const NARROW = 0.5;
+const WIDE = 0.7;
+interface Viewport {
+  width: number;
+  height: number;
+}
+const DESKTOP: Viewport = { width: 1280, height: 800 };
+const PHONE: Viewport = { width: 390, height: 844 };
+const ZOOMS = [1, 1.5, 2];
+const PHASES: DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
+const BIOME_IDS = Object.keys(BIOMES) as BiomeId[];
+type Decls = Record<string, string>;
+
+/** Does an `@media` prelude hold on `screen`? A width or height test is evaluated; a preference (reduced motion) counts
+ *  as holding, because the line must be readable under either setting. Other at-rules hold. */
+function holds(prelude: string, screen: Viewport): boolean {
+  if (!prelude.startsWith('@media')) return true;
+  return prelude
+    .slice('@media'.length)
+    .split(/\band\b/)
+    .every((part) => {
+      const m = part.match(/\(\s*(min|max)-(width|height)\s*:\s*(\d+(?:\.\d+)?)px\s*\)/);
+      if (!m) return true;
+      const size = screen[m[2] as keyof Viewport];
+      return m[1] === 'min' ? size >= Number(m[3]) : size <= Number(m[3]);
+    });
+}
+
+/** Every declaration for exactly `selector` that applies on `screen`, in sheet order (a later one wins, as in the
+ *  cascade for rules of one selector). */
+function declsFor(sheet: string, selector: string, screen: Viewport): Decls {
+  const src = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
+  const found: Decls = {};
+  const open: string[] = [];
+  for (let at = 0; at < src.length; ) {
+    const brace = src.indexOf('{', at);
+    const close = src.indexOf('}', at);
+    if (close < 0) break;
+    if (brace < 0 || close < brace) {
+      open.pop(); // the end of an @media or @keyframes block
+      at = close + 1;
+      continue;
+    }
+    const prelude = src.slice(at, brace).trim();
+    if (prelude.startsWith('@')) {
+      open.push(prelude);
+      at = brace + 1;
+      continue;
+    }
+    const end = src.indexOf('}', brace);
+    if (open.every((p) => holds(p, screen)) && prelude.split(',').map((s) => s.trim()).includes(selector)) {
+      for (const decl of src.slice(brace + 1, end).split(';')) {
+        const colon = decl.indexOf(':');
+        if (colon > 0) found[decl.slice(0, colon).trim()] = decl.slice(colon + 1).trim();
+      }
+    }
+    at = end + 1;
+  }
+  return found;
+}
+
+function need(decls: Decls, property: string): string {
+  const value = decls[property];
+  if (value === undefined) throw new Error(`no ${property} for the chip`);
+  return value;
+}
+
+/** The value of a :root custom property, as written. */
+function rootValue(sheet: string, name: string): string {
+  const value = sheet.match(new RegExp(`\\n {2}${name}: ([^;]+);`))?.[1];
+  if (value === undefined) throw new Error(`no :root value for ${name}`);
+  return value;
+}
+
+/** A CSS length (px, vw, a plain number, var() or calc() of those) in px, on a screen `screen` px wide. */
+function length(value: string, sheet: string, screen: number): number {
+  const v = value.trim();
+  const number = v.match(/^(-?\d+(?:\.\d+)?)(px|vw)?$/);
+  if (number) return Number(number[1]) * (number[2] === 'vw' ? screen / 100 : 1);
+  const name = v.match(/^var\((--[a-z-]+)\)$/)?.[1];
+  if (name) return length(rootValue(sheet, name), sheet, screen);
+  const inner = v.match(/^calc\((.*)\)$/)?.[1];
+  if (inner === undefined) throw new Error(`cannot read the length ${value}`);
+  const tokens = inner.match(/var\(--[a-z-]+\)|calc\((?:[^()]|\([^()]*\))*\)|-?\d+(?:\.\d+)?(?:px|vw)?|[+*-]/g) ?? [];
+  if (tokens.join('') !== inner.replace(/\s+/g, '')) throw new Error(`cannot read the length ${value}`);
+  let at = 0;
+  const product = (): number => {
+    let result = length(tokens[at++], sheet, screen);
+    while (tokens[at] === '*') {
+      at++;
+      result *= length(tokens[at++], sheet, screen);
+    }
+    return result;
+  };
+  let sum = product();
+  while (tokens[at] === '+' || tokens[at] === '-') sum += (tokens[at++] === '+' ? 1 : -1) * product();
+  if (at !== tokens.length) throw new Error(`cannot read the length ${value}`);
+  return sum;
+}
+
+/** How the where-line is laid out: the text column's width, the font size, how many lines show (Infinity: all), and
+ *  whether it is held to one line and cut there. */
+interface ChipLayout {
+  width: number;
+  font: number;
+  rows: number;
+  oneLine: boolean;
+  cut: boolean;
+}
+
+const CLIPPING = /^(hidden|clip|auto|scroll)$/;
+const clipsY = (d: Decls): boolean => CLIPPING.test(d['overflow-y'] ?? (d.overflow ?? 'visible').split(/\s+/).pop()!);
+const clipsX = (d: Decls): boolean => CLIPPING.test(d['overflow-x'] ?? (d.overflow ?? 'visible').split(/\s+/)[0]);
+const heightCaps = (d: Decls): string[] =>
+  [d['max-height'], d.height].filter((v): v is string => v !== undefined && v !== 'none' && v !== 'auto');
+const lineClamp = (d: Decls): number => Number(d['-webkit-line-clamp'] ?? d['line-clamp']);
+
+function chipLayout(sheet: string, screen: Viewport, zoom: number): ChipLayout {
+  const px = (value: string): number => length(value.trim().split(/\s+/)[0], sheet, screen.width);
+  const chip = declsFor(sheet, '.hud-target', screen);
+  const [padTop, padRight = padTop, , padLeft = padRight] = need(chip, 'padding')
+    .split(/\s+/)
+    .map((v) => px(v));
+  const thumb = px(need(declsFor(sheet, '.hud-target .species-thumb', screen), 'width'));
+  // The chip is border-box, so its max-width holds the border, the padding, the thumb and the gap besides the text.
+  const cap = length(need(chip, 'max-width'), sheet, screen.width);
+  const width = cap - 2 * px(need(chip, 'border')) - padLeft - padRight - thumb - px(need(chip, 'gap'));
+  const where = declsFor(sheet, '.hud-target-where', screen);
+  const font = px(need(where, 'font-size')) * zoom;
+  const lh = where['line-height'];
+  const lineHeight =
+    lh === undefined || lh === 'normal' ? 1.2 * font : lh.endsWith('px') ? px(lh) * zoom : Number(lh) * font;
+  let rows = Infinity;
+  if (clipsY(where)) {
+    if (lineClamp(where) > 0) rows = Math.min(rows, lineClamp(where));
+    for (const cap of heightCaps(where)) {
+      const capPx = cap.endsWith('em') && !cap.endsWith('rem') ? parseFloat(cap) * font : px(cap);
+      rows = Math.min(rows, Math.floor(capPx / lineHeight));
+    }
+  }
+  // The text column and the chip hold the line too. If either cuts at a height, the line counts as cut (the test then
+  // names it) rather than guessing how much of that box the name and the count take.
+  for (const box of ['.hud-target-text', '.hud-target']) {
+    const d = declsFor(sheet, box, screen);
+    if (clipsY(d) && (heightCaps(d).length > 0 || lineClamp(d) > 0)) rows = 0;
+  }
+  const oneLine = /nowrap|^pre$/.test(where['white-space'] ?? '');
+  const cut = clipsX(where) || where['text-overflow'] === 'ellipsis';
+  return { width, font, rows, oneLine, cut };
+}
+
+/** Greedy word wrap at `fit` characters a line; a word longer than a line breaks (overflow-wrap: anywhere). Each line
+ *  is given by the offset in `text` where it ends. */
+function wrap(text: string, fit: number): number[] {
+  const ends: number[] = [];
+  let lineStart = -1; // -1 while the line is empty
+  let lineEnd = 0;
+  for (const word of text.matchAll(/\S+/g)) {
+    let start = word.index ?? 0;
+    const end = start + word[0].length;
+    if (lineStart >= 0 && end - lineStart <= fit) {
+      lineEnd = end;
+      continue;
+    }
+    if (lineStart >= 0) ends.push(lineEnd);
+    while (end - start > fit) {
+      ends.push(start + fit);
+      start += fit;
+    }
+    lineStart = start;
+    lineEnd = end;
+  }
+  if (lineStart >= 0) ends.push(lineEnd);
+  return ends;
+}
+
+/** How many lines `text` takes in the chip's where-line at `perEm` em a character, and the part a player can read. */
+function readable(text: string, layout: ChipLayout, perEm: number): { lines: number; shown: string } {
+  const fit = Math.max(1, Math.floor(layout.width / (layout.font * perEm)));
+  if (layout.oneLine) return { lines: 1, shown: layout.cut && text.length > fit ? text.slice(0, fit - 1) : text };
+  const ends = wrap(text, fit);
+  const rows = layout.rows;
+  return { lines: ends.length, shown: rows >= ends.length ? text : rows <= 0 ? '' : text.slice(0, ends[rows - 1]) };
+}
+
+const frameJournal = createJournal();
+const frameTarget: CatchTarget = { species: 'fieldmouse', progress: 0, count: 0 };
+const frameWhereWhen: TargetWhereWhen = { where: null, when: null };
+
+/** One frame of main.ts's loop for a tracked mission: targetForMission and targetWhereWhen into reused scratch, then
+ *  targetChip.update. Returns what targetWhereWhen handed the chip. */
+function renderFrame(chip: TargetChip, missionId: string, biome: BiomeId, phase: DayPhase): TargetWhereWhen | null {
+  const target = targetForMission(missionId, frameJournal, frameTarget);
+  const ww = targetWhereWhen(missionId, biome, phase, frameWhereWhen);
+  chip.update(target, null, false, ww);
+  return ww;
+}
+
+/** A fresh chip in an empty page, and its button. */
+function mountChip(): { chip: TargetChip; el: HTMLElement } {
+  document.body.innerHTML = '';
+  const chip = new TargetChip(document.body);
+  return { chip, el: document.querySelector('.hud-target') as HTMLElement };
+}
+
+/** The two-line clamp the review found on `.hud-target-where` (src/style.css:1902 at the reviewed head). It is laid
+ *  over the shipped sheet only to show that this measure sees what such a clamp hides. */
+const REVIEWED_CLAMP =
+  '\n.hud-target-where {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n}\n';
+
+/** The review's case: the player tracks The Hunter Wakes (research: the lion, at night) on a frame that is not night,
+ *  outside the Savanna, on a wide screen at 150% text-only zoom. The chip must show the whole "African Savanna · out
+ *  at night" line, the time included. */
+function expectLionHintReadable(): void {
+  const mission = 'savanna-hunt';
+  expect(MISSIONS[mission].title).toBe('The Hunter Wakes');
+  expect(MISSIONS[mission].requirement).toMatchObject({ kind: 'research', species: 'lion', phase: 'night' });
+  const full = BIOMES.savanna.displayName + TARGET_CHIP.separator + TARGET_CHIP.when.night;
+  expect(full).toBe('African Savanna · out at night');
+  const wide = chipLayout(css, DESKTOP, 1.5);
+  const clamped = chipLayout(css + REVIEWED_CLAMP, DESKTOP, 1.5);
+  const { chip, el } = mountChip();
+  let frames = 0;
+  for (const biome of BIOME_IDS) {
+    if (biome === 'savanna') continue;
+    for (const phase of PHASES) {
+      if (phase === 'night') continue;
+      renderFrame(chip, mission, biome, phase);
+      const at = `The Hunter Wakes in ${biome} at ${phase}, 1280px wide, 150% text`;
+      const line = el.querySelector('.hud-target-where')?.textContent ?? '';
+      expect(line, at).toBe(full);
+      expect(el.getAttribute('aria-label'), at).toContain(full);
+      // Even at the narrowest letters the line takes three lines of the wide chip's text column...
+      expect(readable(line, wide, NARROW).lines, at).toBeGreaterThan(2);
+      // ...and all of them show, at the narrowest and the widest letters.
+      for (const perEm of [NARROW, WIDE]) expect(readable(line, wide, perEm).shown, `${at}, ${perEm} em`).toBe(full);
+      // The reviewed head's two-line clamp would cut "out at night" off; this measure sees that.
+      expect(readable(line, clamped, NARROW).shown, at).not.toContain(TARGET_CHIP.when.night);
+      frames++;
+    }
+  }
+  expect(frames).toBeGreaterThan(0);
+  document.body.innerHTML = '';
+}
+
+/** Every layout the line must fit: a phone and a wide screen, at 100%, 150% and 200% text. */
+function everyLayout(): { at: string; layout: ChipLayout }[] {
+  return [DESKTOP, PHONE].flatMap((screen) =>
+    ZOOMS.map((zoom) => ({ at: `${screen.width}px wide, ${zoom * 100}% text`, layout: chipLayout(css, screen, zoom) })),
+  );
+}
+
 describe('WILDTRAILS-T20 where and when on the chip', () => {
   const fresh = (): TargetWhereWhen => ({ where: null, when: null });
-  const PHASES: DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
   const find = (pick: (r: (typeof MISSIONS)[string]['requirement']) => boolean): string => {
     const id = MISSION_ORDER.find((m) => pick(MISSIONS[m].requirement));
     if (!id) throw new Error('no mission of that shape');
@@ -144,6 +405,33 @@ describe('WILDTRAILS-T20 where and when on the chip', () => {
     expect(whereWhenLine(targetWhereWhen(id, elsewhere, 'day', fresh()))).toBe(
       BIOMES[home].displayName + TARGET_CHIP.separator + TARGET_CHIP.when.night,
     );
+
+    // What the player reads: the review's Lion chip at 150% text on a wide screen shows the whole line...
+    expectLionHintReadable();
+    // ...and so does every mission's target that is not out now, in every land and phase, on a phone and a wide
+    // screen at 100%, 150% and 200% text: the chip's line ends with the time, and none of it is cut off.
+    const layouts = everyLayout();
+    const { chip, el } = mountChip();
+    let frames = 0;
+    for (const mid of MISSION_ORDER) {
+      for (const biome of BIOME_IDS) {
+        for (const phase of PHASES) {
+          const ww = renderFrame(chip, mid, biome, phase);
+          if (!ww?.when) continue;
+          const line = el.querySelector('.hud-target-where')?.textContent ?? '';
+          expect(line, `${mid} in ${biome} at ${phase}`).toBe(whereWhenLine(ww));
+          expect(line.endsWith(TARGET_CHIP.when[ww.when]), `${mid} in ${biome} at ${phase}`).toBe(true);
+          for (const { at, layout } of layouts) {
+            for (const perEm of [NARROW, WIDE]) {
+              expect(readable(line, layout, perEm).shown, `${mid} in ${biome} at ${phase}, ${at}`).toBe(line);
+            }
+          }
+          frames++;
+        }
+      }
+    }
+    expect(frames).toBeGreaterThan(0);
+    document.body.innerHTML = '';
   });
 
   it('WILDTRAILS-T20 a target here and out now adds no line', () => {
@@ -179,6 +467,37 @@ describe('WILDTRAILS-T20 where and when on the chip', () => {
     const rsp = (MISSIONS[rid].requirement as { species: SpeciesId }).species;
     expect(targetWhereWhen(rid, SPECIES[rsp].biome, 'day', fresh())!.when).toBe('night'); // the condition's time
     expect(targetWhereWhen(rid, SPECIES[rsp].biome, 'night', fresh())!.when).toBeNull();
+    // What the player reads: The Hunter Wakes (the lion, at night) on a non-night frame outside the Savanna, at 150%
+    // text on a wide screen, shows its whole condition on the chip...
+    expectLionHintReadable();
+    // ...and so does every research challenge with a time condition, in every land, on every frame not at that time,
+    // on a phone and a wide screen at 100%, 150% and 200% text.
+    const layouts = everyLayout();
+    const { chip, el } = mountChip();
+    const timed: string[] = [];
+    for (const mid of MISSION_ORDER) {
+      const req = MISSIONS[mid].requirement;
+      if (req.kind !== 'research' || req.phase === undefined) continue;
+      const time: DayPhase = req.phase;
+      timed.push(mid);
+      for (const biome of BIOME_IDS) {
+        for (const phase of PHASES) {
+          if (phase === time) continue;
+          const ww = renderFrame(chip, mid, biome, phase)!;
+          expect(ww.when, `${mid} in ${biome} at ${phase}`).toBe(time);
+          const line = el.querySelector('.hud-target-where')?.textContent ?? '';
+          expect(line.endsWith(TARGET_CHIP.when[time]), `${mid} in ${biome} at ${phase}`).toBe(true);
+          expect(el.getAttribute('aria-label'), `${mid} in ${biome} at ${phase}`).toContain(line);
+          for (const { at, layout } of layouts) {
+            for (const perEm of [NARROW, WIDE]) {
+              expect(readable(line, layout, perEm).shown, `${mid} in ${biome} at ${phase}, ${at}`).toBe(line);
+            }
+          }
+        }
+      }
+    }
+    expect(timed).toContain('savanna-hunt');
+    document.body.innerHTML = '';
     // a cave animal is never said to be out later
     // (no shipped mission names a cave animal yet, so a temporary entry stands in; the rule reads MISSIONS live)
     const caveSpecies = SPECIES_ORDER.filter((s) => SPECIES[s].biome === 'cave');
