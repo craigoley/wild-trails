@@ -3,12 +3,15 @@ import {
   currentRank,
   evaluateCatch,
   isBiomeSetComplete,
+  isGameComplete,
+  missionSetBiomes,
   rankPointsTotal,
   type CatchEvent,
 } from '../Missions';
 import { unlockBiome, isUnlocked, clampToUnlocked, createWorld } from '../World';
 import { createJournal } from '../../state/Journal';
-import { MISSIONS, BIOMES } from '../../utils/constants';
+import { MISSIONS, MISSION_ORDER, BIOMES } from '../../utils/constants';
+import { defaultTrackedMission } from '../trackedTarget';
 import type { Vec2 } from '../../utils/math';
 
 /** A meadow catch at a given phase. */
@@ -160,5 +163,83 @@ describe('Missions — telemetry deltas', () => {
     expect(p1.completed).toEqual([]); // count is 2, not done yet
     const p2 = evaluateCatch(j, ev('dusk'));
     expect(p2.completed).toContain('meadow-dusk');
+  });
+});
+
+describe('Missions — WILDTRAILS-T18 the late lands each teach by doing', () => {
+  const NEW_IDS = ['pineforest-capercaillie', 'cave-eel', 'alpine-snowbunting'] as const;
+  const catchOf = (species: CatchEvent['species'], biome: CatchEvent['biome'], bait: CatchEvent['bait']): CatchEvent => ({
+    species,
+    biome,
+    phase: 'day',
+    bait,
+  });
+
+  it('WILDTRAILS-T18 the pine forest mission needs a capercaillie over greens bait', () => {
+    const j = createJournal();
+    evaluateCatch(j, catchOf('capercaillie', 'pineforest', null));
+    evaluateCatch(j, catchOf('capercaillie', 'pineforest', 'seeds'));
+    expect(j.missions['pineforest-capercaillie'].completed).toBe(false);
+    const r = evaluateCatch(j, catchOf('capercaillie', 'pineforest', 'greens'));
+    expect(j.missions['pineforest-capercaillie'].completed).toBe(true);
+    expect(r.completed).toContain('pineforest-capercaillie');
+    expect(r.pointsAwarded).toBe(25);
+    expect(r.creditsAwarded).toBe(0);
+  });
+
+  it('WILDTRAILS-T18 the cave mission is met by catching the eel', () => {
+    const j = createJournal();
+    evaluateCatch(j, catchOf('pipistrelle', 'cave', null));
+    expect(j.missions['cave-eel'].completed).toBe(false);
+    const r = evaluateCatch(j, catchOf('eel', 'cave', null));
+    expect(j.missions['cave-eel'].completed).toBe(true);
+    expect(r.completed).toContain('cave-eel');
+    expect(r.pointsAwarded).toBe(25);
+  });
+
+  it('WILDTRAILS-T18 the alpine mission needs a snow bunting over seed bait', () => {
+    const j = createJournal();
+    evaluateCatch(j, catchOf('snowbunting', 'alpine', null));
+    evaluateCatch(j, catchOf('snowbunting', 'alpine', 'greens'));
+    expect(j.missions['alpine-snowbunting'].completed).toBe(false);
+    const r = evaluateCatch(j, catchOf('snowbunting', 'alpine', 'seeds'));
+    expect(j.missions['alpine-snowbunting'].completed).toBe(true);
+    expect(r.completed).toContain('alpine-snowbunting');
+    expect(r.pointsAwarded).toBe(25);
+  });
+
+  it('WILDTRAILS-T18 the pine forest, the cave and the alpine each have one mission', () => {
+    const byBiome = (biome: string) => MISSION_ORDER.filter((id) => MISSIONS[id].biome === biome);
+    expect(byBiome('pineforest')).toEqual(['pineforest-capercaillie']);
+    expect(byBiome('cave')).toEqual(['cave-eel']);
+    expect(byBiome('alpine')).toEqual(['alpine-snowbunting']);
+    for (const id of NEW_IDS) expect(MISSIONS[id].standalone).toBe(true);
+  });
+
+  it('WILDTRAILS-T18 the land missions open and block nothing', () => {
+    const j = createJournal();
+    const before = [...j.unlockedBiomes];
+    const setBiomes = missionSetBiomes();
+    for (const b of ['pineforest', 'cave', 'alpine'] as const) expect(setBiomes).not.toContain(b);
+    evaluateCatch(j, catchOf('capercaillie', 'pineforest', 'greens'));
+    evaluateCatch(j, catchOf('eel', 'cave', null));
+    const last = evaluateCatch(j, catchOf('snowbunting', 'alpine', 'seeds'));
+    for (const id of NEW_IDS) expect(j.missions[id].completed).toBe(true);
+    expect(last.unlocked).toEqual([]);
+    expect(j.unlockedBiomes).toEqual(before);
+    expect(missionSetBiomes()).toEqual(setBiomes);
+    expect(isGameComplete(j)).toBe(false);
+  });
+
+  it('WILDTRAILS-T18 the play-screen chip never tracks a land mission', () => {
+    const j = createJournal();
+    for (const biome of ['pineforest', 'cave', 'alpine'] as const) {
+      expect(NEW_IDS as readonly (string | null)[]).not.toContain(defaultTrackedMission(j, biome));
+    }
+    // Even with every progression mission done, the chip falls to null rather than a land mission.
+    for (const id of MISSION_ORDER) if (!MISSIONS[id].standalone) j.missions[id] = { progress: MISSIONS[id].requirement.count, completed: true };
+    for (const biome of ['pineforest', 'cave', 'alpine'] as const) {
+      expect(NEW_IDS as readonly (string | null)[]).not.toContain(defaultTrackedMission(j, biome));
+    }
   });
 });
