@@ -1,0 +1,90 @@
+- id: WILDTRAILS-T26
+  title: "animals: the Coast's four birds get four outlines, a goose's neck, a gull's long wings, a low turnstone and a small linnet"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants and are drawn by the builder; one outline test needs both files (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/utils/constants.ts
+    - src/rendering/models/builders.ts
+    - src/rendering/__tests__/season-contrast.test.ts
+    - e2e/visual.spec.ts-snapshots/coast-shore-visual-linux.png
+  design: |
+    Today every bird in the game is the same shape: buildBird (src/rendering/models/builders.ts) draws an egg body, two
+    stub legs, a head, a beak and a crest, and SPECIES_MODEL can only change the beak and crest length. On the Coast the
+    linnet (brown 0x9a5a4a, size 0.30) and the turnstone (orange-brown 0xb5733f, size 0.28) are the same brown egg of the
+    same size, and the brent goose (0.42) and the herring gull (0.40) are that egg again, one dark and one pale. A phone
+    player cannot tell which bird is which before the name appears, and the journal portrait (thumbnailRenderer.ts uses
+    the same builder) shows the same shape four times.
+    1. SPECIES_MODEL gains three OPTIONAL bird settings, ratios of size like the others: `neckLengthR` (a neck between
+       body and head, the head raised and moved forward), `wingLengthR` (two folded wings along the flanks, in the
+       accent colour, whose tips reach back past the body) and `birdLegR` (a multiplier on the stub-leg height, default 1).
+       The existing `tailLengthR` is read by buildBird too: when set, a short flat tail behind the body. When none is set,
+       buildBird draws exactly what it draws today: the same six meshes at the same places.
+    2. The four Coast birds use them, true to their own SPECIES profile text:
+       - brent goose, "a small, dark winter goose": a neck, a longer level body, size 0.42 -> 0.50.
+       - herring gull, "a big, bold gull": long folded wings whose tips cross past the tail, size 0.40 -> 0.50.
+       - turnstone, "a stout tideline shorebird": short legs (birdLegR about 0.6), a low level body, size stays 0.28.
+       - linnet, "a small finch": the smallest of the four, size 0.30 -> 0.22, upright, with a short notched tail.
+       Colours, beaks and crests do not change. `size` is read only by the model builders (grep `.size` outside tests:
+       src/rendering/models/builders.ts only), so no catch, flee or detection number moves.
+    3. Put the outline rule where a unit test can read it without a canvas: build each model with buildAnimalModel and
+       measure it with three's Box3, as src/rendering/__tests__/season-contrast.test.ts already builds animal models in
+       Vitest. The new tests go in a new describe block in that existing file, which already imports buildAnimalModel
+       and SPECIES, so no new test module is added.
+       The builder reads the settings as `cfg.neckLengthR` and `cfg.wingLengthR`, as it reads `cfg.beakLengthR` today.
+    4. If WILDTRAILS-T25 (the Cave's bats get wings) has merged before this is built and already gave buildBird a wing
+       setting, reuse that setting for the gull instead of adding a second one. Do not wait for it.
+    The coast-shore nightly picture may show one of these birds. If it moves, reseed it in the pinned container as
+    e2e/README.md says ("Seeding / updating the visual baselines") and commit only that picture; no other picture may
+    change, because every other bird keeps its six meshes.
+    INVARIANT other-birds-unchanged: a bird with none of the new settings (every bird outside the Coast) builds the same meshes at the same places as before.
+    INVARIANT size-is-only-drawn: the four Coast birds keep their catch rate, flee speed, detection radius and bait.
+  acceptance:
+    - claim: "The four Coast birds have four different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least a quarter."
+      proof: "unit test: WILDTRAILS-T26 the four Coast birds have four different outlines"
+    - claim: "The linnet is drawn smallest of the Coast birds, and the brent goose and the herring gull are each drawn at least half again as long as the linnet."
+      proof: "unit test: WILDTRAILS-T26 the Coast birds are sized as their own profiles say"
+    - claim: "The brent goose's head stands on a neck above its body, and the herring gull's folded wingtips reach behind its body."
+      proof: "unit test: WILDTRAILS-T26 the goose has a neck and the gull's wings reach past its tail"
+    - claim: "The bird builder draws the new neck setting."
+      proof: "grep: cfg\\.neckLengthR in src/rendering/models/builders.ts"
+    - claim: "The Coast birds' model settings set a value for the new wing setting."
+      proof: "grep: wingLengthR: in src/utils/constants.ts"
+    - claim: "invariant:other-birds-unchanged a bird with none of the new settings, such as the robin, builds the same six meshes with the same bounding box as before."
+      proof: "unit test: WILDTRAILS-T26 a bird with no outline settings builds as before"
+      kind: guard
+    - claim: "invariant:size-is-only-drawn the four Coast birds keep their catch rate, flee speed, detection radius and bait."
+      proof: "unit test: WILDTRAILS-T26 the Coast birds catch as before"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the Coast a dark bird with a raised neck is the goose, a big pale bird with long crossed
+    wings is the gull, a low stocky bird near the tideline is the turnstone and the little upright one is the linnet. The
+    journal portraits show the same four shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1 to 8 are merged or in open PRs
+    (WILDTRAILS-T1..T24; T23 is open PR #301); goal 9 has only WILDTRAILS-T25 (open plan PR #299), which is the Cave.
+    Settled by lookup: is this already filed? -> no; no shard in plan/tasks.d/ touches buildBird or the Coast birds, and
+    the only goal 9 task in flight is the Cave's bats and eel (PR #299, WILDTRAILS-T25).
+    Settled by lookup: why the Coast first? -> it is the earliest land in BIOME_ORDER whose animals share one shape at one
+    size: four 'bird' models, linnet 0.30 and turnstone 0.28 both brown, goose 0.42 and gull 0.40 (SPECIES and
+    SPECIES_MODEL, src/utils/constants.ts). The Riverbank birds differ already by the dipper's bob, the wagtail's wag
+    (SPECIES_ETHOGRAM signature) and the kingfisher's 0.9 beak.
+    Settled by lookup: does a bird have a neck, wings or a tail today? -> no; buildBird draws body, two legs, head, beak
+    and crest only (src/rendering/models/builders.ts).
+    Settled by lookup: does `size` change catching? -> no; outside tests only the model builders read `.size`.
+    Settled by lookup: can a unit test measure a model? -> yes; season-contrast.test.ts builds every animal model with
+    three in Vitest (src/rendering/__tests__/).
+    Settled by lookup: does it touch "Not now"? -> no; prices, unlocks and the saved journal do not change
+    (plan/roadmap.md).
+    Span (Rule 19): one task at risk high with band_meaning span, because the outline test needs the settings in
+    constants and the builder that draws them; neither file alone can pass it.
+    Overlap: shares src/utils/constants.ts with WILDTRAILS-T27 (different entries: SPECIES_MODEL and the Coast SPECIES
+    versus the Riverbank SPECIES), so the two serialise but rebase cleanly.
