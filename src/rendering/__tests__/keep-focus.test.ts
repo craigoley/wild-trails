@@ -62,5 +62,15 @@ describe('WILDTRAILS-T12 keepFocus in the shop', () => {
     expect(bait.counts[baitIds[1]]).toBe(1);
     expect(buttons()[1]).not.toBe(before[1]); // drawn again
     expect(document.activeElement).toBe(outside); // the focus did not move into the list
+
+    // A tap on one row while the keys have the focus on another row must not hand the focus to that other row.
+    const rows = buttons();
+    rows[0].focus();
+    expect(document.activeElement).toBe(rows[0]);
+    const count = bait.counts[baitIds[2]];
+    rows[2].dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+    expect(bait.counts[baitIds[2]]).toBe(count + 1);
+    expect(buttons()[0]).not.toBe(rows[0]); // drawn again, the focused button is gone
+    expect(buttons()).not.toContain(document.activeElement); // the focus was not moved onto a new button
   });
 });
