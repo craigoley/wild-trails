@@ -822,7 +822,8 @@ body.find-card-open .hud-bait-notice {
   display: grid;
   gap: 10px;
 }
-.mission-more > summary {
+.mission-more > summary,
+.research-completed > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -833,15 +834,18 @@ body.find-card-open .hud-bait-notice {
   cursor: pointer;
   list-style: none;
 }
-.mission-more > summary::-webkit-details-marker {
+.mission-more > summary::-webkit-details-marker,
+.research-completed > summary::-webkit-details-marker {
   display: none;
 }
-.mission-more > summary::before {
+.mission-more > summary::before,
+.research-completed > summary::before {
   content: '▸';
   display: inline-block;
   transition: transform 0.15s ease;
 }
-.mission-more[open] > summary::before {
+.mission-more[open] > summary::before,
+.research-completed[open] > summary::before {
   transform: rotate(90deg);
 }
 /* §17.1 "Reach new lands" carrot lines — the set→biome-unlock relationship, inside
