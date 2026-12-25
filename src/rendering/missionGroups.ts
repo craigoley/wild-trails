@@ -5,8 +5,9 @@
  * completed-state, preserving MISSION_ORDER. No game logic, no state mutation.
  */
 
-import { MISSION_ORDER } from '../utils/constants';
+import { BIOMES, MISSIONS, MISSION_ORDER, type BiomeId } from '../utils/constants';
 import type { Journal } from '../state/Journal';
+import { unlockLines, type UnlockLine } from './unlockLines';
 
 export interface MissionGroups {
   /** Incomplete missions, in MISSION_ORDER — "what you can do now". */
@@ -27,4 +28,47 @@ export function groupMissions(journal: Journal): MissionGroups {
     else active.push(id);
   }
   return { active, completed };
+}
+
+/** Is a land open to the player — the Meadow from the start, any other once the journal holds its unlock. */
+export function isLandOpen(journal: Journal, biome: BiomeId): boolean {
+  return BIOMES[biome].unlocked || journal.unlockedBiomes.includes(biome);
+}
+
+/** Split mission ids by whether their land is open: `now` is what the player can do where they can
+ *  already go, `later` is the missions of lands not reached yet. Keeps the order of `ids`; every id
+ *  lands in exactly one part. */
+export function splitByOpenLand(
+  journal: Journal,
+  ids: readonly string[],
+): { now: string[]; later: string[] } {
+  const now: string[] = [];
+  const later: string[] = [];
+  for (const id of ids) {
+    if (isLandOpen(journal, MISSIONS[id].biome)) now.push(id);
+    else later.push(id);
+  }
+  return { now, later };
+}
+
+/** Split the unlock lines that lead onward (`unlocks !== null`) into the next steps (`now`: the set's land
+ *  is open and the onward land is not reached yet) and the rest (`later`: paths already walked, and sets
+ *  of lands not yet reached). Keeps the order of unlockLines; every line lands in exactly one part. */
+export function nextStepLines(
+  lines: readonly UnlockLine[],
+  journal: Journal,
+): { now: UnlockLine[]; later: UnlockLine[] } {
+  const now: UnlockLine[] = [];
+  const later: UnlockLine[] = [];
+  for (const l of lines) {
+    if (l.unlocks === null) continue;
+    if (isLandOpen(journal, l.setBiome) && !l.alreadyUnlocked) now.push(l);
+    else later.push(l);
+  }
+  return { now, later };
+}
+
+/** The onward unlock lines of a journal, split into next steps and later — the panel's one call. */
+export function splitUnlockLines(journal: Journal): { now: UnlockLine[]; later: UnlockLine[] } {
+  return nextStepLines(unlockLines(journal), journal);
 }

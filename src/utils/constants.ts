@@ -699,6 +699,8 @@ export const PANEL_LABELS = {
   /** Mission section headers. */
   missionsActive: 'Active',
   missionsCompleted: 'Completed',
+  /** The fold of missions and unlock steps in lands not reached yet — `n` rows inside. */
+  missionsLater: (n: number): string => `Later lands · ${n}`,
   /** Appended to a still-locked biome's Journal header ("Highlands — 0 of 3 · locked"). */
   lockedSuffix: ' · locked',
   // §4.3 — the CENSUS REFRAME (the journal as a naturalist's record-that-matters, not a

@@ -817,6 +817,33 @@ body.find-card-open .hud-bait-notice {
 .mission-section:first-child {
   margin-top: 0;
 }
+/* The fold of later lands: the summary is a tap target (>= 44px) with the look of a section header. */
+.mission-more {
+  display: grid;
+  gap: 10px;
+}
+.mission-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-top: 0;
+  padding-bottom: 0;
+  cursor: pointer;
+  list-style: none;
+}
+.mission-more > summary::-webkit-details-marker {
+  display: none;
+}
+.mission-more > summary::before {
+  content: '▸';
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.mission-more[open] > summary::before {
+  transform: rotate(90deg);
+}
 /* §17.1 "Reach new lands" carrot lines — the set→biome-unlock relationship, inside
  * the scroll body (the scroll architecture is untouched). */
 /* P2: a COLUMN — the goal+progress head row, then the research sub-lines stacked
