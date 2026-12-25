@@ -1,0 +1,90 @@
+- id: WILDTRAILS-T20
+  title: "next step: the play-screen chip says which land to go to and when the animal is out"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, its strings, the chip and the frame loop must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/game/catchTarget.ts
+    - src/game/__tests__/catch-target.test.ts
+    - src/utils/constants.ts
+    - src/rendering/TargetChip.ts
+    - src/main.ts
+    - src/style.css
+  design: |
+    Today the play-screen chip (src/rendering/TargetChip.ts) shows only a portrait, the animal's name and "p/c". Where it
+    lives and when it is out are only in the detail sheet, one tap away (src/game/speciesDetail.ts). So a player in the
+    Meadow at midday whose chip says "Badger 0/1" walks around and finds nothing, with no sign that the animal is out at
+    night or in another land.
+    1. Pure rule, in src/game/catchTarget.ts: `targetWhereWhen(missionId, biome, phase, out)` fills a reused
+       `{ where: BiomeId | null; when: DayPhase | null }` object (no per-frame allocation, the same `out`
+       pattern as targetForMission) and returns it, or null for an unknown id. It reads the mission's requirement,
+       never the representative species alone:
+       - catch-species, track-and-catch, research: where = SPECIES[species].biome when it is not `biome`; when = the
+         requirement's `phase` if it has one, else the species' activityWindow, but only when that is not 'any' and
+         isActiveAt(window, phase) is false (src/game/Species.ts).
+       - catch-in-biome: where = req.biome when it is not `biome`; when = null (any animal of that land counts).
+       - catch-in-timephase: where = null (any land counts, Missions.ts); when = req.phase when it is not `phase`.
+       Cave animals are activityWindow 'any', so a cave target never gets a "when".
+    2. Strings in src/utils/constants.ts, next to TARGET_CHIP: a `when` label per DayPhase ("out at dawn", "out by day",
+       "out at dusk", "out at night") and the separator " · ". The land is BIOMES[where].displayName.
+    3. TargetChip.update takes the filled where/when and, when either is set, adds a third line
+       `<span class="hud-target-where">` under the count: "Woodland · out at night", "Wetland" or "out at dusk". The
+       signature that guards the DOM rebuild gains where and when, so the line is rebuilt only when it changes, never
+       per frame. The button's aria-label becomes "<name>, <progress> of <count>, <line if any>. Show target details",
+       so a screen reader hears what the eye sees (roadmap goal 2).
+    4. src/main.ts: the frame loop calls targetWhereWhen(trackedId, game.currentBiome, game.dayPhase, scratch) beside
+       targetForMission and passes it to targetChip.update. Read only: no spawn, catch, mission or save change.
+    5. src/style.css: `.hud-target-where` in the chip's quiet colour, at most two lines, wrapping within the chip's
+       existing max width (--hud-target-max / --hud-left-clear from WILDTRAILS-T16), never an ellipsis that would cut
+       the time off.
+    Tests go into the existing src/game/__tests__/catch-target.test.ts as a new describe block (no new test module).
+    The chip is HTML, so the 17 stored canvas pictures do not move (e2e/visual.spec.ts captures `#app canvas`).
+    INVARIANT target-unchanged: targetForMission still returns the same species, progress and count for every mission, so the chip names the same animal and count as before.
+  acceptance:
+    - claim: "A target that lives in another land names that land on the chip."
+      proof: "unit test: WILDTRAILS-T20 a target from another land names that land"
+    - claim: "A target that is not out at this time of day says when it is out."
+      proof: "unit test: WILDTRAILS-T20 a target not out now says when it is out"
+    - claim: "A target that lives here and is out now adds no line to the chip."
+      proof: "unit test: WILDTRAILS-T20 a target here and out now adds no line"
+    - claim: "A time-of-day mission names its time and never a land, and a land mission names its land and never a time."
+      proof: "unit test: WILDTRAILS-T20 a time-of-day mission names its time and no land"
+    - claim: "A research challenge with a time condition names that time, and a cave animal is never said to be out later."
+      proof: "unit test: WILDTRAILS-T20 a research time and the cave are read right"
+    - claim: "The frame loop feeds the where-and-when line to the chip."
+      proof: "grep: targetWhereWhen( in src/main.ts"
+    - claim: "invariant:target-unchanged the chip still names the same animal, progress and count for every mission."
+      proof: "unit test: WILDTRAILS-T20 the chip still names the same animal and count for every mission"
+      kind: guard
+  rationale: |
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where. If that animal is not out at this hour, the screen says when it is."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md). Goals 1 to 4 have their work merged
+    (WILDTRAILS-T1 to T17), goal 5 is filed as WILDTRAILS-T18 and goal 6 is open as PR #282 (WILDTRAILS-T19), so goal 7
+    is the earliest decided goal with work left.
+    What the player notices: the chip in the top-left corner now says where to go and when to come back, for example
+    "Badger 0/1 / Woodland · out at night". A player no longer walks a land at noon looking for a night animal from
+    another land; a screen reader reads the same line.
+    Settled by lookup: is this already filed or decided? -> no; no shard in plan/tasks.d/ changes what the chip says
+    (grep "chip" in plan/tasks.d/: only T13 motion, T16 hint clearance and T18's chip-unchanged invariant), and open
+    PR #282 is the journal clue for goal 6.
+    Settled by lookup: does the screen already say where and when without a panel? -> no; TargetChip.update renders the
+    name and "progress/count" only, and habitat and activity live in the detail sheet (src/rendering/TargetChip.ts,
+    src/game/speciesDetail.ts).
+    Settled by lookup: is the representative species right for every mission kind? -> no; a catch-in-timephase mission
+    counts a catch in any land and a catch-in-biome mission any animal of that land (evaluator in src/game/Missions.ts),
+    so the rule reads the requirement, not just speciesForChallenge.
+    Settled by lookup: can a cave animal be "not out"? -> no; every cave species is activityWindow 'any'
+    (src/game/__tests__/cave.test.ts).
+    Settled by lookup: does it move the 17 stored pictures? -> no; e2e/visual.spec.ts screenshots `#app canvas`, and
+    the chip is an HTML button.
+    Settled by lookup: does it touch prices, unlocks or the saved journal? -> no; it reads mission defs, the current
+    biome and the day phase only (roadmap "Not now").
+    Overlap: src/utils/constants.ts is also edited by WILDTRAILS-T18 (MISSIONS and MISSION_ORDER) and perhaps by PR #282;
+    this task only adds strings beside TARGET_CHIP, far from both, so a rebase stays small.
