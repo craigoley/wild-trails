@@ -1,0 +1,117 @@
+- id: WILDTRAILS-T25
+  title: "animals: in the Cave the four bats have wings and ears, the eel is long with no legs, and each looks different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the new shapes need their kinds and dimensions in constants and their builders in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/rendering/models/builders.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/cave-outlines.test.ts
+  design: |
+    Today the Cave's five animals are drawn with shapes made for other animals (SPECIES_MODEL in src/utils/constants.ts):
+    the pipistrelle, Daubenton's bat, the brown long-eared bat and the greater horseshoe bat all use kind 'bird'
+    (buildBird in src/rendering/models/builders.ts): a plump upright egg on two stub legs with a beak and a crest. The
+    "ears" of the long-eared bat are a tall crest. The European eel uses kind 'mouse' (buildQuadruped): a capsule on
+    four legs with ears and a snout. The four bats differ only by a size between 0.22 and 0.30 and four dark browns,
+    so on a phone in the dark Cave a player cannot tell one bat from another, or a bat from a bird, before a name
+    appears. docs/cave-biome-recon.md (line 112) already said "the build can add a winged silhouette"; it was never
+    built.
+    1. src/utils/constants.ts: add 'bat' and 'eel' to ModelKind. Add optional fields to the SPECIES_MODEL record
+       type: `wingSpanR` (wing tip to wing tip, × size), `wingsFolded` (boolean: wings wrapped round the body) and
+       `noseLeafR` (× size). Use the existing `earHeightR`/`earRadiusR` for the bats' ears. Set the four bats to kind
+       'bat' and the eel to kind 'eel', each with values that give its true outline:
+       - pipistrelle: the smallest; wings spread; short rounded ears.
+       - Daubenton's bat: wings spread wider than the pipistrelle's, relative to its body (it skims the pool); short
+         ears.
+       - brown long-eared bat: ears nearly as long as its body (SPECIES.longearedbat.profile says so).
+       - greater horseshoe bat: wings wrapped round the body (`wingsFolded`, "hangs wrapped in its wings" in its
+         profile) and a round nose-leaf disc on the face.
+       - eel: no legs and no ears; a long low body that tapers to the tail.
+       Keep each species' `accent` colour, and keep SPECIES (size, colour, gait, diet, fleesToWater) unchanged.
+       Touch no other entry.
+    2. src/rendering/models/builders.ts: buildAnimalModel dispatches 'bat' to a new buildBat and 'eel' to a new
+       buildEel. Both use the existing add() and flatMat() helpers (so every mesh keeps ENTITY_RENDER_ORDER and an
+       opaque material), take every dimension from ANIMAL_MODEL_BASE and SPECIES_MODEL (no magic numbers, as the
+       file's header asks), are built foot-origin (lowest point at y = 0) and face +z with the head at the front.
+       - buildBat: a small furry body, a head with two upright ear cones, and two thin flat wing membranes
+         (flattened boxes or cones in the accent colour) spread to the sides to `wingSpanR`, or wrapped close round
+         the body when `wingsFolded`. A nose-leaf disc on the face when `noseLeafR` is set. No beak, no crest and
+         no stub legs.
+       - buildEel: a long, low body of a few tapering segments laid along z, a small blunt head at +z with the
+         pale accent along the underside, no legs and no ears.
+    3. Other models do not change: buildBird, buildQuadruped and the other builders keep their code, and every
+       other SPECIES_MODEL entry keeps its kind.
+    4. The gaits do not change: the bats keep the 'bird' gait and the eel keeps 'walk' and fleesToWater
+       (src/game/__tests__/cave.test.ts pins them). Nothing in src/game/ changes. Nothing saved, priced or unlocked
+       changes.
+    5. The journal portrait, the find card and the target chip draw each species through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so the new shapes also show there with no further code.
+    Tests: the new file src/rendering/__tests__/cave-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as ground-layers.test.ts and season-contrast.test.ts do) and measures its bounding box
+    (Box3.setFromObject). The existing cave, season-contrast and ground-layers tests stay green unchanged.
+    Pictures: the stored `cave-dark` picture (e2e/visual.spec.ts, at=80,80) shows the Cave, so it may move. Reseed it
+    in the pinned container as e2e/README.md "Seeding / updating the visual baselines" says. Put before and after
+    pictures of the Cave in the pull request.
+    INVARIANT foot-origin: every Cave animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every animal mesh, the Cave's included, still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT other-shapes-kept: every species outside the Cave still uses the shape kind it uses today.
+  acceptance:
+    - claim: "The four Cave bats have kind 'bat', not 'bird'. The pipistrelle, Daubenton's bat and the long-eared bat, whose wings spread, are each wider than they are long. A bird such as the robin is longer than it is wide."
+      proof: "unit test: WILDTRAILS-T25 every cave bat is built with wings, not as a bird"
+    - claim: "The eel has no leg meshes and is at least four times as long as it is high."
+      proof: "unit test: WILDTRAILS-T25 the eel lies long and low with no legs"
+    - claim: "The brown long-eared bat stands tallest of the four bats, because of its ears. The horseshoe bat, with its wings wrapped, is the narrowest."
+      proof: "unit test: WILDTRAILS-T25 the long-eared and horseshoe bats have their own outlines"
+    - claim: "No two of the five Cave animals have the same proportions: for every pair, width to length or height to length differs by at least 10 percent."
+      proof: "unit test: WILDTRAILS-T25 the five cave animals have five different outlines"
+    - claim: "The model dispatch builds the new bat shape."
+      proof: "grep: buildBat( in src/rendering/models/builders.ts"
+    - claim: "invariant:foot-origin every Cave animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T25 every cave model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every animal mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T25 every animal still draws over the world"
+      kind: guard
+    - claim: "invariant:other-shapes-kept every species outside the Cave still uses the shape kind it uses today."
+      proof: "unit test: WILDTRAILS-T25 animals outside the cave keep their shape kind"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land
+    apart by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: in the Cave, a bat looks like a bat, with wings and ears and no beak. The long-eared bat
+    has its huge ears, and the horseshoe bat hangs wrapped in its wings. The eel is a long dark shape with no legs.
+    Before reading a name, the player can tell which of the five they are creeping up on. The journal portrait and the
+    target chip show the same shapes. The picture is also true now, which goal 3 asks for: a bat has no beak and an
+    eel has no legs.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1 to 7 are merged (WILDTRAILS-T1..T20).
+    Goal 8 is fully filed: T21, T22 and T24 are open PRs #296, #294 and #297, and T23 is queued behind T22. No task
+    takes goal 9.
+    Settled by lookup: is it already filed or decided? -> no; no shard in plan/tasks.d/WILDTRAILS-* touches
+    src/rendering/models/builders.ts or SPECIES_MODEL. docs/cave-biome-recon.md (line 112) left the winged
+    silhouette as a later option ("the build can add a winged silhouette").
+    Settled by lookup: how are the Cave animals drawn today? -> the four bats as kind 'bird', with the long-eared
+    bat's ears faked by crestHeightR 0.7, and the eel as kind 'mouse' with four legs (SPECIES_MODEL in
+    src/utils/constants.ts, buildBird and buildQuadruped in src/rendering/models/builders.ts).
+    Settled by lookup: why the Cave first? -> its five animals use only two shapes, and both are wrong for the
+    animal. The bats differ only by size 0.22 to 0.30 and dark brown tints (SPECIES in src/utils/constants.ts),
+    which is the hardest case to read on a phone in a dark land.
+    Settled by lookup: does it touch the sim or "Not now"? -> no; gait, diet, size and fleesToWater stay
+    (src/game/__tests__/cave.test.ts). src/game/ never imports three, and nothing saved, priced or unlocked changes
+    (plan/roadmap.md).
+    Settled by lookup: can a unit test see the shape? -> yes; buildAnimalModel runs in Node with three, as
+    ground-layers.test.ts and season-contrast.test.ts already do, so bounding boxes and meshes can be measured.
+    Settled by lookup: does it move the stored pictures? -> possibly `cave-dark` (e2e/visual.spec.ts). The reseed
+    steps are in e2e/README.md.
+    Shapes and sounds are made in code (roadmap "Always"): the new builders use primitives only.
+    Span (Rule 19): one task at risk high with band_meaning span, because the new ModelKinds and their dimensions in
+    constants.ts and the builders that read them must land together; either file alone does not compile or draws
+    nothing new.
+    Overlap: no open PR or queued task touches these files. The waders of the Tidal and the Estuary also share one
+    bird shape. That fix would edit the same two files, so it waits for this one.
