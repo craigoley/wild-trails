@@ -31,5 +31,6 @@
       proof: "unit test: WILDTRAILS-T12 a full row passes the focus on"
     - claim: "invariant:touch-unchanged a tap does not move the focus."
       proof: "unit test: WILDTRAILS-T12 a tap leaves the focus alone"
+      kind: guard
   rationale: |
     Roadmap goal 2 (decided): every control works by touch, by key and with a screen reader.
