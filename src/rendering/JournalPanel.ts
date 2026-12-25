@@ -14,6 +14,7 @@
 import type { Journal } from '../state/Journal';
 import { foundCount, isFound } from '../state/Journal';
 import { addOverlayDismiss } from './overlayDismiss';
+import { onPress } from '../utils/press';
 import { groupSpeciesByBiome, missingClue } from './journalGroups';
 import { unlockedResearchLayers } from '../game/Research';
 import { thrivingForBiome, thrivingWord } from '../game/Thriving';
@@ -22,6 +23,7 @@ import {
   CAVE_ACTIVITY_LABEL,
   BAIT_DISPLAY,
   BIOMES,
+  type BiomeId,
   PANEL_LABELS,
   SPECIES,
   SPECIES_INFO,
@@ -38,6 +40,11 @@ export class JournalPanel {
   private signature = '';
   /** Species ids whose "Field notes" fold the player opened — survives the rebuild after a catch. */
   private readonly openCards = new Set<string>();
+  /** The lands the player has open — before any showLand, the Meadow. refresh() applies it on every rebuild,
+   *  so a rebuild never folds a land the player opened. Read only: nothing is saved. */
+  private readonly openLands = new Set<BiomeId>(['meadow']);
+  /** Each land's header and the cards right after it, as last built — what applyLands() folds. */
+  private lands: { biome: BiomeId; head: HTMLButtonElement; cards: HTMLElement[] }[] = [];
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -107,8 +114,11 @@ export class JournalPanel {
     // biome gets a header with its found/total; undiscovered species still render
     // as silhouettes (names never leaked), and locked biomes are marked.
     this.grid.replaceChildren();
+    this.lands = [];
     for (const g of groupSpeciesByBiome(journal)) {
-      const head = document.createElement('div');
+      // A land header is a button: a tap, Enter or Space opens or folds that land (its cards stay in the grid, hidden).
+      const head = document.createElement('button');
+      head.type = 'button';
       head.className = `journal-biome${g.unlocked ? '' : ' locked'}`;
       // §4.3 census reframe — a fully-studied biome reads as COMPREHENSION ("known"), not a perfect
       // score ("5 of 5"): you've come to know the place. The count still pulls while there's a gap;
@@ -127,11 +137,37 @@ export class JournalPanel {
         head.appendChild(word);
       }
       this.grid.appendChild(head);
+      const cards: HTMLElement[] = [];
       for (const id of g.ids) {
-        this.grid.appendChild(
-          isFound(journal, id) ? JournalPanel.card(id, journal, this.openCards) : JournalPanel.silhouette(id, g.unlocked),
-        );
+        const el = isFound(journal, id)
+          ? JournalPanel.card(id, journal, this.openCards)
+          : JournalPanel.silhouette(id, g.unlocked);
+        cards.push(el);
+        this.grid.appendChild(el);
       }
+      onPress(head, () => {
+        if (this.openLands.has(g.biome)) this.openLands.delete(g.biome);
+        else this.openLands.add(g.biome);
+        this.applyLands();
+      });
+      this.lands.push({ biome: g.biome, head, cards });
+    }
+    this.applyLands();
+  }
+
+  /** Open the journal on one land: it becomes the only open land, every other folds to its header line. */
+  showLand(biome: BiomeId): void {
+    this.openLands.clear();
+    this.openLands.add(biome);
+    this.applyLands();
+  }
+
+  /** Apply the open set to the built grid: aria-expanded on each header, `hidden` on a folded land's cards. */
+  private applyLands(): void {
+    for (const land of this.lands) {
+      const open = this.openLands.has(land.biome);
+      land.head.setAttribute('aria-expanded', String(open));
+      for (const el of land.cards) el.hidden = !open;
     }
   }
 
