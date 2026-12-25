@@ -1,0 +1,90 @@
+- id: WILDTRAILS-T23
+  title: "journal: on a phone it opens on the land the player is in, with short cards and the rest one tap away"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the panel, its open call in main, its one label and its style must agree (Rule 19)
+  band_meaning: span
+  priority: 0.85
+  files:
+    - src/rendering/JournalPanel.ts
+    - src/main.ts
+    - src/utils/constants.ts
+    - src/style.css
+    - src/rendering/__tests__/journal-glance.test.ts
+  design: |
+    Today the journal lists all 16 lands, in world order, open, starting at the Meadow, and every found animal is a full
+    field-guide page: the field note, the facts, Behavior, Did you know, In the wild, sometimes Through the year and
+    Research notes, then the catch line (JournalPanel.card(), src/rendering/JournalPanel.ts). With 76 animals
+    (panel-organization.test.ts), a player in the Coast who opens the journal on a phone sees Meadow pages first and
+    must scroll past five lands of long cards to reach the land they are standing in.
+    1. Lands fold. Each land header (`.journal-biome`) becomes a `<button type="button">` that keeps its class, its
+       `locked` class, its text ("Woodland — 2 of 4" or "— known", then the thriving word) and its place as a direct
+       child of `.journal-grid` (panel-organization.test.ts reads `.journal-scroll > .journal-grid > .journal-biome`).
+       It carries `aria-expanded`. The cards of a folded land stay in the grid, right after their header, with the
+       `hidden` attribute, so the panel still holds every land's census. Press the header with onPress
+       (src/utils/press.ts): a tap, Enter or Space opens or folds that land (roadmap goal 2).
+    2. The panel remembers which lands are open in a Set, and refresh() applies it whenever it rebuilds, so a rebuild
+       never folds a land the player opened. Before any showLand call, the Meadow is the open land.
+    3. New method `showLand(biome: BiomeId)`: the open set becomes exactly that land, and the flags are applied.
+       src/main.ts calls `journalPanel.showLand(game.currentBiome)` right after `journalPanel.refresh(journal)` when the
+       journal opens (applyPanelTransitions, the journalToggle branch). Read only: nothing saved changes.
+    4. Short cards. A found card shows the swatch, the name, the facts line (Diet, Habitat, activity) and the catch line
+       ("Caught ×3 · first ..."). The field note and every `card-section` (Behavior, Did you know, In the wild, Through
+       the year, Research notes) move, unchanged and with their classes, into one closed
+       `<details class="card-more"><summary>…</summary>…</details>` at the end of the card body. The summary text is a
+       new `PANEL_LABELS.cardMore` ("More about it") in src/utils/constants.ts. A native details element opens by tap,
+       Enter and Space and tells a screen reader whether it is open, so it needs no handler.
+    5. The missing slot (silhouette(), with WILDTRAILS-T19's clue) does not change.
+    6. src/style.css: `.journal-biome` as a button keeps its look (no button background or border, full width, left
+       aligned, inherited font and colour) and gains a small open/closed marker; `.card-more > summary` reads as a quiet
+       link in the card's colours. Nothing else in the panel changes: width, padding, fonts and colours stay.
+    Put the tests in the new file src/rendering/__tests__/journal-glance.test.ts (jsdom, as journal-clue.test.ts does).
+    The existing richer-card, census-reframe, panel-organization and research-panel tests read textContent and
+    querySelector, which still find text inside a closed details or a hidden card, so they stay green unchanged.
+    The 17 stored pictures capture only `#app canvas` (e2e/visual.spec.ts), so they do not move.
+    INVARIANT every-land-listed: the journal still shows a header for all 16 lands with its tally, folded or open.
+    INVARIANT card-text-kept: a found card still holds its field note, behaviour, "In the wild" sentence and, once earned, its research notes.
+  acceptance:
+    - claim: "Opening the journal in a land shows that land's animals and folds every other land to its header line."
+      proof: "unit test: WILDTRAILS-T23 the journal opens on the player's own land"
+    - claim: "Pressing a folded land's header opens it and its aria-expanded says so, and pressing it again folds it."
+      proof: "unit test: WILDTRAILS-T23 a land header opens and folds its land"
+    - claim: "A found card shows its name, facts and catch line, and keeps the longer text inside a closed More about it."
+      proof: "unit test: WILDTRAILS-T23 a found card is short and the rest is one tap away"
+    - claim: "The game opens the journal on the land the player is standing in."
+      proof: "grep: showLand( in src/main.ts"
+    - claim: "invariant:every-land-listed the journal still shows all 16 land headers with their tally, folded or open."
+      proof: "unit test: WILDTRAILS-T23 every land still has its header and tally"
+      kind: guard
+    - claim: "invariant:card-text-kept a found card still holds its field note, behaviour, In the wild sentence and research notes."
+      proof: "unit test: WILDTRAILS-T23 a found card keeps all of its text"
+      kind: guard
+  rationale: |
+    Roadmap goal 8 (decided), "Panels read at a glance": "On a phone, the journal, the missions and the research each
+    show what the player came for without scrolling, in few words. The rest is one tap away."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on a phone in the Coast, the journal opens with the Coast's animals in view as short cards
+    (name, diet, habitat, hour, catches). The other lands are one line each with their count, and "More about it" opens
+    the full page. They no longer scroll past the Meadow to find the land they are in.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1 to 4 merged (WILDTRAILS-T1..T17);
+    goal 5 is open PR #284 (T18), goal 6 merged (T19), goal 7 open PR #288 (T20); goal 8's missions part is open
+    PR #289 (T21), and its journal and research parts have no task, so goal 8 is next.
+    Settled by lookup: is it already filed? -> no; no shard in plan/tasks.d/WILDTRAILS-* folds the journal or shortens
+    its cards. T19 changed only the missing slot, and T15 only the research card width.
+    Settled by lookup: is the journal long on a phone today? -> yes; refresh() renders all 16 lands open, and card()
+    renders up to seven text blocks per animal for 76 animals (src/rendering/JournalPanel.ts,
+    src/rendering/__tests__/panel-organization.test.ts).
+    Settled by lookup: does the panel know the player's land? -> no; main.ts calls refresh(journal) only, and
+    game.currentBiome is in main.ts (applyPanelTransitions), so main passes it on open.
+    Settled by lookup: do existing tests break? -> no; richer-card, census-reframe, panel-organization and research-panel
+    tests read textContent and querySelector, which include hidden and closed content, and the `.journal-biome`
+    direct-child selector is kept.
+    Settled by lookup: does it move the stored pictures or touch "Not now"? -> no; e2e/visual.spec.ts captures the
+    canvas only, and nothing saved, priced or unlocked changes (plan/roadmap.md).
+    Overlap: src/utils/constants.ts (one PANEL_LABELS entry) and src/style.css (journal rules) are also edited by open
+    PRs #284 and #288 in MISSIONS, TARGET_CHIP and .hud-target-where, far from these lines, so a rebase stays small.
+    WILDTRAILS-T24 (research) edits other files, so the two can be built at once.
