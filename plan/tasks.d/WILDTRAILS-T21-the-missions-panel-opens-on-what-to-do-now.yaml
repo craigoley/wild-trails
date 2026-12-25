@@ -16,6 +16,7 @@
     - src/style.css
     - src/rendering/__tests__/panel-groups.test.ts
     - src/rendering/__tests__/panel-organization.test.ts
+    - "src/input/Controls.ts"
   design: |
     Today a new player who opens the missions panel on a phone sees no mission at all. MissionPanel.refresh
     (src/rendering/MissionPanel.ts) first draws the "Reach new lands" block with one line for EVERY gating set and every
