@@ -35,6 +35,19 @@ describe('Sharpness', () => {
     for (let i = 0; i < 100; i++) expect(t.tick(SHARPNESS.ignoreSec + 0.01)).toBe(1);
   });
 
+  it('WILDTRAILS-T14 a window ends on four seconds of frames, not on a frame count', () => {
+    // 240 Hz, then a 30 fps stretch, then 240 Hz: each four-second window is judged on its own time.
+    const s = new Sharpness();
+    expect(play(s, 1 / 240, 4)).toBe(1);
+    expect(play(s, 1 / 30, 2.2)).toBe(1); // a short slow stretch inside a window of fast frames
+    expect(play(s, 1 / 240, 20)).toBe(1);
+    // A rate beyond the buffer stays bounded and smooth.
+    const t = new Sharpness();
+    expect(play(t, 1 / 2000, 12)).toBe(1);
+    // A slow window is still caught.
+    expect(play(new Sharpness(), 0.03, 4.1)).toBe(0.8);
+  });
+
   it('WILDTRAILS-T14 a smooth device stays at full sharpness', () => {
     const s = new Sharpness();
     expect(play(s, 1 / 60, 120)).toBe(1);

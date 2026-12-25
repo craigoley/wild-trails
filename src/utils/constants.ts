@@ -5955,6 +5955,6 @@ export const SHARPNESS = {
   ignoreSec: 0.25,
   /** The shares of full sharpness, from sharpest to softest. */
   steps: [1, 0.8, 0.65, 0.5],
-  /** Room for the frames of one window. A window also ends when this many frames are in it. */
-  maxFrames: 512,
+  /** Room for the frames of one window (a full four seconds at 1000 frames a second); beyond it the oldest are overwritten. */
+  maxFrames: 4096,
 } as const;

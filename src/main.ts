@@ -323,6 +323,16 @@ if (l2Frozen) {
 }
 // Tracks the body.modal-open flag so the per-frame sync only writes on transitions.
 let modalOpenPrev = false;
+/** Is ANY overlay panel open right now? Read it again after the toggles, not once at the top of the frame. */
+const anyPanelOpen = (): boolean =>
+  journalPanel.isOpen() ||
+  missionPanel.isOpen() ||
+  researchPanel.isOpen() ||
+  baitPanel.isOpen() ||
+  shopPanel.isOpen() ||
+  winScreen.isOpen() ||
+  startScreen.isOpen() ||
+  detailSheet.isOpen();
 // Transient banners for mission completions + biome unlocks (the missing
 // player-facing feedback — the unlock previously fired silently).
 const banner = new Banner(app);
@@ -509,15 +519,7 @@ function frame(nowMs: number): void {
   // Hide the gameplay HUD while ANY overlay panel is open (mobile layering fix) —
   // POLLED so it clears on every close path (✕ / backdrop / Escape / programmatic),
   // each of which ends with the panel reporting isOpen() === false.
-  const modalOpen =
-    journalPanel.isOpen() ||
-    missionPanel.isOpen() ||
-    researchPanel.isOpen() ||
-    baitPanel.isOpen() ||
-    shopPanel.isOpen() ||
-    winScreen.isOpen() ||
-    startScreen.isOpen() ||
-    detailSheet.isOpen();
+  const modalOpen = anyPanelOpen();
   if (modalOpen !== modalOpenPrev) {
     syncModalOpenClass(modalOpen);
     modalOpenPrev = modalOpen;
@@ -603,7 +605,9 @@ function frame(nowMs: number): void {
   scene.updateFollow(game, alpha, dt, l2Frozen);
   // A phone that cannot keep up draws fewer pixels. Not while a panel is open (those frames are not play) and
   // not under ?freeze=1 (the stored pictures need one fixed size).
-  if (!l2Frozen && !modalOpen) scene.setSharpness(sharpness.tick(realDt));
+  // Panel state is read HERE, after the toggles and the shop walk-in above, so the frame that opens a panel
+  // does not tick.
+  if (!l2Frozen && !anyPanelOpen()) scene.setSharpness(sharpness.tick(realDt));
   scene.render();
   hud.update(game);
   // §HUD catch-target (ii) — drive the play-screen chip: resolve the tracked mission (override → default),

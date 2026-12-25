@@ -16,10 +16,13 @@ export class Sharpness {
   /** Take the real time of one frame (seconds). Returns the share of full sharpness to draw at. */
   tick(frameSec: number): number {
     if (this.step < SHARPNESS.steps.length - 1 && frameSec > 0 && frameSec <= SHARPNESS.ignoreSec) {
-      this.frames[this.count++] = frameSec;
+      // The window ends on eligible TIME only, never on a frame count. The buffer is a ring: a rate so high
+      // that a window outgrows it overwrites the oldest frames, so storage stays fixed.
+      this.frames[this.count % this.frames.length] = frameSec;
+      this.count++;
       this.elapsed += frameSec;
-      if (this.elapsed >= SHARPNESS.windowSec || this.count >= this.frames.length) {
-        if (this.median() > SHARPNESS.slowSec) this.step++;
+      if (this.elapsed >= SHARPNESS.windowSec) {
+        if (this.median(Math.min(this.count, this.frames.length)) > SHARPNESS.slowSec) this.step++;
         this.count = 0;
         this.elapsed = 0;
       }
@@ -27,9 +30,9 @@ export class Sharpness {
     return SHARPNESS.steps[this.step];
   }
 
-  private median(): number {
-    const sorted = this.frames.subarray(0, this.count).sort();
-    const mid = this.count >> 1;
-    return this.count % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  private median(n: number): number {
+    const sorted = this.frames.subarray(0, n).sort();
+    const mid = n >> 1;
+    return n % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 }
