@@ -36,6 +36,8 @@ export class JournalPanel {
   private open = false;
   /** Cheap rebuild guard: the content only changes when found/counts change. */
   private signature = '';
+  /** Species ids whose "Field notes" fold the player opened — survives the rebuild after a catch. */
+  private readonly openCards = new Set<string>();
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -127,14 +129,14 @@ export class JournalPanel {
       this.grid.appendChild(head);
       for (const id of g.ids) {
         this.grid.appendChild(
-          isFound(journal, id) ? JournalPanel.card(id, journal) : JournalPanel.silhouette(id, g.unlocked),
+          isFound(journal, id) ? JournalPanel.card(id, journal, this.openCards) : JournalPanel.silhouette(id, g.unlocked),
         );
       }
     }
   }
 
   /** A filled species card. */
-  private static card(id: string, journal: Journal): HTMLDivElement {
+  private static card(id: string, journal: Journal, openCards: Set<string>): HTMLDivElement {
     const def = SPECIES[id as keyof typeof SPECIES];
     const rec = journal.species[id]!;
     const card = document.createElement('div');
@@ -152,14 +154,18 @@ export class JournalPanel {
     // A field-guide PAGE, not a flashcard (§4.1a, P2): the field note SYNTHESIS leads
     // (when + diet + habitat + behaviour -> "look there, then"); the discrete facts
     // stay below as a quiet at-a-glance reference.
+    // Read at a glance: the name, the three facts and the catch line stay in view; the field note
+    // and every section below sit in ONE closed <details> ("Field notes") — one tap away.
     body.innerHTML =
       `<div class="card-name">${def.displayName}</div>` +
-      `<div class="card-fieldnote">${info.fieldNote}</div>` +
       `<div class="card-facts">` +
       `<span>Diet: ${BAIT_DISPLAY[def.bait].label}</span>` +
       `<span>Habitat: ${BIOMES[def.biome].displayName}</span>` +
       `<span>${def.biome === 'cave' ? CAVE_ACTIVITY_LABEL : ACTIVITY_LABEL[def.activityWindow]}</span>` +
       `</div>` +
+      `<div class="card-meta">Caught ×${rec.catchCount} · first ${date}</div>` +
+      `<details class="card-more"><summary>${PANEL_LABELS.cardMore}</summary>` +
+      `<div class="card-fieldnote">${info.fieldNote}</div>` +
       `<div class="card-section"><span class="card-label">Behavior</span>${info.behaviour}</div>` +
       `<div class="card-section card-funfact"><span class="card-label">Did you know</span>${def.profile}</div>` +
       // §4.3 census reframe — the label is a field-note observation ("In the wild"), not a system
@@ -175,7 +181,14 @@ export class JournalPanel {
       (info.researchNote && unlockedResearchLayers(journal).has(id)
         ? `<div class="card-section card-research"><span class="card-label">Research notes</span>${info.researchNote}</div>`
         : '') +
-      `<div class="card-meta">Caught ×${rec.catchCount} · first ${date}</div>`;
+      `</details>`;
+    const more = body.querySelector('details.card-more') as HTMLDetailsElement;
+    // A card the player opened stays open when a catch rebuilds the grid (nothing is saved).
+    more.open = openCards.has(id);
+    more.addEventListener('toggle', () => {
+      if (more.open) openCards.add(id);
+      else openCards.delete(id);
+    });
     card.appendChild(body);
     return card;
   }

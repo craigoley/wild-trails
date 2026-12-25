@@ -58,9 +58,9 @@ export function prefersTouch(): boolean {
   return 'ontouchstart' in window;
 }
 
-/** Whether a key went to a button that has the focus. */
+/** Whether a key went to a button or a `<details>` summary that has the focus (the browser presses both). */
 function isButton(target: EventTarget | null): boolean {
-  return target instanceof HTMLButtonElement;
+  return target instanceof HTMLButtonElement || (target instanceof HTMLElement && target.tagName === 'SUMMARY');
 }
 
 export class Controls {
