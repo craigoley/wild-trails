@@ -13,6 +13,9 @@
     - src/utils/constants.ts
     - src/game/__tests__/missions.test.ts
     - src/game/__tests__/win-condition.test.ts
+    - "src/game/trackedTarget.ts"
+    - "src/rendering/MissionPanel.ts"
+    - "src/rendering/__tests__/target-chip.test.ts"
   replaces_pinned:
     - path: src/game/__tests__/win-condition.test.ts
       value: "591"
