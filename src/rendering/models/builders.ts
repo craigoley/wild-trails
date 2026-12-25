@@ -275,9 +275,10 @@ function buildBird(def: SpeciesDef): Group {
   const accent = flatMat(cfg.accent);
 
   const bodyR = s * B.bodyRadiusR * 1.15; // rounder than the quadruped
-  const legH = s * B.legHeightR * 0.7; // short stubs
+  const legH = s * B.legHeightR * 0.7 * (cfg.birdLegR ?? 1); // short stubs
   const headR = s * B.headRadiusR * 0.85;
   const bodyY = legH + bodyR;
+  const bodyHalfLen = bodyR * 1.25; // the egg is stretched 1.25 along z
 
   // Egg-ish body (a slightly squashed sphere).
   const bodyMesh = add(g, new SphereGeometry(bodyR, SEG, SEG), body, 0, bodyY, 0);
@@ -290,8 +291,13 @@ function buildBird(def: SpeciesDef): Group {
   }
 
   // Head high on the front, beak + crest.
-  const headY = bodyY + bodyR * 0.7;
-  const headZ = bodyR * 0.55;
+  const seatY = bodyY + bodyR * 0.7;
+  const seatZ = bodyR * 0.55;
+  // A neck lifts the head and carries it a little forward; with no neck the head sits on the seat as before.
+  const neckRise = s * (cfg.neckLengthR ?? 0);
+  const neckReach = neckRise * B.birdNeckReachR;
+  const headY = seatY + neckRise;
+  const headZ = seatZ + neckReach;
   add(g, new SphereGeometry(headR, SEG, SEG), body, 0, headY, headZ);
   const beak = add(g, new ConeGeometry(s * B.snoutRadiusR * 0.7, s * (cfg.beakLengthR ?? 0.4), SEG), accent,
     0, headY, headZ + headR);
@@ -299,6 +305,30 @@ function buildBird(def: SpeciesDef): Group {
   const crest = add(g, new ConeGeometry(headR * 0.3, s * (cfg.crestHeightR ?? 0.6), SEG), accent,
     0, headY + headR, headZ);
   crest.rotation.x = -0.5; // jaunty forward-flick plume
+
+  // The outline settings — each draws extra meshes AFTER the six above, so a bird with none of them is unchanged.
+  if (neckRise > 0) {
+    // A cylinder from the old head seat to the raised head, leaning forward with it.
+    const neckLen = Math.hypot(neckRise, neckReach);
+    const neck = add(g, new CylinderGeometry(headR * B.birdNeckRadiusR, headR * B.birdNeckRadiusR, neckLen, SEG), body,
+      0, seatY + neckRise / 2, seatZ + neckReach / 2);
+    neck.rotation.x = Math.atan2(neckReach, neckRise);
+  }
+  const tailLen = s * (cfg.tailLengthR ?? 0);
+  if (tailLen > 0) {
+    // A short flat tail; a quarter of it lies inside the body's back end, the rest trails behind.
+    add(g, new BoxGeometry(bodyR * B.birdTailWidthR, bodyR * B.birdTailThickR, tailLen), accent,
+      0, bodyY + bodyR * B.birdTailLiftR, -bodyHalfLen - tailLen * 0.25);
+  }
+  const wingLen = s * (cfg.wingLengthR ?? 0);
+  if (wingLen > 0) {
+    // Two folded wings along the flanks: flat ellipsoids from the shoulder back, their tips trailing past the body.
+    for (const sx of [-1, 1]) {
+      const wing = add(g, new SphereGeometry(1, SEG, SEG), accent,
+        sx * bodyR * B.birdWingSideR, bodyY + bodyR * B.birdWingLiftR, bodyR * B.birdWingShoulderR - wingLen / 2);
+      wing.scale.set(bodyR * B.birdWingThickR, bodyR * B.birdWingDepthR, wingLen / 2);
+    }
+  }
   return g;
 }
 
