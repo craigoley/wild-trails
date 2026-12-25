@@ -4946,6 +4946,11 @@ export const MISSION_ORDER: readonly string[] = [
   // §savanna — the Serengeti side-quests (a terminal biome → standalone, like the desert)
   'savanna-survey',
   'savanna-hunt',
+  // §lands-teach — one optional study mission for each of the Pine Forest, the Cave and the Alpine
+  // (standalone: they open nothing and block nothing).
+  'pineforest-capercaillie',
+  'cave-eel',
+  'alpine-snowbunting',
   // §4.1b research challenges (standalone — don't gate unlocks / the win). NON-FORCED
   // conditions (§4.1b-fix): the meadow round-the-clock foragers at NIGHT.
   'research-mouse-night',
@@ -5159,6 +5164,37 @@ export const MISSIONS: Record<string, MissionDef> = {
     requirement: { kind: 'research', species: 'lion', phase: 'night', count: 1 },
     rewardPoints: 25,
     standalone: true, // the food-web teaching beat — the apex predator hunts at night
+  },
+  // §lands-teach — one optional study mission per late land. Standalone: opens nothing, blocks nothing,
+  // never picked by the chip on its own. Seeds and greens are starting baits, so nothing waits on research or money.
+  'pineforest-capercaillie': {
+    id: 'pineforest-capercaillie',
+    biome: 'pineforest',
+    title: 'The Pinewood Giant',
+    description: 'The capercaillie lives only where old pines still stand, and by day it crops pine shoots and blaeberry on the forest floor. Catch one over GREENS bait.',
+    requirement: { kind: 'research', species: 'capercaillie', bait: 'greens', count: 1 },
+    rewardPoints: 25,
+    standalone: true,
+    hint: 'Not quite — the pinewood giant eats pine shoots and blaeberry. Set out GREENS bait for it.',
+  },
+  'cave-eel': {
+    id: 'cave-eel',
+    biome: 'cave',
+    title: 'From the Sargasso Sea',
+    description: 'The European eel in the cave pool hatched in the Sargasso Sea and crossed the whole Atlantic to get here. Look for it in the dark water and catch it.',
+    requirement: { kind: 'catch-species', species: 'eel', count: 1 },
+    rewardPoints: 25,
+    standalone: true,
+  },
+  'alpine-snowbunting': {
+    id: 'alpine-snowbunting',
+    biome: 'alpine',
+    title: 'Nowhere Higher to Go',
+    description: 'The snow bunting picks seeds from the bare scree of the highest tops. As the snow retreats, it has nowhere higher to go. Catch one over SEED bait.',
+    requirement: { kind: 'research', species: 'snowbunting', bait: 'seeds', count: 1 },
+    rewardPoints: 25,
+    standalone: true,
+    hint: 'Not quite — the snow bunting picks seeds from the scree. Set out SEED bait for it.',
   },
   // §4.1b RESEARCH challenges — standalone applied-knowledge side-quests. The clue
   // describes TRAITS (the player identifies the species from the #45 cards); the

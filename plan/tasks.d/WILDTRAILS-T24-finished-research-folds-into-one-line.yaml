@@ -1,0 +1,85 @@
+- id: WILDTRAILS-T24
+  title: "research: the panel opens on the studies a player can still do, and finished ones fold into one line"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the panel renders the grouping's openIds and completedResearchIds; one panel test needs both files (Rule 19)
+  band_meaning: span
+  priority: 0.85
+  files:
+    - src/rendering/researchGroups.ts
+    - src/rendering/ResearchPanel.ts
+    - src/rendering/__tests__/research-glance.test.ts
+  design: |
+    Today every finished study keeps its full card in its land's section: the portrait, the name, the blurb, the activity
+    line "Catch the hedgehog · 3 / 3" and the "Complete ✓" badge (ResearchPanel.row(), src/rendering/ResearchPanel.ts).
+    There are 18 studies (RESEARCH_ORDER), so later in the game a phone player who opens Research scrolls past a wall of
+    finished cards, in world order from the Meadow, to find the one they can start or finish.
+    1. src/rendering/researchGroups.ts (pure): each ResearchAreaGroup gains `openIds`, its visibleIds that are not
+       completed, in the same order. visibleIds, reach, accessed and the hide rule do not change. Add an exported
+       `completedResearchIds(journal)` that returns every completed study in RESEARCH_ORDER.
+    2. ResearchPanel.refresh renders each group's openIds instead of visibleIds. An area that is reached and has no open
+       study left gets no section at all. An area not yet reached keeps its header and its teaser or breadcrumb
+       exactly as today, plus any study still in flight there.
+    3. After the areas, when at least one study is finished, one closed
+       `<details class="research-completed">` whose `<summary class="research-area">` reads
+       "<PANEL_LABELS.missionsCompleted> · N" (the "Completed" word the missions panel already uses, so
+       src/utils/constants.ts is not touched). Inside, one short `.research-row` per finished study: its
+       `.research-name` and the existing `.research-done` badge "Complete ✓", with no portrait, blurb or activity
+       line. A native details element opens by tap, Enter and Space and tells a screen reader whether it is open
+       (roadmap goal 2), so it needs no handler. It reuses existing classes, so src/style.css is not touched.
+    4. Start and Complete keep their onPress handlers and keepFocus(this.list, ...) as they are (WILDTRAILS-T12). After a
+       Complete the study moves into the folded line.
+    Put the tests in the new file src/rendering/__tests__/research-glance.test.ts (jsdom, as research-grouping.test.ts
+    does). The existing research-grouping, research-progress and research-panel tests stay green: they read row names,
+    bars and "Complete ✓" through querySelector and textContent, which include a closed details.
+    The panel is HTML and e2e/visual.spec.ts captures only `#app canvas`, so the 17 stored pictures do not move.
+    INVARIANT in-flight-shown: a started, unfinished study in a land not yet reached is still shown with its card.
+    INVARIANT breadcrumb-kept: a land one step ahead still shows its "Reach by completing ..." line, and one further ahead "More lands ahead."
+  acceptance:
+    - claim: "A finished study leaves its land's section and appears as one short row inside a closed Completed section that counts the finished studies."
+      proof: "unit test: WILDTRAILS-T24 finished studies fold into one Completed line"
+    - claim: "A reached land whose studies are all finished shows no section, and a land with an open study still shows it with its Start or Complete button."
+      proof: "unit test: WILDTRAILS-T24 the panel opens on the studies left to do"
+    - claim: "completedResearchIds lists the finished studies in research order, and openIds leaves them out."
+      proof: "unit test: WILDTRAILS-T24 the pure grouping splits open and finished studies"
+    - claim: "The panel renders the folded Completed section."
+      proof: "grep: research-completed in src/rendering/ResearchPanel.ts"
+    - claim: "The research panel calls the new pure completedResearchIds to build the folded Completed section."
+      proof: "grep: completedResearchIds( in src/rendering/ResearchPanel.ts"
+    - claim: "invariant:in-flight-shown a started, unfinished study in a land not yet reached is still shown with its card."
+      proof: "unit test: WILDTRAILS-T24 a started unfinished study stays shown"
+      kind: guard
+    - claim: "invariant:breadcrumb-kept a land one step ahead still shows how to reach it, and one further ahead says more lands ahead."
+      proof: "unit test: WILDTRAILS-T24 the reach line for a locked land is kept"
+      kind: guard
+  rationale: |
+    Roadmap goal 8 (decided), "Panels read at a glance": "On a phone, the journal, the missions and the research each
+    show what the player came for without scrolling, in few words. The rest is one tap away."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: Research opens on what they can still do: the study to start, the bar to fill, the
+    Complete button. Everything they have finished is one line, "Completed · 9", that opens with a tap.
+    Settled by lookup: is this the earliest decided goal with work left? -> goals 1 to 7 are merged or in open PRs
+    (WILDTRAILS-T1..T20, PRs #284 and #288); goal 8's missions part is open PR #289 (T21), and its research part has no
+    task.
+    Settled by lookup: is it already filed? -> no; WILDTRAILS-T15 made the research cards fit the panel width, T12 kept
+    the focus after a key press, and T3 made the buttons answer keys; none folds finished studies
+    (plan/tasks.d/WILDTRAILS-*).
+    Settled by lookup: does a finished study keep its full card today? -> yes; row() renders the portrait, name, blurb
+    and activity line for every visible id, completed or not, and control() adds "Complete ✓"
+    (src/rendering/ResearchPanel.ts).
+    Settled by lookup: is there a "Completed" label to reuse? -> yes; PANEL_LABELS.missionsCompleted = 'Completed',
+    used by the missions panel's Completed section (src/utils/constants.ts, src/rendering/MissionPanel.ts).
+    Settled by lookup: do existing tests break? -> no; research-grouping.test.ts checks visibleIds and row names, which
+    stay, research-progress.test.ts checks "Complete ✓" in body text, which a closed details keeps, and
+    research-panel.test.ts counts two rows on a fresh journal with nothing finished.
+    Settled by lookup: does it touch "Not now"? -> no; prices, unlocks and the saved journal do not change
+    (plan/roadmap.md).
+    Span (Rule 19, #588 merits test): kept as one task at risk high with band_meaning span, because the panel test that
+    proves "the panel opens on the studies left to do" needs the grouping's openIds and the panel's rendering together;
+    either file alone cannot pass it.
+    Files: all in src/rendering, apart from WILDTRAILS-T23 (journal) and from open PR #289 (missions panel), so they can
+    be built at once.
