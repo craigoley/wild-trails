@@ -4073,6 +4073,8 @@ export const TUNING = {
    *  own on-screen motion ("I'm moving") instead of being pinned dead-centre
    *  with the world sliding under it. 0 = classic locked-centre follow. */
   deadZone: 2,
+  /** Extra room past catch reach for the animal's body and ring, in world units. */
+  deadZoneEdgeMargin: 0.6,
 } as const;
 
 /**
