@@ -15,6 +15,7 @@ on:
       - 'index.html'
       - 'e2e/play/**'
       - 'package.json'
+      - 'package-lock.json' # an update of an indirect package changes only this
       - 'playwright.config.ts'
       - 'playwright.play.config.ts'
       - '.github/workflows/play.yml'

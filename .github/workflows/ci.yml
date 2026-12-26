@@ -69,7 +69,11 @@ jobs:
   e2e-smoke:
     name: E2E smoke (L2)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40 # the last step may wait 25 of them
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -79,3 +83,36 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # Auto-merge and the fleet wait for required checks only. An update can pass those and still break the picture, which
+      # `Play` shows, so on a Dependabot pull request this required check passes only when all the others have.
+      - name: Wait for the checks that are not required
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 25 * 60))
+          while :; do
+            # Leaves out this job, and `Auto-merge`, which only queues the merge.
+            gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.name != "E2E smoke (L2)" and .name != "Auto-merge")
+                | [.status, (.conclusion // "-"), .name] | @tsv' > checks.tsv
+            # Vercel reports a commit status, not a check run. `remudero-review` is one too, and is required by itself.
+            gh api --paginate "repos/$REPO/commits/$SHA/status?per_page=100" \
+              --jq '.statuses[] | select(.context != "remudero-review")
+                | [(if .state == "pending" then "pending" else "completed" end), .state, .context] | @tsv' >> checks.tsv
+            failed=$(awk -F'\t' '$1 == "completed" && $2 !~ /^(success|skipped|neutral)$/ {print $3}' checks.tsv)
+            if [[ -n "$failed" ]]; then
+              echo "::error::The browser smoke passed, but these checks failed: ${failed//$'\n'/, }"
+              exit 1
+            fi
+            pending=$(awk -F'\t' '$1 != "completed" {print $3}' checks.tsv)
+            [[ -z "$pending" && -s checks.tsv ]] && break
+            if ((SECONDS > deadline)); then
+              echo "::error::The browser smoke passed, but these checks still run after 25 minutes: ${pending//$'\n'/, }"
+              exit 1
+            fi
+            sleep 20
+          done
