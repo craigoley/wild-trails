@@ -21,6 +21,7 @@ import {
   RESEARCH_ORDER,
   SPECIES,
   SPECIES_DETAIL,
+  TARGET_CHIP,
   type SpeciesId,
 } from '../utils/constants';
 import type { Journal } from '../state/Journal';
@@ -38,6 +39,8 @@ export interface SpeciesDetailWhy {
 /** Everything the bottom sheet renders (the lead + the three tight sections), pure data. */
 export interface SpeciesDetail {
   species: SpeciesId;
+  /** True when ANY animal counts for the mission: `species` is then only a stand-in and the sheet names none. */
+  anyAnimal: boolean;
   displayName: string;
   /** LEAD — the catch progress toward the tracked challenge (the chip's exact numbers). */
   progress: number;
@@ -96,8 +99,40 @@ export function speciesDetailFor(trackedId: string, journal: Journal): SpeciesDe
     if (speciesForResearch(id) === species) alsoServes.push(RESEARCH_PROJECTS[id].name);
   }
 
+  const why = {
+    tracked: {
+      title: MISSIONS[trackedId].title,
+      progress: t.progress,
+      count: t.count,
+      points: MISSIONS[trackedId].rewardPoints,
+    },
+    alsoServes,
+  };
+
+  // ANY ANIMAL counts (a land or time-of-day mission): `species` is only a stand-in, so the sheet says what the
+  // chip says — no name, no bait, no "also serves" (that lookup by stand-in species means nothing here).
+  if (t.anyAnimal) {
+    const req = MISSIONS[trackedId].requirement;
+    const land = req.kind === 'catch-in-biome';
+    return {
+      species,
+      anyAnimal: true,
+      displayName: TARGET_CHIP.anyAnimal,
+      progress: t.progress,
+      count: t.count,
+      habitat: req.kind === 'catch-in-biome' ? BIOMES[req.biome].displayName : SPECIES_DETAIL.anyLand,
+      activity:
+        req.kind === 'catch-in-timephase' ? ACTIVITY_LABEL[req.phase] : land ? SPECIES_DETAIL.ownHours : activityLabel(species),
+      baitLabel: '',
+      wary: false,
+      warinessTip: SPECIES_DETAIL.anyAnimalTip,
+      why: { tracked: why.tracked, alsoServes: [] },
+    };
+  }
+
   return {
     species,
+    anyAnimal: false,
     displayName: def.displayName,
     progress: t.progress,
     count: t.count,
@@ -106,14 +141,6 @@ export function speciesDetailFor(trackedId: string, journal: Journal): SpeciesDe
     baitLabel: BAIT_DISPLAY[def.bait].label,
     wary,
     warinessTip: wary ? SPECIES_DETAIL.waryTip : SPECIES_DETAIL.boldTip,
-    why: {
-      tracked: {
-        title: MISSIONS[trackedId].title,
-        progress: t.progress,
-        count: t.count,
-        points: MISSIONS[trackedId].rewardPoints,
-      },
-      alsoServes,
-    },
+    why,
   };
 }

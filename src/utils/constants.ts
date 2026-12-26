@@ -676,6 +676,10 @@ export const SPECIES_DETAIL = {
   waryThreshold: 4.0,
   waryTip: 'Skittish — approach slowly, from cover.',
   boldTip: 'Will feed in the open — approach gently.',
+  /** For a mission ANY animal counts for (a land or a time-of-day mission): no one species is named. */
+  anyLand: 'Any land',
+  ownHours: 'each animal keeps its own hours',
+  anyAnimalTip: 'Any animal counts. Bait for the one you see.',
 } as const;
 
 /** §4.2 — the CAVE species are `'any'`-window like the meadow round-the-clock foragers, but for a

@@ -12,6 +12,7 @@ import {
   RESEARCH_ORDER,
   SPECIES,
   SPECIES_DETAIL,
+  TARGET_CHIP,
 } from '../../utils/constants';
 
 /**
@@ -22,6 +23,11 @@ import {
  */
 
 const missionSpecies = (id: string) => speciesForChallenge(MISSIONS[id].requirement);
+/** A mission any animal counts for (a land or time-of-day mission): its sheet names no species. */
+const countsAnyAnimal = (id: string) =>
+  MISSIONS[id].requirement.kind === 'catch-in-biome' || MISSIONS[id].requirement.kind === 'catch-in-timephase';
+/** The missions that need ONE species — their sheet still names it. */
+const SPECIES_MISSIONS = MISSION_ORDER.filter((id) => !countsAnyAnimal(id));
 
 describe('speciesDetailFor — LEAD + WHERE (a real read of the species def)', () => {
   it('details the SAME species the chip names (reuses targetForMission) + the live progress', () => {
@@ -36,7 +42,7 @@ describe('speciesDetailFor — LEAD + WHERE (a real read of the species def)', (
   });
 
   it('WHERE = habitat + the activity-window label ("any" → "Active all day")', () => {
-    const id = MISSION_ORDER[0];
+    const id = SPECIES_MISSIONS[0];
     const d = speciesDetailFor(id, createJournal())!;
     const def = SPECIES[d.species];
     expect(d.habitat).toBe(BIOMES[def.biome].displayName);
@@ -58,10 +64,11 @@ describe('speciesDetailFor — HOW (derived from diet + a wary/bold detectionRad
   });
 
   it('names the diet bait, and the tip flips on the detectionRadius split', () => {
-    const wary = MISSION_ORDER.find((id) => SPECIES[missionSpecies(id)].detectionRadius >= SPECIES_DETAIL.waryThreshold)!;
-    const bold = MISSION_ORDER.find((id) => SPECIES[missionSpecies(id)].detectionRadius < SPECIES_DETAIL.waryThreshold)!;
+    const wary = SPECIES_MISSIONS.find((id) => SPECIES[missionSpecies(id)].detectionRadius >= SPECIES_DETAIL.waryThreshold)!;
+    const bold = SPECIES_MISSIONS.find((id) => SPECIES[missionSpecies(id)].detectionRadius < SPECIES_DETAIL.waryThreshold)!;
 
     const dWary = speciesDetailFor(wary, createJournal())!;
+    expect(dWary.anyAnimal).toBe(false);
     expect(dWary.baitLabel).toBe(BAIT_DISPLAY[SPECIES[dWary.species].bait].label);
     expect(dWary.wary).toBe(true);
     expect(dWary.warinessTip).toBe(SPECIES_DETAIL.waryTip);
@@ -87,7 +94,7 @@ describe('speciesDetailFor — WHY (the tracked goal + "Also serves")', () => {
   it('"Also serves" lists OTHER active challenges targeting the same species (an in-flight research)', () => {
     // Find a mission + a research project that target the SAME species.
     let pair: { m: string; r: string } | undefined;
-    for (const m of MISSION_ORDER) {
+    for (const m of SPECIES_MISSIONS) {
       const s = missionSpecies(m);
       const r = RESEARCH_ORDER.find((rid) => speciesForResearch(rid) === s);
       if (r) {
@@ -112,5 +119,43 @@ describe('speciesDetailFor — WHY (the tracked goal + "Also serves")', () => {
     const d = speciesDetailFor(solo, createJournal())!;
     expect(d.why.alsoServes).toEqual([]);
     expect(d.why.alsoServes).not.toContain(MISSIONS[solo].title); // the tracked goal is never echoed here
+  });
+});
+
+describe('speciesDetailFor — a mission any animal counts for names no species', () => {
+  it("WILDTRAILS-T41 a land mission's detail says any animal counts here", () => {
+    const id = 'meadow-survey';
+    const d = speciesDetailFor(id, createJournal())!;
+    expect(d.anyAnimal).toBe(true);
+    expect(d.displayName).toBe(TARGET_CHIP.anyAnimal);
+    expect(d.displayName).toBe('Any animal');
+    expect(d.habitat).toBe(BIOMES.meadow.displayName);
+    expect(d.activity).toBe(SPECIES_DETAIL.ownHours);
+    expect(d.baitLabel).toBe('');
+    expect(d.wary).toBe(false);
+    expect(d.warinessTip).toBe(SPECIES_DETAIL.anyAnimalTip);
+    expect(d.why.alsoServes).toEqual([]);
+    expect(d.why.tracked!.title).toBe(MISSIONS[id].title);
+    expect(d.count).toBe(MISSIONS[id].requirement.count);
+  });
+
+  it("WILDTRAILS-T41 a time-of-day mission's detail says any animal counts at that time", () => {
+    const d = speciesDetailFor('meadow-dawn', createJournal())!;
+    expect(d.anyAnimal).toBe(true);
+    expect(d.displayName).toBe('Any animal');
+    expect(d.habitat).toBe(SPECIES_DETAIL.anyLand);
+    expect(d.habitat).toBe('Any land');
+    expect(d.activity).toBe(ACTIVITY_LABEL.dawn);
+    expect(d.baitLabel).toBe('');
+    expect(d.why.alsoServes).toEqual([]);
+  });
+
+  it('a mission that needs one species keeps anyAnimal false and its own name', () => {
+    expect(SPECIES_MISSIONS.length).toBeGreaterThan(0);
+    for (const id of SPECIES_MISSIONS) {
+      const d = speciesDetailFor(id, createJournal())!;
+      expect(d.anyAnimal).toBe(false);
+      expect(d.displayName).toBe(SPECIES[d.species].displayName);
+    }
   });
 });
