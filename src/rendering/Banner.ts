@@ -39,12 +39,15 @@ export class Banner {
     this.queue.push({ text, kind, sec });
   }
 
-  /** Advance the banner clock by `dt` seconds: hold the current message, fade it
-   *  out at the tail, then show the next queued one. While `waits` is true something
-   *  else has the player's eye: the banner is out of sight and keeps the time it has left. */
-  tick(dt: number, waits = false): void {
-    this.el.style.visibility = waits ? 'hidden' : '';
-    if (waits) return;
+  /** Advance the banner clock by `dt` seconds, fading the message before showing the next.
+   *  `waits` hides the banner and pauses the clock. `holds` freezes the current display and clock. */
+  tick(dt: number, waits = false, holds = false): void {
+    if (waits) {
+      this.el.style.visibility = 'hidden';
+      return;
+    }
+    if (holds) return;
+    this.el.style.visibility = '';
     if (this.remaining <= 0) {
       const next = this.queue.shift();
       if (!next) {
