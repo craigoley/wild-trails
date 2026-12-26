@@ -1,0 +1,131 @@
+- id: WILDTRAILS-T39
+  title: "animals: on the Highlands the ptarmigan sits low and round, the dotterel stands up on a plover's legs, and the two birds look different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and a stored picture in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.55
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/highlands-outlines.test.ts
+    - src/rendering/EntityRenderer.ts
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it. The two pictures are declared only in case they move (see Pictures).
+    Today the Highlands, the fourth land in BIOME_ORDER (src/utils/constants.ts), draws its two birds with one shape.
+    The rock ptarmigan (0xb8b4a4, size 0.36) and the dotterel (0xa9763f, size 0.30) are both kind 'bird' (buildBird in
+    src/rendering/models/builders.ts) with no leg, neck or tail setting: an egg on two stub legs with a straight beak
+    (0.40 and 0.35) and a crest (0.25 and 0.15). They differ in size by 20 percent and otherwise only by colour, and
+    neither has a crest in life. The mountain hare (kind 'rabbit', hop) already differs and is not touched.
+    buildBird already reads every setting this task needs: `birdLegR`, `neckLengthR`, `tailLengthR`, `tailRadiusR`,
+    `tailCockRad` and `crestHeightR` (0 draws no crest). So the change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the two Highlands bird entries to their true outlines and keep each
+       `kind`, `accent` and `beakLengthR`:
+       - ptarmigan: a plump ground grouse that "sits tight until almost stepped on", low on short feathered legs
+         (`birdLegR` about 0.5, as the red grouse on the Moor) with a short rounded tail (`tailLengthR` about 0.45,
+         `tailRadiusR` about 0.18, `tailCockRad` 0) and `crestHeightR: 0`.
+       - dotterel: a small plover that stands upright on the bare summit, on long legs (`birdLegR` about 1.6, a little
+         under the Alpine golden plover's 1.8) with a short neck (`neckLengthR` about 0.15), a short level tail
+         (`tailLengthR` about 0.3, `tailCockRad` 0) and `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window,
+       seasonTag) or SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), and the ground shadow is sized from the model's Box3
+       (src/rendering/EntityRenderer.ts), so they follow the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/highlands-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as alpine-outlines.test.ts and moor-outlines.test.ts do). It measures each model with
+    Box3.setFromObject and the leg meshes, and counts the cone meshes. The alpine, moor, cave-outlines and
+    season-contrast tests and src/game/__tests__/highlands-content.test.ts stay green and are not changed.
+    Pictures: no stored picture is taken in the Highlands (cell x 20..60, y 20..60; e2e/visual.spec.ts). The nearest are
+    `wetland-water-pond` (at=33,8) and `moor-heather` (at=80,40). Run the visual check in the pinned container; if
+    either moved, reseed only that picture as described under "Seeding / updating the visual baselines" in
+    e2e/README.md. Put before and after pictures of the two birds (journal portraits or the Highlands at
+    ?unlock=all&at=40,40) in the pull request.
+    INVARIANT foot-origin: both Highlands bird models still have their lowest point at y = 0.
+    INVARIANT cast-over-world: every Highlands bird mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the two Highlands birds keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The dotterel's legs, divided by its size, are at least twice as tall as the ptarmigan's, and its drawn height, divided by its size, is at least 15 percent greater than the ptarmigan's."
+      proof: "unit test: WILDTRAILS-T39 the dotterel stands up on long plover legs"
+    - claim: "The ptarmigan's legs, divided by its size, are shorter than those of a bird with no birdLegR setting, and it draws a tail that is held level (pitch within 0.05 radians of 0)."
+      proof: "unit test: WILDTRAILS-T39 the ptarmigan sits low and round"
+    - claim: "Neither Highlands bird has a crest mesh."
+      proof: "unit test: WILDTRAILS-T39 the highlands birds have no crest"
+    - claim: "The two Highlands birds have two different outlines: the ratio of drawn height to drawn length differs by at least 15 percent."
+      proof: "unit test: WILDTRAILS-T39 the two highlands birds have two different outlines"
+    - claim: "invariant:foot-origin both Highlands bird models still have their lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T39 both highlands birds still stand on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Highlands bird mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T39 both highlands birds still draw over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the two Highlands birds keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T39 the highlands birds catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Highlands outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the bare Highlands tops the round bird pressed low to the ground is the ptarmigan, and
+    the small bird standing up straight on long legs is the dotterel. Today the two are the same egg with the same crest,
+    20 percent apart in size, so on a phone only the colour tells them apart, and colour is not one of the three signs
+    the goal names. The Highlands is the fourth land, so every player meets these two birds early, and the dotterel is
+    its hardest catch (baseCatchRate 0.12): seeing which bird is which decides how slowly to creep. The journal portrait
+    and the target chip show the same shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (WILDTRAILS-T1
+    to T24 are merged; their tests are in src/*/__tests__/). Goal 9: the Cave, Coast, Riverbank, Moor, Tidal, Alpine,
+    Estuary, Hedgerow, Savanna, Pine Forest and both deer are merged (WILDTRAILS-T25 to T30, T33 to T38). The Highlands
+    is the only land left where two animals share one model with no outline setting.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for highlands-outlines and WILDTRAILS-T39
+    finds nothing. WILDTRAILS-T29 and T35 ranked the Highlands behind the Moor and the Hedgerow because its birds
+    "already differ by coat and size"; that was an order, not a ruling, and every land ranked ahead of it is now done.
+    Settled by lookup: are the other lands left out done? -> yes. The Meadow (mouse, rabbit, quail, hedgehog), the
+    Woodland (squirrel, robin, badger, deer), the Wetland (mallard, frog) and the Hazel Copse (dormouse, blackcap) each
+    hold one animal per model kind. The Desert's pairs differ by kind or by at least 30 percent in size (WILDTRAILS-T36's
+    rationale; SPECIES sizes in src/utils/constants.ts).
+    Settled by lookup: does goal 9's "the way they move" need its own task? -> no. GAIT_PROFILES gives walk, hop, bird
+    and swim, and SPECIES_BEHAVIOR gives grazer, darter, wader, songbird and ambusher budgets plus the dipper's bob and
+    the wagtail's wag (src/utils/constants.ts). The ptarmigan already runs the grazer budget and the dotterel the default,
+    so after this task the two differ by outline, size and pace.
+    Settled by lookup: how is the Highlands drawn today? -> SPECIES_MODEL ptarmigan {kind 'bird', beakLengthR 0.4,
+    crestHeightR 0.25} and dotterel {kind 'bird', beakLengthR 0.35, crestHeightR 0.15}, no legs, neck or tail setting
+    (src/utils/constants.ts).
+    Settled by lookup: does the builder need a change? -> no. buildBird reads birdLegR, neckLengthR, tailLengthR,
+    tailRadiusR, tailCockRad and crestHeightR today; WILDTRAILS-T29 (red grouse, birdLegR 0.5) and T33 (golden plover,
+    birdLegR 1.8) set the same settings (src/utils/constants.ts).
+    Settled by lookup: are the outlines true? -> by the game's own text the ptarmigan "relies on camouflage over flight,
+    sitting tight until almost stepped on" and is a grouse, and the dotterel is a wader that "picks insects and spiders
+    from the bare stony ground" (SPECIES_INFO and SPECIES in src/utils/constants.ts). In life the ptarmigan is a plump
+    grouse on short feathered legs and the dotterel an upright plover; neither has a crest.
+    Settled by lookup: is a kind pinned elsewhere? -> no. Outside constants.ts the tests name ptarmigan and dotterel only
+    for catching, spawning and missions (src/game/__tests__/), none for the model.
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL through buildBird. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> no picture is taken in the Highlands; the neighbours
+    `wetland-water-pond` and `moor-heather` are declared in case an edge animal shows (e2e/visual.spec.ts,
+    e2e/README.md).
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs, necks and tails are scales of the existing primitives. No new
+    asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and any
+    stored picture they move must land together.
+    Overlap: none in flight. Every animal's settings live in the one SPECIES_MODEL table, so a later shape task would
+    serialise behind this one.
+    After this task every land's animals differ by outline or size, so goal 9 is reached and the next plan should find
+    nothing left under Decided unless a play shows a fault.
