@@ -1,0 +1,106 @@
+- id: WILDTRAILS-T42
+  title: "next step: on a mission any animal counts for, the chip pulses near every animal that would count and shows no one animal's picture"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, the chip, the frame loop and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.7
+  files:
+    - src/game/catchTarget.ts
+    - src/game/__tests__/catch-target.test.ts
+    - src/rendering/TargetChip.ts
+    - src/rendering/__tests__/target-chip.test.ts
+    - src/main.ts
+    - src/style.css
+  design: |
+    Today two kinds of mission count any animal: catch-in-biome ("Meadow Survey: catch 5 animals here", the first
+    mission, MISSION_ORDER[0]) and catch-in-timephase ("Dawn Patrol: catch 2 at dawn"). Since WILDTRAILS-T40 the chip
+    says "Any animal" and since WILDTRAILS-T41 its detail sheet does too. But two parts of the chip still follow the
+    stand-in species that targetForMission picks (signatureSpecies or phaseSpecies in src/game/catchTarget.ts): the
+    portrait beside "Any animal" (a field mouse on Meadow Survey, the quail on Dawn Patrol), and the near pulse, which
+    lights when the stand-in is near and not when another animal that would count is near (both shards say so: T40
+    design step 5, T41 "Out of scope"). So on Meadow Survey the chip pulses for a field mouse and stays dark beside a
+    rabbit that counts just the same, and on Dawn Patrol it shows the quail beside "Any animal".
+    1. src/game/catchTarget.ts: add a pure, exported `catchCountsNow(missionId, speciesId, biome, phase): boolean` that
+       says whether catching this animal, here and now, would count for the mission. It reads the requirement, the
+       same way meets() in src/game/Missions.ts counts a catch (reuse that rule if it is exported; else agree with it):
+       - catch-in-biome: true when `biome` is req.biome, whatever the species;
+       - catch-in-timephase: true when `phase` is req.phase, whatever the species or land;
+       - every other kind: true exactly when speciesId is the species targetForMission returns, as the pulse does today.
+       It allocates nothing and returns false for an unknown id. src/game/ still never imports three.
+    2. The near pulse: where the chip's near state is decided today (the frame loop in src/main.ts reads
+       target.species, per WILDTRAILS-T40), ask catchCountsNow(trackedId, animal.species, game.currentBiome,
+       game.dayPhase) for each animal in range instead of comparing with target.species. Keep the range, the pulse's
+       look, its reduced-motion rule (WILDTRAILS-T13) and the rate at which it is checked. No per-frame allocation.
+    3. src/rendering/TargetChip.ts: when target.anyAnimal is true, the chip draws no species portrait (no stand-in
+       picture and no stand-in aria-label inside it), as the any-animal sheet already does (WILDTRAILS-T41 step 3). The
+       name, the count and the where-and-when line (WILDTRAILS-T20) render as today. The rebuild signature already holds
+       target.anyAnimal, so nothing is rebuilt per frame. src/style.css only if the chip needs its gap or padding fixed
+       without the portrait; keep the chip inside --hud-target-max.
+    4. Change nothing else: targetForMission, chipName, the detail sheet, the mission counting in src/game/Missions.ts,
+       spawning and catching are untouched. Nothing saved, priced or unlocked changes.
+    Tests: the pure rule in a new describe block in src/game/__tests__/catch-target.test.ts; the chip's DOM in
+    src/rendering/__tests__/target-chip.test.ts. If an existing chip case for an any-animal target expects a portrait,
+    point it at a species mission so it keeps pinning today's species chip; do not delete it. Add no new test file. The
+    chip is HTML, so none of the 17 stored canvas pictures moves (e2e/visual.spec.ts captures `#app canvas`). Put before
+    and after pictures of the chip on Meadow Survey, beside a rabbit, on a phone in the pull request.
+    INVARIANT species-pulse-unchanged: on a mission that needs one species, the chip still pulses near that species and only near it.
+    INVARIANT species-portrait-kept: on a mission that needs one species, the chip still shows that species' portrait.
+    INVARIANT target-unchanged: targetForMission still returns the same species, progress, count and anyAnimal for every mission.
+  acceptance:
+    - claim: "On Meadow Survey in the Meadow, catchCountsNow is true for every Meadow species, the rabbit included, not only the field mouse."
+      proof: "unit test: WILDTRAILS-T42 on a land mission every animal of that land counts"
+    - claim: "On Meadow Survey outside the Meadow, catchCountsNow is false for every species."
+      proof: "unit test: WILDTRAILS-T42 a land mission counts nothing in another land"
+    - claim: "On Dawn Patrol, catchCountsNow is true for any species at dawn, in any land, and false for every species by day."
+      proof: "unit test: WILDTRAILS-T42 a time-of-day mission counts any animal only at that time"
+    - claim: "The chip for an any-animal target has no species portrait, and no aria-label inside it holds the stand-in's display name."
+      proof: "unit test: WILDTRAILS-T42 an any-animal chip shows no one animal's picture"
+    - claim: "The frame loop decides the chip's near state with catchCountsNow."
+      proof: "grep: catchCountsNow( in src/main.ts"
+    - claim: "invariant:species-pulse-unchanged on a mission that needs one species, catchCountsNow is true for that species and false for every other."
+      proof: "unit test: WILDTRAILS-T42 a species mission still counts only its species"
+      kind: guard
+    - claim: "invariant:species-portrait-kept on a mission that needs one species, the chip still shows that species' portrait."
+      proof: "unit test: WILDTRAILS-T42 a species mission's chip still shows its portrait"
+      kind: guard
+    - claim: "invariant:target-unchanged targetForMission still returns the same species, progress, count and anyAnimal for every mission."
+      proof: "unit test: WILDTRAILS-T42 every mission still resolves to the same target"
+      kind: guard
+  rationale: |
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the first mission a new player gets, Meadow Survey, the chip reads "Any animal 0/5" and
+    now lights up when a rabbit is near just as when a field mouse is, so the player learns that the animal right in
+    front of them counts. On Dawn Patrol the chip no longer shows the quail's picture beside "Any animal", so its words
+    and its picture say the same thing, and it lights only at dawn, when a catch counts. A species mission's chip looks
+    and pulses as before.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 6 and 8 have their tasks
+    merged (WILDTRAILS-T1 to T24, T41). Goal 9 was reached with WILDTRAILS-T39 (its rationale: "goal 9 is reached").
+    For goal 7, T40 and T41 both named this rest and left it open: T40 "the near pulse still looks for the stand-in; a
+    later look can judge those on their own"; T41 "the chip itself still draws the stand-in's portrait beside 'Any
+    animal' ... and the near pulse still looks for the stand-in".
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for anyAnimal and catchCountsNow finds only
+    WILDTRAILS-T40 and T41, which put both parts out of scope. plan/tasks.yaml holds no WILDTRAILS task. MASTER-PLAN.md,
+    LEARNINGS.md and DECISIONS.md say nothing about wild-trails.
+    Settled by lookup: was the stand-in portrait ruled in? -> no. docs/catch-target-hud-recon.md chose a stand-in so
+    every challenge has a portrait to draw (as T40's and T41's rationales say); T41 already draws no portrait on the
+    any-animal sheet, so the chip follows the sheet it opens.
+    Settled by lookup: does a catch in another land or at another time count? -> a catch-in-biome mission counts any
+    animal of that land and a catch-in-timephase mission any animal at that time in any land (src/game/Missions.ts, as
+    WILDTRAILS-T20's rationale reads it), so the pulse follows the same rule.
+    Settled by lookup: which existing tests change? -> src/rendering/__tests__/target-chip.test.ts may hold an
+    any-animal case from T40 and src/game/__tests__/catch-target.test.ts holds T40's target cases; both are in files:.
+    src/game/__tests__/species-detail.test.ts and src/rendering/__tests__/detail-sheet.test.ts read the sheet, which
+    does not change.
+    Settled by lookup: does it touch prices, unlocks, the saved journal, accounts or a server (roadmap Not now)? -> no;
+    it changes when the chip lights and what picture it shows. Nothing in catching or counting changes.
+    Settled by lookup: does it redo something built in December (roadmap)? -> no; the "!" and the ring around a calm
+    animal are untouched; only the chip's own pulse rule changes, where T40 and T41 found a fault.
+    Span (Rule 19): one claim (the chip points at whatever the mission counts) needs the pure rule, the chip and the frame
+    loop together, so risk high, band span.
+    Overlap: none in flight; no queued task lists these files.
