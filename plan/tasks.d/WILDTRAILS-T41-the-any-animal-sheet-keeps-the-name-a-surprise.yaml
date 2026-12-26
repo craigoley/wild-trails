@@ -1,0 +1,119 @@
+- id: WILDTRAILS-T41
+  title: "next step: tapping an \"Any animal\" chip opens a sheet that says any animal counts, and no longer names or pictures one hidden species"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure detail data, its strings, the sheet render and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/game/speciesDetail.ts
+    - src/utils/constants.ts
+    - src/rendering/DetailSheet.ts
+    - src/game/__tests__/species-detail.test.ts
+    - src/rendering/__tests__/detail-sheet.test.ts
+  design: |
+    Today two kinds of mission count any animal: catch-in-biome ("Meadow Survey: catch 5 animals here") and
+    catch-in-timephase ("Dawn Patrol: catch 2 at dawn"). Since WILDTRAILS-T40 the chip names them "Any animal"
+    (chipName in src/game/catchTarget.ts). But tapping the chip calls detailSheet.openFor(id, journal) (src/main.ts), and
+    speciesDetailFor (src/game/speciesDetail.ts) still details the stand-in species that targetForMission picks
+    (signatureSpecies or phaseSpecies). So the very first mission, meadow-survey (MISSION_ORDER[0]), opens a sheet
+    headed "Field Mouse", "0/5 caught", with the field mouse's portrait, its hours, "Bait with Seeds" and its wary tip.
+    meadow-dawn opens a sheet headed "Quail", with the quail's portrait (role="img" aria-label="Quail"), "Meadow ·
+    Active at dawn" and its bait, while the journal still shows that animal as "???".
+    1. src/game/speciesDetail.ts: SpeciesDetail gains `anyAnimal: boolean`, copied from the target that targetForMission
+       returns (true exactly for catch-in-biome and catch-in-timephase). When it is true, speciesDetailFor sets:
+       - displayName: TARGET_CHIP.anyAnimal ("Any animal"), the same word as the chip;
+       - habitat: for catch-in-biome, BIOMES[req.biome].displayName; for catch-in-timephase, SPECIES_DETAIL.anyLand;
+       - activity: for catch-in-biome, SPECIES_DETAIL.ownHours; for catch-in-timephase, ACTIVITY_LABEL[req.phase];
+       - baitLabel: '' and wary: false, and warinessTip: SPECIES_DETAIL.anyAnimalTip;
+       - why.alsoServes: [] (the reverse lookup by stand-in species means nothing when no species is named).
+       `species`, `progress`, `count` and why.tracked are filled exactly as today. A mission that needs one species
+       (catch-species, track-and-catch, research) gets anyAnimal false and every field exactly as today.
+    2. src/utils/constants.ts, SPECIES_DETAIL: add three short strings with a comment that they are for a mission any
+       animal counts for: `anyLand: 'Any land'`, `ownHours: 'each animal keeps its own hours'` and
+       `anyAnimalTip: 'Any animal counts. Bait for the one you see.'`. They are true (each animal has its own
+       activityWindow and bait in SPECIES) and short enough for a phone sheet (roadmap goal 8). Touch nothing else.
+    3. src/rendering/DetailSheet.ts, render: when d.anyAnimal is true, the lead draws no species portrait (no
+       speciesThumbHtml call, so no stand-in picture and no stand-in aria-label), and the How section shows only the
+       tip line, without the "Bait with" line. The lead name, the progress, the Where line and the Why section render
+       as today from the new values. Keep three sections (Where, How, Why). When d.anyAnimal is false the markup is
+       exactly as today.
+    4. Change nothing else: targetForMission, the chip (src/rendering/TargetChip.ts), its portrait, the near pulse,
+       main.ts, the mission panel and the counting in src/game/Missions.ts are untouched. Nothing saved, priced or
+       unlocked changes. src/game/ still never imports three.
+    Tests: the pure data in a new describe block in src/game/__tests__/species-detail.test.ts, the sheet's DOM in
+    src/rendering/__tests__/detail-sheet.test.ts. Both files use MISSION_ORDER[0] (meadow-survey, a land mission) for
+    their existing cases: the WHERE case expects the stand-in's ACTIVITY_LABEL, the HOW case's `bold` pick finds
+    meadow-survey (field mouse, detectionRadius 2.5) and expects SPECIES_DETAIL.boldTip, and the sheet case expects
+    the stand-in's displayName in the text. Point those cases at the first mission whose requirement names one species
+    (catch-species, track-and-catch or research) so they keep pinning today's species sheet; do not delete them. Add no
+    new test file. The sheet is HTML, so none of the 17 stored canvas pictures moves (e2e/visual.spec.ts captures
+    `#app canvas`). Put before and after pictures of the sheet for Meadow Survey and Dawn Patrol on a phone in the
+    pull request. The dismissal guard is a new test in detail-sheet.test.ts that opens the sheet for meadow-dawn and
+    closes it by the handle, a scrim tap and Escape; keep the existing dismissal test as it is.
+    INVARIANT species-sheet-unchanged: a mission that needs one species still opens a sheet with that species' name, portrait, land, hours, bait and wary tip.
+    INVARIANT tracked-goal-shown: every mission's sheet still shows its tracked goal's title, progress, count and points.
+    INVARIANT sheet-dismissal: the sheet still closes by its handle, a scrim tap and Escape.
+  acceptance:
+    - claim: "For the land mission meadow-survey, speciesDetailFor returns anyAnimal true, the name \"Any animal\", the Meadow as its land, the own-hours line as its time, no bait and the any-animal tip."
+      proof: "unit test: WILDTRAILS-T41 a land mission's detail says any animal counts here"
+    - claim: "For the time-of-day mission meadow-dawn, speciesDetailFor returns the name \"Any animal\", \"Any land\" as its land and ACTIVITY_LABEL.dawn as its time."
+      proof: "unit test: WILDTRAILS-T41 a time-of-day mission's detail says any animal counts at that time"
+    - claim: "The sheet opened for meadow-dawn reads \"Any animal\", has no species portrait and no \"Bait with\" line, and neither its text nor any aria-label inside it holds the quail's display name."
+      proof: "unit test: WILDTRAILS-T41 the dawn mission's sheet keeps the hidden animal's name out"
+    - claim: "The sheet opened for meadow-survey reads \"Any animal\" and the Meadow, and its text does not hold the field mouse's display name."
+      proof: "unit test: WILDTRAILS-T41 the land mission's sheet says Any animal and names the land"
+    - claim: "invariant:species-sheet-unchanged a mission that needs one species still opens a sheet with that species' name, portrait, land, hours, bait and wary tip."
+      proof: "unit test: WILDTRAILS-T41 a species mission's sheet still names its species and its bait"
+      kind: guard
+    - claim: "invariant:tracked-goal-shown every mission's sheet still shows its tracked goal's title, progress, count and points."
+      proof: "unit test: WILDTRAILS-T41 every mission's sheet still shows its tracked goal"
+      kind: guard
+    - claim: "invariant:sheet-dismissal the sheet still closes by its handle, a scrim tap and Escape."
+      proof: "unit test: WILDTRAILS-T41 the any-animal sheet still closes by its handle, a scrim tap and Escape"
+      kind: guard
+  rationale: |
+    Roadmap goal 6 (decided), "An empty page invites": an animal still missing from an open land shows "???" and "Its
+    name stays a surprise". Goal 7 (decided), "Always a next step": the player sees what to look for now and where.
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the first mission a new player gets, the chip says "Any animal 0/5"; tapping it today
+    opens a sheet headed "Field Mouse" with the mouse's bait, so the player reads that only mice count. On Dawn Patrol
+    the sheet is headed "Quail" with the quail's picture and bait, though the journal still hides that animal as "???",
+    and the screen reader reads "Quail" from the portrait. After this task the sheet says the same as the chip: "Any
+    animal", where (the Meadow, or any land) and when (each animal keeps its own hours, or Active at dawn), and "Any
+    animal counts. Bait for the one you see." The surprise stays for the journal.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes, for goal 6 and 7. Goals 1 to 9 have
+    merged tasks (WILDTRAILS-T1 to T40); this is the fault WILDTRAILS-T40 named and left open in its rationale ("Out of
+    scope: tapping the chip still opens the stand-in species' detail sheet (src/game/speciesDetail.ts) ... a later look
+    can judge those on their own").
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for DetailSheet, detail-sheet and detail
+    sheet finds only WILDTRAILS-T13 (motion), T20 (left the sheet as is) and T40 (out of scope); plan/tasks.yaml holds no
+    WILDTRAILS task. docs/chip-detail-sheet-recon.md chose a stand-in species so every challenge has something to draw;
+    it is a design note, not a ruling that the sheet must name it, and T40 already ruled the chip must not.
+    Settled by lookup: does the fault exist at HEAD? -> yes. speciesDetailFor returns def.displayName of
+    targetForMission's species for every mission (src/game/speciesDetail.ts), DetailSheet.render prints it in
+    .detail-name with speciesThumbHtml(d.species, ...) whose aria-label is the displayName (src/rendering/DetailSheet.ts,
+    src/rendering/speciesPortrait.ts), and src/rendering/__tests__/detail-sheet.test.ts pins the stand-in's name for
+    MISSION_ORDER[0], which is 'meadow-survey' {kind 'catch-in-biome', biome 'meadow', count 5} (src/utils/constants.ts).
+    phaseSpecies('dawn') is the quail, activityWindow 'dawn'.
+    Settled by lookup: are the new words true? -> yes. Each species has its own activityWindow and bait in SPECIES
+    (src/utils/constants.ts: the field mouse 'any', the quail 'dawn', the hedgehog 'dusk'), so "each animal keeps its own
+    hours" and "Bait for the one you see" hold (goal 3, "The facts are true").
+    Settled by lookup: which existing tests change? -> src/game/__tests__/species-detail.test.ts (WHERE and HOW cases
+    reach meadow-survey) and src/rendering/__tests__/detail-sheet.test.ts (the open case expects the stand-in name);
+    both are in files:. src/game/__tests__/catch-target.test.ts and src/rendering/__tests__/target-chip.test.ts read
+    targetForMission and the chip, which do not change.
+    Settled by lookup: does it touch prices, unlocks, the saved journal, accounts or a server (roadmap Not now)? -> no;
+    it changes the sheet's words and picture only.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Out of scope: the chip itself still draws the stand-in's portrait beside "Any animal" (src/rendering/TargetChip.ts),
+    and the near pulse still looks for the stand-in; goal 6 asks only that the name stay a surprise, and the chip's
+    accessible name is its own aria-label, which already says "Any animal". A later play can judge the picture.
+    Span (Rule 19): one claim (the sheet says what the chip says) needs the pure data, its strings and the render
+    together, so risk high, band span.
+    Overlap: none in flight; no queued task lists these files.
