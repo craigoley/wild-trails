@@ -4556,6 +4556,8 @@ export const SPECIES_MODEL: Record<
   roedeer: {
     kind: 'rabbit',
     accent: 0xf0e6d2,
+    legHeightR: 1.0, // a slender deer on long legs, high above the low badger
+    bodyLengthR: 1.5, // a short compact body
     earHeightR: 0.65,
     earRadiusR: 0.16,
     tailRadiusR: 0.16,
@@ -4734,6 +4736,8 @@ export const SPECIES_MODEL: Record<
   reddeer: {
     kind: 'rabbit',
     accent: 0xc8a878, // pale rump patch
+    legHeightR: 1.0, // a big deer on tall legs
+    bodyLengthR: 1.8, // a longer, deeper body than the roe deer's
     earHeightR: 0.55,
     earRadiusR: 0.16,
     tailRadiusR: 0.16,
