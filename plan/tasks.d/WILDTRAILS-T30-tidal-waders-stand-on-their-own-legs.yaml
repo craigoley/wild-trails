@@ -1,0 +1,131 @@
+- id: WILDTRAILS-T30
+  title: "animals: on the Tidal the avocet and the redshank stand tall, the avocet's bill turns up, and the five waders look different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants and the bird builder that draws them lives in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.75
+  files:
+    - src/utils/constants.ts
+    - src/rendering/models/builders.ts
+    - src/rendering/__tests__/tidal-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/tidal-saltmarsh-visual-linux.png
+  design: |
+    Today the Tidal, the tenth land in BIOME_ORDER (src/utils/constants.ts), draws its five waders with one shape. The
+    dunlin (0x8a7a68, size 0.24), oystercatcher (0x2a2a2e, 0.36), redshank (0x7a6a52, 0.30), avocet (0xe6e8ec, 0.36)
+    and knot (0x9a958a, 0.30) are all kind 'bird' (buildBird in src/rendering/models/builders.ts): an egg on two short
+    stub legs, with a straight beak and a crest. Only the beak length (0.5 to 0.95) and the colour differ. All five run
+    the one 'wader' budget with no signature (SPECIES_BEHAVIOR), so they also move alike. The redshank and the knot are
+    one size with beaks of 0.7 and 0.6. The oystercatcher and the avocet are one size with beaks of 0.9 and 0.95. Yet
+    the profiles say the redshank walks "on bright orange-red legs" and the avocet has "the elegant up-curved bill ...
+    on long blue-gray legs". No wader has a crest in life, yet each draws one.
+    1. src/utils/constants.ts, SPECIES_MODEL: buildBird already reads `birdLegR` (a multiplier on the stub-leg height)
+       and `tailLengthR`. Add one optional field with a doc comment if it is not there yet:
+       - `beakDroopRad?: number`: how far the beak points down from straight ahead, in radians (default 0). A value
+         below 0 tilts the beak up. WILDTRAILS-T29 (the Moor, open PR #316) adds this same field for the curlew. If it
+         has merged when this is built, reuse it as it is and do not add a second name for the same setting.
+       Set the five Tidal entries to their true outlines and keep each `accent` and `beakLengthR`:
+       - avocet: the longest legs of the five (`birdLegR` at least 2.5) and its bill tilted up (`beakDroopRad` about
+         -0.45).
+       - redshank: long legs (`birdLegR` about 2). Its legs draw in its orange-red accent, as its profile says.
+       - oystercatcher: medium legs (`birdLegR` about 1.4), a straight bill.
+       - knot: short legs (`birdLegR` about 0.8) and a short level tail (`tailLengthR`), so it sits low and stout.
+       - dunlin: short legs (`birdLegR` about 1), the smallest of the five, and its bill drooping a little at the end
+         (`beakDroopRad` about 0.2).
+       - all five: `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. src/rendering/models/builders.ts, buildBird:
+       - add an exported pure helper `beakPitchRad(cfg)` in builders.ts that returns the beak's rotation about its
+         base from `cfg.beakDroopRad ?? 0` (down when above 0, up when below 0, exactly today's level beak at 0), and
+         have buildBird call `beakPitchRad(` to set the beak's rotation. If WILDTRAILS-T29 has merged and buildBird
+         already pitches the beak, move that rule into this helper, keep its result, and check that a negative value
+         tilts the beak up.
+       - the crest is drawn only when `crestHeightR` is not 0. If T28 or T29 has merged, this rule is already there.
+       - a bird with none of these settings and a crest above 0 builds the same meshes in the same places as today.
+       - use the existing add() and flatMat() helpers, take every dimension from constants (no magic numbers, as the
+         file header asks), keep every model foot-origin (lowest point at y = 0) and facing +z.
+    3. Gaits, budgets and signatures do not change. Nothing in src/game/ changes. Nothing saved, priced or unlocked
+       changes.
+    4. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/tidal-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as cave-outlines.test.ts and season-contrast.test.ts do). It measures each model with
+    Box3.setFromObject, measures the beak's tip against its base, and counts the meshes. The tidal, cave-outlines and
+    season-contrast tests stay green and are not changed.
+    Pictures: the stored `tidal-saltmarsh` picture (e2e/visual.spec.ts, at=80,120) shows the Tidal, so it may move.
+    Reseed it in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md,
+    and commit only that picture. Put before and after pictures of the Tidal in the pull request.
+    INVARIANT plain-bird-kept: a bird with none of the outline settings, such as the robin, still builds a body, two legs, a head, a beak and a crest in the same places.
+    INVARIANT foot-origin: every Tidal animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Tidal mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the five Tidal waders keep their size, catch rate, flee speed, detection radius, bait and activity window.
+  acceptance:
+    - claim: "The avocet's and the redshank's legs are each at least twice as tall as the dunlin's and the knot's, and the avocet's are the tallest of the five."
+      proof: "unit test: WILDTRAILS-T30 the avocet and the redshank stand tallest on their legs"
+    - claim: "The avocet's beak tip is higher than its beak base, and the oystercatcher's beak points straight ahead."
+      proof: "unit test: WILDTRAILS-T30 the avocet's bill turns up"
+    - claim: "None of the five Tidal waders has a crest mesh."
+      proof: "unit test: WILDTRAILS-T30 the tidal waders have no crest"
+    - claim: "The five Tidal waders have five different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent, or the beak pitch differs by at least 0.3 radians."
+      proof: "unit test: WILDTRAILS-T30 the five tidal waders have five different outlines"
+    - claim: "The avocet's model settings tilt its beak up with a negative beak pitch."
+      proof: "grep: beakDroopRad: - in src/utils/constants.ts"
+    - claim: "buildBird reaches the new beak-pitch rule: it calls beakPitchRad to set every bird's beak rotation."
+      proof: "grep: beakPitchRad( in src/rendering/models/builders.ts"
+    - claim: "invariant:plain-bird-kept the robin still builds a body, two legs, a head, a beak and a crest in the same places."
+      proof: "unit test: WILDTRAILS-T30 a bird with no outline settings builds as before"
+      kind: guard
+    - claim: "invariant:foot-origin every Tidal animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T30 every tidal model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Tidal mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T30 every tidal animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the five Tidal waders keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T30 the tidal waders catch as before"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the saltmarsh the white bird on very long legs with its bill turned up is the avocet.
+    The brown one striding on tall red legs is the redshank. The pied bird with the long straight orange bill is the
+    oystercatcher, the low stout grey one is the knot, and the smallest, with a bill that dips at the end, is the
+    dunlin. No wader wears a false crest. The player can tell which of the five they are creeping up on before the name
+    appears, and the journal portrait and the target chip show the same shapes. The picture is now true too, as goal 3
+    asks: waders stand on long legs, not on stubs.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (the merged
+    list holds WILDTRAILS-T2 to T24, and T1 is merged in plan/tasks.d). Goal 9 has work left. The Cave (T25), the Coast
+    (T26) and the otter's size (T27) are merged: buildBat, buildEel, neckLengthR, wingLengthR and birdLegR are in
+    src/rendering/models/builders.ts and src/utils/constants.ts. The Riverbank birds (T28, PR #314) and the Moor (T29,
+    PR #316) are open pull requests.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for dunlin, oystercatcher, redshank,
+    avocet and tidal-outlines finds nothing. WILDTRAILS-T25's rationale named the Tidal waders as later shape work.
+    Settled by lookup: how is the Tidal drawn today? -> five kind 'bird' entries with crests 0.1, stub legs and
+    straight beaks 0.5 to 0.95, sizes 0.24 to 0.36, all on the 'wader' budget with no signature (SPECIES,
+    SPECIES_MODEL and SPECIES_BEHAVIOR in src/utils/constants.ts, buildBird in src/rendering/models/builders.ts).
+    Settled by lookup: why the Tidal before the Pine Forest, which comes earlier in BIOME_ORDER? -> the Pine Forest's
+    animals already differ at a glance: the capercaillie is the biggest bird there (0.52) and black, the crested tit
+    alone has a tall crest (0.55), the coal tit (0.24, dark) and the crossbill (0.30, brick red) differ by size and
+    colour, and the pine marten is a quadruped. On the Tidal two pairs share one size and near one beak, and all five
+    are drawn on the wrong legs, so a player gains more here (SPECIES, SPECIES_MODEL).
+    Settled by lookup: are the outlines true? -> yes, by the game's own profiles. The redshank picks worms "on bright
+    orange-red legs", the avocet has "the elegant up-curved bill ... on long blue-gray legs", the oystercatcher has a
+    "stout orange bill", and the dunlin is "the commonest small shorebird" (SPECIES profiles, src/utils/constants.ts).
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: can a unit test see the shape? -> yes. buildAnimalModel runs in Node with three, as
+    src/rendering/__tests__/cave-outlines.test.ts already shows.
+    Settled by lookup: does it move a stored picture? -> possibly `tidal-saltmarsh` (e2e/visual.spec.ts, at=80,120).
+    The reseed steps are in e2e/README.md.
+    Shapes are made in code (roadmap "Always"): longer legs and a beak pitch are a scale and a rotation of primitives.
+    No new asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The new field in constants.ts and the builder that
+    reads it must land together: either file alone does not compile or draws nothing new.
+    Overlap: WILDTRAILS-T28 (PR #314) and T29 (PR #316) edit the same two files, so dispatch serialises them. The field
+    name beakDroopRad matches T29's, so whichever merges first adds it and the other reuses it.
