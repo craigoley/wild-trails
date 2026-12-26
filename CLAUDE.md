@@ -53,7 +53,8 @@ writes what it saw to `play-report/`: `report.json` and pictures. It walks up to
 tries to catch them, opens every panel and reloads. It takes about two and a half minutes.
 Run it when a change touches how the game looks or plays, and look at the pictures.
 `play.yml` runs the same on GitHub for every change to the game, and the fleet can start
-it there at any time. It is not a required check. The scene is drawn in software there, so
+it there at any time. It is not a required check, but
+a Dependabot update waits for it. The scene is drawn in software there, so
 its frame times say nothing about how smooth the game is.
 
 ## Deployment
@@ -62,8 +63,19 @@ no API endpoints — static client app. The live address is
 https://wild-trails-game.vercel.app.
 
 ## PR workflow
-Branch from latest main, PR, never commit to main directly. Visual/feel PRs open
-as **DRAFT** — they need a device playtest before merge.
+Branch from latest main, PR, never commit to main directly. The **Remudero fleet**
+builds the tasks in `plan/tasks.d/`, reviews every pull request and merges it when
+the required checks pass: `Lint`, `Test`, `Build`, `E2E smoke (L2)` and
+`remudero-review`. A pull request needs an `Acceptance:` block (claim and proof)
+and a `Remudero-Task:` line, or that review cannot pass.
+
+A visual or feel PR that a person or a session opens stays a **DRAFT** until a
+device playtest. The fleet's own PRs show the change in the `Play` pictures.
+
+The Claude review only comments. The fleet cannot push `.github/workflows/` files,
+so a person or a session opens those PRs. Dependabot's minor and patch updates
+merge themselves once the checks pass. The fleet decides on a major one and on any
+update of a package that ships in the game (`three`).
 
 ## Roadmap
 See `plan/roadmap.md`.
