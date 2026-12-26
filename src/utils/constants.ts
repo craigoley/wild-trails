@@ -4738,38 +4738,52 @@ export const SPECIES_MODEL: Record<
     earRadiusR: 0.16,
     tailRadiusR: 0.16,
   },
-  // Pine Forest (§4.2) — four pinewood BIRDs (the crested tit's signature crest) + the pine marten
-  // (the low MOUSE build, like the otter — long body + a long bushy tail; the agile climber's read).
+  // Pine Forest (§4.2) — four pinewood BIRDs, each its own outline (the crested tit alone wears a crest) + the
+  // pine marten (the MOUSE build stretched long and lifted on its legs; the lithe climber's read).
   crossbill: {
     kind: 'bird',
     accent: 0xe0d2a8, // pale underparts
     beakLengthR: 0.35,
-    crestHeightR: 0.15,
+    beakDroopRad: 0.3, // the bill tipped down as it levers at a cone
+    crestHeightR: 0, // no crest
+    birdLegR: 0.7, // clings low to the cones
+    tailLengthR: 0.6, // a short tail held level
+    tailRadiusR: 0.16,
+    tailCockRad: 0,
   },
   coaltit: {
     kind: 'bird',
     accent: 0xf0f0ee, // the white nape-patch
     beakLengthR: 0.3,
-    crestHeightR: 0.1,
+    crestHeightR: 0, // no crest
+    tailLengthR: 0.8, // a thin tail flicked up
+    tailRadiusR: 0.08,
+    tailCockRad: 0.45,
   },
   crestedtit: {
     kind: 'bird',
     accent: 0xece4d4,
     beakLengthR: 0.3,
-    crestHeightR: 0.55, // the signature crest
+    crestHeightR: 0.55, // the signature crest — the only crest in the land
   },
   capercaillie: {
     kind: 'bird',
     accent: 0x6a3a2a, // rufous wing / red brow-wattle
     beakLengthR: 0.35,
-    crestHeightR: 0.2,
+    crestHeightR: 0, // no crest
+    neckLengthR: 0.35, // the thick neck of a turkey-sized grouse
+    tailLengthR: 0.9, // a broad tail fanned up behind it
+    tailRadiusR: 0.45,
+    tailCockRad: 1.0,
   },
   pinemarten: {
     kind: 'mouse',
     accent: 0xe8d8b0, // the cream throat-bib
     earHeightR: 0.3,
     earRadiusR: 0.16,
-    tailLengthR: 1.2,
+    bodyLengthR: 2.2, // longer than the field mouse
+    legHeightR: 0.5, // higher on its legs than the otter
+    tailLengthR: 1.4, // a long bushy tail
     tailRadiusR: 0.2,
   },
   // Cave (§4.2) — four bats (the BAT build: wings + ears, no beak or legs) + the eel (the EEL build:
