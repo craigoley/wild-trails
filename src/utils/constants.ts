@@ -4913,13 +4913,22 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0xfff0a0, // bright lemon head accent
     beakLengthR: 0.45,
-    crestHeightR: 0.15,
+    crestHeightR: 0, // a bunting has no crest
+    neckLengthR: 0.15, // sits up on the hedge-top to sing
+    birdLegR: 1.0,
+    tailLengthR: 1.4, // a long tail held level behind it
+    tailRadiusR: 0.12,
+    tailCockRad: 0,
   },
   whitethroat: {
     kind: 'bird',
     accent: 0xf4f1ea, // the white throat patch
     beakLengthR: 0.4,
-    crestHeightR: 0.2,
+    crestHeightR: 0, // a warbler has no crest
+    birdLegR: 0.8, // sits lower in the bramble
+    tailLengthR: 1.0, // a shorter tail, flicked up
+    tailRadiusR: 0.1,
+    tailCockRad: 0.55,
   },
   dormouse: {
     kind: 'mouse',
