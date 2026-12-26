@@ -1,0 +1,124 @@
+- id: WILDTRAILS-T36
+  title: "animals: on the Savanna the zebra, the wildebeest and the gazelle stand on long legs, the lion is long and low, and the ostrich holds its head up high"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants and their test in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.65
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/savanna-outlines.test.ts
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the Savanna, the sixteenth land in BIOME_ORDER (src/utils/constants.ts), draws its lion (0xc99a52, size 0.5),
+    zebra (0xdcd6c8, 0.55), wildebeest (0x5a5048, 0.54) and gazelle (0xc69a5a, 0.38) with one shape: kind 'mouse', the
+    shared quadruped of buildQuadruped (src/rendering/models/builders.ts) with no `legHeightR` or `bodyLengthR`, so each
+    is the field mouse's long low body on short legs (ANIMAL_MODEL_BASE.legHeightR 0.42, bodyLengthR 1.6). The lion,
+    zebra and wildebeest are within 10 percent of each other in size, so only colour tells them apart. The ostrich
+    (0x33312e, 0.5) is kind 'bird' with no outline setting: an egg on two stub legs with a crest of 0.1 and no neck.
+    The giraffe and the elephant have their own builds and are not touched.
+    buildQuadruped already reads `legHeightR`, `bodyLengthR`, `earHeightR`, `earRadiusR`, `tailLengthR` and
+    `tailRadiusR`, and buildBird reads `birdLegR`, `neckLengthR` and `crestHeightR`. So the change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the five entries to their true outlines and keep each `kind` and
+       `accent` (src/game/__tests__/savanna.test.ts asserts the four grazers stay kind 'mouse' and the ostrich 'bird'):
+       - zebra: a horse on tall legs (`legHeightR` about 1.1), a long body (`bodyLengthR` about 1.9) and tall upright
+         ears (`earHeightR` about 0.5).
+       - wildebeest: tall legs (`legHeightR` about 1.0), a shorter deep body (`bodyLengthR` about 1.5) and low spread
+         ears (`earHeightR` about 0.25, `earRadiusR` about 0.12).
+       - gazelle: the longest legs for its size (`legHeightR` about 1.2), a short slim body (`bodyLengthR` about 1.4),
+         keeping its ears and short tail.
+       - lion: a cat, long and low beside the grazers (`legHeightR` about 0.7, `bodyLengthR` about 2.2), small round
+         ears (`earHeightR` about 0.18, `earRadiusR` about 0.16) and a long tail (`tailLengthR` about 1.1).
+       - ostrich: long legs (`birdLegR` about 3), a long neck (`neckLengthR` about 1.2) and `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), and the ground shadow is sized from the model's Box3
+       (src/rendering/EntityRenderer.ts), so they follow the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/savanna-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as riverbank-outlines.test.ts does for the otter and the water vole). It measures each
+    model with Box3.setFromObject, the leg meshes, the body capsule's length, the ostrich's head sphere against its body
+    sphere, and counts the cone meshes. The estuary, tidal, moor, riverbank, cave-outlines and season-contrast tests and
+    src/game/__tests__/savanna.test.ts stay green and are not changed.
+    Pictures: no stored picture in e2e/visual.spec.ts shows the Savanna, so none is reseeded. Put before and after
+    pictures of the Savanna in the pull request.
+    INVARIANT foot-origin: every Savanna animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Savanna mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the five Savanna animals keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The zebra, the wildebeest and the gazelle each stand on legs whose height, divided by the animal's size, is at least twice ANIMAL_MODEL_BASE.legHeightR, and the gazelle's ratio is the highest of the three."
+      proof: "unit test: WILDTRAILS-T36 the zebra, the wildebeest and the gazelle stand on long legs"
+    - claim: "Of the four Savanna quadrupeds the lion has the shortest legs and the longest body, both divided by its size."
+      proof: "unit test: WILDTRAILS-T36 the lion is long and low beside the grazers"
+    - claim: "The ostrich's legs, divided by its size, are at least twice as tall as a bird's default stub legs, its head stands higher above its body than on a bird with no neck, and it has no crest mesh."
+      proof: "unit test: WILDTRAILS-T36 the ostrich stands tall on a long neck"
+    - claim: "The four Savanna quadrupeds have four different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent."
+      proof: "unit test: WILDTRAILS-T36 the four savanna quadrupeds have four different outlines"
+    - claim: "invariant:foot-origin every Savanna animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T36 every savanna model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Savanna mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T36 every savanna animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the five Savanna animals keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T36 the savanna animals catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Savanna outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the open plain the zebra and the wildebeest stand tall on long legs, the zebra longer
+    with its ears up and the wildebeest shorter and deeper with its ears out to the side. The small one on the longest
+    legs is the gazelle. The long low cat with the long tail is the lion, the hardest catch in the land, so the player
+    can tell it from the herd before it melts away. The ostrich holds its head high on a long neck over long legs, the
+    biggest bird alive at last looking like one. Today the lion, the zebra and the wildebeest are the same mouse-shaped
+    body on short legs at nearly one size, and the ostrich is an egg on stubs. The journal portrait and the target chip
+    show the same shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (WILDTRAILS-T1
+    to T24 are merged). Goal 9 has work left: the Cave, Coast, Riverbank, Moor, Tidal and Estuary are merged
+    (WILDTRAILS-T25 to T30 and T34), WILDTRAILS-T33 (open pull request #325) takes the Alpine, and WILDTRAILS-T35 (this
+    run) takes the Hedgerow.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for zebra, wildebeest, lion, ostrich and
+    savanna-outlines finds nothing.
+    Settled by lookup: why the Savanna and not the Desert, which comes before it? -> the Desert's animals already differ
+    by kind and size: the roadrunner (0.38) against the cactus wren (0.24), the jackrabbit's ears (0.72) against the
+    cottontail's (0.5), the kit fox (0.4, ears 0.6) against the kangaroo rat (0.22), and the tortoise's shell. On the
+    Savanna three animals share one shape within 10 percent of one size (SPECIES and SPECIES_MODEL in
+    src/utils/constants.ts).
+    Settled by lookup: how is the Savanna drawn today? -> lion, zebra, wildebeest and gazelle are kind 'mouse' with only
+    accent, tail and (gazelle) ear settings; the ostrich is kind 'bird' with beakLengthR 0.3 and crestHeightR 0.1
+    (SPECIES_MODEL in src/utils/constants.ts).
+    Settled by lookup: does the builder need a change? -> no. buildQuadruped reads legHeightR and bodyLengthR, and
+    buildBird reads birdLegR, neckLengthR and crestHeightR (src/rendering/models/builders.ts). The otter (WILDTRAILS-T27,
+    T28) set the same quadruped settings.
+    Settled by lookup: is the kind pinned elsewhere? -> yes. src/game/__tests__/savanna.test.ts asserts the four grazers
+    stay kind 'mouse' and the ostrich 'bird', so the task keeps every kind.
+    Settled by lookup: are the outlines true? -> by the game's own profiles the ostrich is "the biggest bird alive" that
+    "sprints", the gazelle "pronking high into the air on stiff legs", the zebra a horse in "a galloping herd", and the
+    lion a cat that hunts "in the grass" (SPECIES in src/utils/constants.ts).
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: does it move a stored picture? -> no. e2e/visual.spec.ts stores no Savanna picture.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs, bodies and necks are scales of the existing primitives. No new
+    asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings and the test that measures them must
+    land together.
+    Overlap: WILDTRAILS-T33 (the Alpine) and WILDTRAILS-T35 (the Hedgerow) edit other entries of the same constants.ts,
+    so dispatch serialises them. Every animal's settings live in that one table, so no split avoids it.

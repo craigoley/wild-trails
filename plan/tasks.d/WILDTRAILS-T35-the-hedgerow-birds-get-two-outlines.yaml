@@ -1,0 +1,116 @@
+- id: WILDTRAILS-T35
+  title: "animals: on the Hedgerow the yellowhammer trails a long level tail and the whitethroat cocks its tail, and the two birds look different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and the stored picture in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.7
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/hedgerow-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the Hedgerow, the twelfth land in BIOME_ORDER (src/utils/constants.ts), draws its two birds with one shape at
+    one size. The yellowhammer (0xe8c84a, size 0.42) and the whitethroat (0xa6936f, size 0.40) are both kind 'bird'
+    (buildBird in src/rendering/models/builders.ts) with no outline setting: an egg on two stub legs, a straight beak
+    (0.45 and 0.40) and a crest (0.15 and 0.20). They differ in size by 5 percent, so only the colour tells them apart.
+    Neither has a crest in life, yet each draws one. The Hedgerow's two mammals already differ (the harvest mouse is
+    smaller with a tail more than twice the bank vole's), so they are not touched.
+    buildBird already reads every setting this task needs: `birdLegR`, `neckLengthR`, `tailLengthR`, `tailRadiusR`,
+    `tailCockRad` and `crestHeightR` (0 draws no crest). So the change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the two Hedgerow bird entries to their true outlines and keep each
+       `accent` and `beakLengthR`:
+       - yellowhammer: a bunting that sits up on the hedge-top to sing, with a short neck (`neckLengthR` about 0.15),
+         standard legs (`birdLegR` about 1.0) and a long tail held level (`tailLengthR` about 1.4, `tailRadiusR` about
+         0.12, `tailCockRad` 0).
+       - whitethroat: a restless scrub warbler that sits lower in the bramble (`birdLegR` about 0.8) with a shorter
+         tail cocked up (`tailLengthR` about 1.0, `tailRadiusR` about 0.1, `tailCockRad` about 0.55).
+       - both: `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/hedgerow-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as riverbank-outlines.test.ts does). It measures each model with Box3.setFromObject, the
+    two leg meshes, the tail mesh's pitch (rotation.x) and how far its tip reaches behind the body, and counts the cone
+    meshes. The estuary, tidal, moor, riverbank, cave-outlines and season-contrast tests stay green and are not changed.
+    Pictures: the stored `hedgerow-corridor` picture (e2e/visual.spec.ts, at=0,-24) shows the Hedgerow, so it may move.
+    Reseed it in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md,
+    and commit only that picture. Put before and after pictures of the Hedgerow in the pull request.
+    INVARIANT foot-origin: every Hedgerow animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Hedgerow mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the two Hedgerow birds keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The yellowhammer's tail is held level (pitch within 0.05 radians of 0) and its tip reaches farther behind the body than the whitethroat's."
+      proof: "unit test: WILDTRAILS-T35 the yellowhammer trails a long level tail"
+    - claim: "The whitethroat's tail is cocked up at least 0.4 radians, and its legs are shorter than the yellowhammer's."
+      proof: "unit test: WILDTRAILS-T35 the whitethroat sits low and cocks its tail"
+    - claim: "Neither Hedgerow bird has a crest mesh."
+      proof: "unit test: WILDTRAILS-T35 the hedgerow birds have no crest"
+    - claim: "The two Hedgerow birds have two different outlines: the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent, or the tail pitch differs by at least 0.4 radians."
+      proof: "unit test: WILDTRAILS-T35 the two hedgerow birds have two different outlines"
+    - claim: "invariant:foot-origin every Hedgerow animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T35 every hedgerow model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Hedgerow mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T35 every hedgerow animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the two Hedgerow birds keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T35 the hedgerow birds catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Hedgerow outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: along the hedge the bird sitting up with a long tail straight out behind is the
+    yellowhammer, and the one sitting lower in the bramble with its tail flicked up is the whitethroat. Today the two are
+    the same egg with the same crest at nearly the same size, so on a phone the player cannot tell which one they are
+    creeping up on until the name appears. The Hedgerow is an early land, one step off the Meadow, so many players meet
+    these two birds soon. The journal portrait and the target chip show the same shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (WILDTRAILS-T1
+    to T24 are merged). Goal 9 has work left: the Cave, Coast, Riverbank, Moor, Tidal and Estuary are merged
+    (WILDTRAILS-T25 to T30 and T34), and WILDTRAILS-T33 (open pull request #325) takes the Alpine.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for whitethroat, yellowhammer and
+    hedgerow-outlines finds nothing. WILDTRAILS-T34's rationale leaves "the Hedgerow's three birds" for a later plan.
+    Settled by lookup: why the Hedgerow next? -> it is the next land after the Alpine in BIOME_ORDER, and its two birds
+    are one shape at sizes 0.42 and 0.40, the closest pair of any land not yet done. The earlier lands were judged to
+    differ already: the Highlands' ptarmigan and dotterel by coat and size (WILDTRAILS-T29's rationale), and the Pine
+    Forest's birds by crest, size and colour (WILDTRAILS-T30's rationale). The Hazel Copse has one bird and one mouse.
+    Settled by lookup: how is the Hedgerow drawn today? -> SPECIES_MODEL yellowhammer {beakLengthR 0.45, crestHeightR
+    0.15} and whitethroat {beakLengthR 0.4, crestHeightR 0.2}, no legs, neck or tail setting (src/utils/constants.ts).
+    Settled by lookup: does the builder need a change? -> no. buildBird reads birdLegR, neckLengthR, tailLengthR,
+    tailRadiusR, tailCockRad and crestHeightR today (src/rendering/models/builders.ts, buildBird and addBirdTail).
+    Settled by lookup: are the outlines true? -> the game's profiles put the yellowhammer singing from "the hedge-top" and
+    the whitethroat as "a restless scrub warbler" that dives "back into the hedge" (SPECIES in src/utils/constants.ts).
+    In life the yellowhammer is a long-tailed bunting and the whitethroat a warbler that often raises its tail; neither
+    has a crest.
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: can a unit test see the shape? -> yes. src/rendering/__tests__/riverbank-outlines.test.ts builds
+    and measures bird tails in Node.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL through buildBird. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> possibly `hedgerow-corridor` (e2e/visual.spec.ts, at=0,-24).
+    The reseed steps are in e2e/README.md.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs, necks and tails are scales of the existing primitives. No new
+    asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and the
+    stored picture they move must land together.
+    Overlap: WILDTRAILS-T33 (the Alpine) and WILDTRAILS-T36 (the Savanna) edit other entries of the same constants.ts,
+    so dispatch serialises them.
