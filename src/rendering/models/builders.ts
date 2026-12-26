@@ -342,6 +342,20 @@ function addBirdTail(
   if (length <= 0) return;
 
   const halfBodyLength = bodyR * body.scale.z;
+  const rootY = body.position.y + bodyR * B.birdTailRootLiftR;
+  const rootZ = -halfBodyLength * B.birdTailRootReachR;
+  if (def.biome === 'riverbank') {
+    const radius = def.size * (cfg.tailRadiusR ?? B.birdTailRadiusR);
+    const geometry = new ConeGeometry(radius, length, SEG);
+    // Aim the tip back, flatten the cone, then place its base at the pitch pivot.
+    geometry.rotateX(-Math.PI / 2);
+    geometry.scale(1, B.birdTailFlatR, 1);
+    geometry.translate(0, 0, -length / 2);
+    const tail = add(g, geometry, body.material, 0, rootY, rootZ);
+    tail.rotation.x = cfg.tailCockRad ?? 0;
+    return;
+  }
+
   const width = cfg.tailRadiusR === undefined ? bodyR * B.birdTailWidthR : 2 * def.size * cfg.tailRadiusR;
   const geometry = new BoxGeometry(width, bodyR * B.birdTailThickR, length);
   if (cfg.tailCockRad === undefined && cfg.tailRadiusR === undefined) {
@@ -358,8 +372,7 @@ function addBirdTail(
   }
   geometry.translate(0, 0, -length / 2);
   geometry.computeVertexNormals();
-  const tail = add(g, geometry, body.material, 0, body.position.y + bodyR * B.birdTailRootLiftR,
-    -halfBodyLength * B.birdTailRootReachR);
+  const tail = add(g, geometry, body.material, 0, rootY, rootZ);
   tail.rotation.x = cfg.tailCockRad ?? 0;
 }
 

@@ -4414,6 +4414,8 @@ export const ANIMAL_MODEL_BASE = {
   birdTailRootReachR: 0.68, // × body half length — tapered tail root follows the upper back
   birdTailRootLiftR: 0.65, // × body radius
   birdTailTipWidthR: 0.55, // fraction of the tapered tail's width at its root
+  birdTailRadiusR: 0.3, // × size — default half width at the root of a conical tail
+  birdTailFlatR: 0.2, // conical tail thickness as a fraction of its width
   birdWingSideR: 0.85, // × body radius — each folded wing's sideways offset from the midline
   birdWingThickR: 0.25, // × body radius — the wing's half width
   birdWingDepthR: 0.5, // × body radius — the wing's half height
@@ -4447,11 +4449,6 @@ export const ANIMAL_MODEL_BASE = {
   eelHeadStretchZ: 1.3,
   eelBellyHeightR: 0.3, // × segment radius
   eelBellyWidthR: 1.2, // × segment radius
-  // --- the bird's tail (a thin flat tapered wedge fixed at the rear of the body) ---
-  birdBodyStretchZ: 1.25, // the egg-ish body is stretched along z by this much
-  birdTailRadiusR: 0.3, // × size — the tail's half width at the root, when a species sets none
-  birdTailRootR: 0.8, // × the body's rear depth — the root sits a little inside the body
-  birdTailFlatR: 0.2, // the tail's thickness as a fraction of its width (thin and flat)
 } as const;
 
 /** Per-species model config: the shape KIND plus its distinguishing feature
@@ -4475,9 +4472,9 @@ export const SPECIES_MODEL: Record<
     /** Quadruped: leg height × size. When set it replaces ANIMAL_MODEL_BASE.legHeightR. */
     legHeightR?: number;
     beakLengthR?: number;
-    /** Bird: crest height × size. 0 draws no crest; unset draws the default plume. */
     /** Bird: how far the beak tips down from straight ahead, in radians (default 0). */
     beakDroopRad?: number;
+    /** Bird: crest height × size. 0 draws no crest; unset draws the default plume. */
     crestHeightR?: number;
     spikeCount?: number;
     spikeLengthR?: number;
