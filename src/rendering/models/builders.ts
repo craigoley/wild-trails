@@ -283,9 +283,6 @@ function buildBird(def: SpeciesDef): Group {
   const bodyMesh = add(g, new SphereGeometry(bodyR, SEG, SEG), body, 0, bodyY, 0);
   bodyMesh.scale.set(1, 1.1, B.birdBodyStretchZ);
 
-  // A tail, only for the species that set one (its length, width and pitch come from SPECIES_MODEL).
-  if (cfg.tailLengthR !== undefined) addBirdTail(g, body, s, bodyR * B.birdBodyStretchZ, bodyY, cfg);
-
   // Two stub legs.
   const legR = s * B.legRadiusR * 0.8;
   for (const sx of [-1, 1]) {
@@ -319,6 +316,7 @@ function buildBird(def: SpeciesDef): Group {
       0, seatY + neckRise / 2, seatZ + neckReach / 2);
     neck.rotation.x = Math.atan2(neckReach, neckRise);
   }
+  if (cfg.tailLengthR !== undefined) addBirdTail(g, body, s, bodyR, bodyY, s * cfg.tailLengthR, cfg);
   const wingLen = s * (cfg.wingLengthR ?? 0);
   if (wingLen > 0) {
     // Two folded wings along the flanks: flat ellipsoids from the shoulder back, their tips trailing past the body.
@@ -331,17 +329,20 @@ function buildBird(def: SpeciesDef): Group {
   return g;
 }
 
-/** A bird's tail: a thin flat tapered wedge in the body colour, rooted at the rear of the body (-z)
- *  and pitched by `tailCockRad` (0 = straight back, above 0 cocked up, below 0 drooping). `rearZ` is
- *  how far behind the body centre the body ends; `bodyY` is the body centre's height. */
+/** A flat tail at the rear of the body (-z). An explicit pitch selects the tapered tail profile. */
 function addBirdTail(
-  g: Group, mat: MeshStandardMaterial, s: number, rearZ: number, bodyY: number,
+  g: Group, mat: MeshStandardMaterial, s: number, bodyR: number, bodyY: number, len: number,
   cfg: (typeof SPECIES_MODEL)[keyof typeof SPECIES_MODEL],
-): Mesh {
+): void {
   const B = ANIMAL_MODEL_BASE;
-  const len = s * (cfg.tailLengthR ?? 0);
-  const cock = cfg.tailCockRad ?? 0;
-  const rootZ = -rearZ * B.birdTailRootR;
+  const rootZ = -bodyR * B.birdBodyStretchZ * B.birdTailRootR;
+  const cock = cfg.tailCockRad;
+  if (cock === undefined) {
+    // Coast birds use the original flat box tail.
+    add(g, new BoxGeometry(bodyR * B.birdTailWidthR, bodyR * B.birdTailThickR, len), mat,
+      0, bodyY + bodyR * B.birdTailLiftR, rootZ - len / 2);
+    return;
+  }
   // The cone's tip (+y) is turned to point along (0, sin cock, -cos cock), away from the body.
   const dirY = Math.sin(cock);
   const dirZ = -Math.cos(cock);
@@ -349,7 +350,6 @@ function addBirdTail(
     0, bodyY + (dirY * len) / 2, rootZ + (dirZ * len) / 2);
   tail.rotation.x = cock - Math.PI / 2;
   tail.scale.z = B.birdTailFlatR; // flatten the cone's depth (vertical once laid back): thin and flat
-  return tail;
 }
 
 /** A low round body bristling with spikes, small snout, tiny legs. */
