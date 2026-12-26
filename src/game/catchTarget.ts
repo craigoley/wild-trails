@@ -80,6 +80,24 @@ export function chipName(target: CatchTarget): string {
   return target.anyAnimal ? TARGET_CHIP.anyAnimal : SPECIES[target.species].displayName;
 }
 
+/** Would catching `speciesId`, in `biome` at `phase`, count for the mission? Agrees with meets() in
+ *  src/game/Missions.ts: a land mission counts any animal caught in that land, a time-of-day mission any animal
+ *  at that time in any land; every other kind counts exactly the species targetForMission portrays. Pure and
+ *  alloc-free (the frame loop calls it per animal); false for an unknown id. Display-only. */
+export function catchCountsNow(missionId: string, speciesId: SpeciesId, biome: BiomeId, phase: DayPhase): boolean {
+  const def = MISSIONS[missionId];
+  if (!def) return false;
+  const req = def.requirement;
+  switch (req.kind) {
+    case 'catch-in-biome':
+      return biome === req.biome;
+    case 'catch-in-timephase':
+      return phase === req.phase;
+    default:
+      return speciesId === speciesForChallenge(req);
+  }
+}
+
 /** The catch target for a MISSION (the "Catch the hedgehog · 0/3" challenge), or null if unknown.
  *  ⚠️ Pass `out` to REUSE one object per frame (the render-loop caller) — no per-frame allocation; the
  *  panel callers (not per-frame) omit it and get a fresh object. */
