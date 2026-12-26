@@ -116,3 +116,53 @@ describe('WILDTRAILS-T40 the chip names what the mission counts', () => {
     document.body.innerHTML = '';
   });
 });
+
+describe('WILDTRAILS-T42 the chip draws no one animal for an any-animal mission', () => {
+  const chipEl = (t: CatchTarget): HTMLElement => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    chip.update(t, null, false);
+    return document.querySelector('.hud-target') as HTMLElement;
+  };
+
+  it("WILDTRAILS-T42 an any-animal chip shows no one animal's picture", () => {
+    for (const id of MISSION_ORDER) {
+      const k = MISSIONS[id].requirement.kind;
+      if (k !== 'catch-in-biome' && k !== 'catch-in-timephase') continue;
+      const t = targetForMission(id, createJournal())!;
+      const el = chipEl(t);
+      expect(el.querySelector('.species-thumb'), id).toBeNull();
+      expect(el.innerHTML, id).not.toContain(SPECIES[t.species].displayName);
+      expect(el.getAttribute('aria-label')!, id).not.toContain(SPECIES[t.species].displayName);
+      expect(el.querySelector('.hud-target-name')!.textContent, id).toBe('Any animal');
+      expect(el.querySelector('.hud-target-count')!.textContent, id).toBe(`0/${t.count}`);
+    }
+    document.body.innerHTML = '';
+  });
+
+  it("WILDTRAILS-T42 a species mission's chip still shows its portrait", () => {
+    let checked = 0;
+    for (const id of MISSION_ORDER) {
+      const r = MISSIONS[id].requirement;
+      if (r.kind !== 'catch-species' && r.kind !== 'track-and-catch' && r.kind !== 'research') continue;
+      const el = chipEl(targetForMission(id, createJournal())!);
+      const thumb = el.querySelector('.species-thumb');
+      expect(thumb, id).not.toBeNull();
+      expect(thumb!.getAttribute('aria-label'), id).toBe(SPECIES[r.species].displayName);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    document.body.innerHTML = '';
+  });
+
+  it('WILDTRAILS-T42 the portrait comes back when the same stand-in goes from any animal to a species', () => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    const el = document.querySelector('.hud-target') as HTMLElement;
+    chip.update(target({ anyAnimal: true }), null, false);
+    expect(el.querySelector('.species-thumb')).toBeNull();
+    chip.update(target({}), null, false);
+    expect(el.querySelector('.species-thumb')).not.toBeNull();
+    document.body.innerHTML = '';
+  });
+});

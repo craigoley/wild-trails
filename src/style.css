@@ -1939,6 +1939,10 @@ body.find-card-open .hud-bait-notice {
     max-width: calc(var(--hud-left-clear) - var(--hud-left-inset) - var(--hud-left-margin));
   }
 }
+/* An any-animal chip draws no portrait, so the text takes the portrait's place at the left. */
+.hud-target.is-any {
+  padding-left: 11px;
+}
 .hud-target .species-thumb {
   width: 30px;
   height: 30px;

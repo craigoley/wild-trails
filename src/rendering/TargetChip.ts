@@ -53,8 +53,10 @@ export class TargetChip {
       this.sig = sig;
       const name = chipName(target);
       const line = whereWhenLine(ww);
+      // Any animal counts → no one animal's picture (the stand-in would contradict "Any animal").
+      this.el.classList.toggle('is-any', !!target.anyAnimal);
       this.el.innerHTML =
-        speciesThumbHtml(target.species, thumbUrl) +
+        (target.anyAnimal ? '' : speciesThumbHtml(target.species, thumbUrl)) +
         `<span class="hud-target-text">` +
         `<span class="hud-target-name">${name}</span>` +
         `<span class="hud-target-count">${target.progress}/${target.count}</span>` +

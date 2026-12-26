@@ -35,8 +35,8 @@ import { TrackPrints } from './rendering/TrackPrints';
 import { createThumbnailRenderer } from './rendering/thumbnailRenderer';
 import { TargetChip } from './rendering/TargetChip';
 import { DetailSheet } from './rendering/DetailSheet';
-import { targetForMission, targetWhereWhen, type CatchTarget, type TargetWhereWhen } from './game/catchTarget';
-import { resolveTracked, isTargetNear } from './game/trackedTarget';
+import { catchCountsNow, targetForMission, targetWhereWhen, type CatchTarget, type TargetWhereWhen } from './game/catchTarget';
+import { resolveTracked } from './game/trackedTarget';
 import { HUD, isDebugEnabled } from './rendering/HUD';
 import { TimeIndicator } from './rendering/TimeIndicator';
 import { JournalPanel } from './rendering/JournalPanel';
@@ -588,9 +588,21 @@ function frame(nowMs: number): void {
   const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
   const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
   missionPanel.setTracked(trackedId);
-  const near =
-    !l2Frozen && target !== null &&
-    isTargetNear(game.animals, target.species, game.player.x, game.player.y, TARGET_CHIP.nearRadius);
+  // The pulse lights near any animal whose catch would count (catchCountsNow), not just the portrayed stand-in.
+  let near = false;
+  if (!l2Frozen && trackedId !== null && target !== null) {
+    const r2 = TARGET_CHIP.nearRadius * TARGET_CHIP.nearRadius;
+    for (const a of game.animals) {
+      if (!a.active) continue;
+      const dx = a.x - game.player.x;
+      const dy = a.y - game.player.y;
+      if (dx * dx + dy * dy > r2) continue;
+      if (catchCountsNow(trackedId, a.species, game.currentBiome, game.dayPhase)) {
+        near = true;
+        break;
+      }
+    }
+  }
   const whereWhen = trackedId ? targetWhereWhen(trackedId, game.currentBiome, game.dayPhase, whereWhenScratch) : null;
   targetChip.update(target, target ? thumbUrl(target.species) : null, near, whereWhen);
   hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)

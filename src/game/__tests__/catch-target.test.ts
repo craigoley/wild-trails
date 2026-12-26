@@ -8,6 +8,7 @@ import {
   speciesForChallenge,
   targetForMission,
   chipName,
+  catchCountsNow,
   speciesForResearch,
   targetWhereWhen,
   whereWhenLine,
@@ -559,6 +560,71 @@ describe('WILDTRAILS-T40 chipName and the any-animal flag', () => {
       expect(t.species, id).toBe(speciesForChallenge(MISSIONS[id].requirement as CatchChallenge));
       expect(t.count, id).toBe(MISSIONS[id].requirement.count);
       expect(t.progress, id).toBe(0);
+    }
+  });
+});
+
+describe('WILDTRAILS-T42 what counts for the near pulse', () => {
+  const PHASES: DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
+  const idOf = (kind: string, pick: (r: CatchChallenge) => boolean = () => true): string =>
+    MISSION_ORDER.find((m) => MISSIONS[m].requirement.kind === kind && pick(MISSIONS[m].requirement as CatchChallenge))!;
+
+  it('WILDTRAILS-T42 on a land mission every animal of that land counts', () => {
+    const id = MISSION_ORDER[0];
+    const req = MISSIONS[id].requirement;
+    expect(req.kind).toBe('catch-in-biome');
+    if (req.kind !== 'catch-in-biome') return;
+    for (const sp of SPECIES_ORDER) {
+      for (const ph of PHASES) expect(catchCountsNow(id, sp, req.biome, ph), `${sp} ${ph}`).toBe(true);
+    }
+    expect(catchCountsNow(id, 'rabbit' as SpeciesId, req.biome, 'day')).toBe(true); // not only the stand-in
+  });
+
+  it('WILDTRAILS-T42 a land mission counts nothing in another land', () => {
+    const id = MISSION_ORDER[0];
+    const req = MISSIONS[id].requirement;
+    if (req.kind !== 'catch-in-biome') throw new Error('first mission is a land mission');
+    const others = (Object.keys(BIOMES) as BiomeId[]).filter((b) => b !== req.biome);
+    expect(others.length).toBeGreaterThan(0);
+    for (const b of others) for (const sp of SPECIES_ORDER) expect(catchCountsNow(id, sp, b, 'day'), `${sp} in ${b}`).toBe(false);
+  });
+
+  it('WILDTRAILS-T42 a time-of-day mission counts any animal only at that time', () => {
+    const id = idOf('catch-in-timephase', (r) => r.kind === 'catch-in-timephase' && r.phase === 'dawn');
+    const lands = Object.keys(BIOMES) as BiomeId[];
+    for (const sp of SPECIES_ORDER) {
+      for (const b of lands) {
+        expect(catchCountsNow(id, sp, b, 'dawn'), `${sp} ${b} dawn`).toBe(true);
+        expect(catchCountsNow(id, sp, b, 'day'), `${sp} ${b} day`).toBe(false);
+      }
+    }
+  });
+
+  it('WILDTRAILS-T42 a species mission still counts only its species', () => {
+    let checked = 0;
+    for (const id of MISSION_ORDER) {
+      const r = MISSIONS[id].requirement;
+      if (r.kind !== 'catch-species' && r.kind !== 'track-and-catch' && r.kind !== 'research') continue;
+      for (const sp of SPECIES_ORDER) {
+        for (const b of Object.keys(BIOMES) as BiomeId[]) {
+          expect(catchCountsNow(id, sp, b, 'day'), `${id} ${sp}`).toBe(sp === r.species);
+        }
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(catchCountsNow('no-such-mission', SPECIES_ORDER[0], 'meadow', 'day')).toBe(false);
+  });
+
+  it('WILDTRAILS-T42 every mission still resolves to the same target', () => {
+    const journal = createJournal();
+    for (const id of MISSION_ORDER) {
+      const t = targetForMission(id, journal)!;
+      const r = MISSIONS[id].requirement;
+      expect(t.species, id).toBe(speciesForChallenge(r as CatchChallenge));
+      expect(t.count, id).toBe(r.count);
+      expect(t.progress, id).toBe(0);
+      expect(t.anyAnimal, id).toBe(r.kind === 'catch-in-biome' || r.kind === 'catch-in-timephase');
     }
   });
 });
