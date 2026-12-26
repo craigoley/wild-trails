@@ -1,0 +1,124 @@
+- id: WILDTRAILS-T34
+  title: "animals: on the Estuary the godwit stands tall with its bill turned up, the pintail holds up a long neck, and the seven birds look different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.7
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/estuary-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/estuary-mudflat-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-winter-visual-linux.png
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the Estuary, the fourteenth land in BIOME_ORDER (src/utils/constants.ts), draws all seven of its birds with
+    one shape. The bar-tailed godwit (size 0.34), grey plover (0.30), wigeon (0.40), pintail (0.42), sanderling (0.24),
+    shelduck (0.44) and ringed plover (0.26) are all kind 'bird' (buildBird in src/rendering/models/builders.ts) with
+    no outline setting: an egg on two stub legs, a straight beak and a crest of 0.1 to 0.18. The three ducks have no
+    neck, and the godwit, "a tall, long-legged shorebird" with "a long, slightly up-tilted bill" in its profile, stands
+    on the same stubs with a level bill. None of the seven has a crest in life, yet each draws one.
+    buildBird already reads every setting this task needs: `birdLegR`, `neckLengthR`, `tailLengthR`, `tailRadiusR`,
+    `tailCockRad`, `beakDroopRad` (below 0 tilts the bill up) and `crestHeightR` (0 draws no crest). So the change is
+    data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the seven Estuary entries to their true outlines and keep each
+       `accent` and `beakLengthR`:
+       - bar-tailed godwit: the longest legs of the seven (`birdLegR` about 2.2) and its bill tilted a little up
+         (`beakDroopRad` about -0.2).
+       - grey plover: stocky on medium legs (`birdLegR` about 1.3) with a short level tail.
+       - sanderling: small on longer legs in its black accent (`birdLegR` about 1.4), "the clockwork runner".
+       - ringed plover: small and low (`birdLegR` about 0.8), a round neat plover.
+       - pintail: the long neck of the three ducks (`neckLengthR` about 0.7), short legs (`birdLegR` about 0.5) and a
+         long thin needle tail held a little up (`tailLengthR` about 1.2, `tailRadiusR` about 0.06, `tailCockRad`
+         about 0.3).
+       - shelduck: "goose-like", a medium neck (`neckLengthR` about 0.45) on medium legs (`birdLegR` about 0.9).
+       - wigeon: a short neck (`neckLengthR` about 0.15), short legs (`birdLegR` about 0.5) and a short level tail,
+         a compact grazing duck.
+       - all seven: `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window,
+       seasonTag) or SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/estuary-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as tidal-outlines.test.ts does). It measures each model with Box3.setFromObject, the two
+    leg meshes, the head sphere's height above the body sphere, the beak's tip against its base, and counts the cone
+    meshes. The tidal, moor, riverbank, cave-outlines and season-contrast tests stay green and are not changed.
+    Pictures: the stored `estuary-mudflat` and `estuary-winter` pictures (e2e/visual.spec.ts, at=120,116) show the
+    Estuary, so they may move. Reseed them in the pinned container as described under "Seeding / updating the visual
+    baselines" in e2e/README.md, and commit only those pictures. Put before and after pictures of the Estuary in the
+    pull request.
+    INVARIANT foot-origin: every Estuary animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Estuary mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the seven Estuary birds keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The bar-tailed godwit's legs are the tallest of the seven Estuary birds, and its beak tip is higher than its beak base."
+      proof: "unit test: WILDTRAILS-T34 the godwit stands tallest with its bill turned up"
+    - claim: "Of the three ducks the pintail's head stands highest above its body and the wigeon's lowest, and the pintail's tail reaches back past its body."
+      proof: "unit test: WILDTRAILS-T34 the pintail holds up the longest neck of the three ducks"
+    - claim: "None of the seven Estuary birds has a crest mesh."
+      proof: "unit test: WILDTRAILS-T34 the estuary birds have no crest"
+    - claim: "The seven Estuary birds have seven different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent, or the leg height differs by at least 30 percent, or the beak pitch differs by at least 0.3 radians."
+      proof: "unit test: WILDTRAILS-T34 the seven estuary birds have seven different outlines"
+    - claim: "invariant:foot-origin every Estuary animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T34 every estuary model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Estuary mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T34 every estuary animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the seven Estuary birds keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T34 the estuary birds catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Estuary outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the mudflat the three ducks look like ducks. The pintail holds its head up on a long
+    neck with a thin tail behind, the shelduck stands goose-like on a medium neck, and the wigeon sits compact with its
+    head close to its body. Among the waders the tall one on long legs with its bill turned up is the godwit, the
+    stocky one on medium legs is the grey plover, the small one on longer black legs is the sanderling, and the small
+    low one is the ringed plover. No bird wears a false crest. The Estuary has the most birds of any land, seven, so it
+    is where one shared shape costs the player most. The journal portrait and the target chip show the same shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (the merged
+    list holds WILDTRAILS-T2 to T24, and T1 is merged in plan/tasks.d). Goal 9 has work left: the Cave, Coast,
+    Riverbank, Moor and Tidal are merged (WILDTRAILS-T25 to T30), and WILDTRAILS-T33 (this run) takes the Alpine.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for bartailedgodwit, godwit, greyplover,
+    wigeon, pintail, sanderling, shelduck, ringedplover and estuary-outlines finds nothing.
+    Settled by lookup: how is the Estuary drawn today? -> seven kind 'bird' entries with crests 0.1 to 0.18, default
+    stub legs, no neck, no tail and straight beaks 0.28 to 0.85, sizes 0.24 to 0.44 (SPECIES and SPECIES_MODEL in
+    src/utils/constants.ts, buildBird in src/rendering/models/builders.ts).
+    Settled by lookup: does the builder need a change? -> no. buildBird reads birdLegR, neckLengthR, tailLengthR,
+    tailRadiusR, tailCockRad, beakDroopRad and crestHeightR today (src/rendering/models/builders.ts, buildBird,
+    beakPitchRad and addBirdTail).
+    Settled by lookup: are the outlines true? -> yes, by the game's own profiles: the godwit is "a tall shorebird with a
+    long, slightly up-tilted bill", the pintail "an elegant long-necked dabbling duck" with a "needle tail", the
+    shelduck "goose-like", the grey plover "stocky", the sanderling runs "on twinkling black legs", and the ringed
+    plover is "small, neat" (SPECIES and SPECIES_INFO in src/utils/constants.ts).
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: can a unit test see the shape? -> yes. src/rendering/__tests__/tidal-outlines.test.ts builds and
+    measures bird models in Node.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL through buildBird. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> possibly `estuary-mudflat` and `estuary-winter`
+    (e2e/visual.spec.ts, at=120,116). The reseed steps are in e2e/README.md.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs, necks and tails are scales of the existing primitives. No new
+    asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and the
+    stored pictures they move must land together.
+    Overlap: WILDTRAILS-T33 (the Alpine) edits other entries of the same constants.ts, so dispatch serialises the two.
+    The Hedgerow's three birds and the Pine Forest's small birds are left for a later plan.
