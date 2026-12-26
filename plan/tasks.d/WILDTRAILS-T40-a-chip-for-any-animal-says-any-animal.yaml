@@ -1,0 +1,103 @@
+- id: WILDTRAILS-T40
+  title: "next step: when any animal counts for the tracked mission, the play-screen chip says \"Any animal\" instead of naming one species"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, its string, the chip and their tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/game/catchTarget.ts
+    - src/utils/constants.ts
+    - src/rendering/TargetChip.ts
+    - src/game/__tests__/catch-target.test.ts
+    - src/rendering/__tests__/target-chip.test.ts
+  design: |
+    Two kinds of mission count any animal: catch-in-biome ("Meadow Survey: catch 5 animals here") and catch-in-timephase
+    ("Dawn Patrol: catch 2 at dawn"), as meets() in src/game/Missions.ts counts them. For these, speciesForChallenge
+    (src/game/catchTarget.ts) picks a stand-in species to draw: the land's first species (signatureSpecies) or the first
+    animal of that time of day (phaseSpecies). TargetChip.update (src/rendering/TargetChip.ts) then writes that stand-in's
+    displayName as the chip's name. So the chip says "Field Mouse 4/5" when the player caught 3 field mice and a rabbit,
+    and "Quail 1/2 · out at dawn" when the player has never caught a quail and the journal shows that animal only as "???".
+    1. src/game/catchTarget.ts: CatchTarget gains an optional field `anyAnimal?: boolean`. targetForMission sets it on
+       both paths (the reused `out` object and the fresh object): true when the requirement kind is 'catch-in-biome' or
+       'catch-in-timephase', false for every other kind. It still allocates nothing when `out` is given.
+    2. src/game/catchTarget.ts: add a pure, exported `chipName(target: CatchTarget): string` that returns
+       TARGET_CHIP.anyAnimal when target.anyAnimal is true, else SPECIES[target.species].displayName.
+    3. src/utils/constants.ts: add `anyAnimal: 'Any animal'` to TARGET_CHIP, with a comment saying it is the chip's name
+       for a mission any animal counts for. It is short, so it fits the chip's 150px cap without an ellipsis.
+    4. src/rendering/TargetChip.ts: the name span and the aria-label use chipName(target). The rebuild signature gains
+       target.anyAnimal, so the name is rebuilt only when it changes, never per frame. The where-and-when line from
+       WILDTRAILS-T20 is unchanged, so the chip reads "Any animal 1/2 / out at dawn" away from dawn, and "Any animal 4/5 /
+       Meadow" outside the Meadow.
+    5. Change nothing else: the portrait, the near pulse, the detail sheet (src/game/speciesDetail.ts) and main.ts still
+       read target.species as before. main.ts needs no change, because the new field is optional and targetForMission
+       fills it in the reused scratch object.
+    6. Tests: the pure rule in a new describe block in src/game/__tests__/catch-target.test.ts, and the chip's DOM text in
+       src/rendering/__tests__/target-chip.test.ts. Add no new test file. The chip is HTML, so none of the 17 stored canvas
+       pictures moves (e2e/visual.spec.ts captures `#app canvas`).
+    INVARIANT species-mission-named: a mission that needs one species (catch-species, track-and-catch, research) still shows that species' name on the chip.
+    INVARIANT portrayed-species-unchanged: targetForMission still returns the same species, progress and count for every mission, so the portrait, the near pulse and the detail sheet are as before.
+  acceptance:
+    - claim: "A land mission (catch-in-biome) puts \"Any animal\" on the chip, not the name of the land's first species."
+      proof: "unit test: WILDTRAILS-T40 a land mission's chip says Any animal"
+    - claim: "A time-of-day mission (catch-in-timephase) puts \"Any animal\" on the chip and in its aria-label, not the name of the first animal of that time."
+      proof: "unit test: WILDTRAILS-T40 a time-of-day mission's chip says Any animal"
+    - claim: "The chip takes its name from chipName."
+      proof: "grep: chipName( in src/rendering/TargetChip.ts"
+    - claim: "invariant:species-mission-named a mission that needs one species still names that species on the chip."
+      proof: "unit test: WILDTRAILS-T40 a species mission's chip still names its species"
+      kind: guard
+    - claim: "invariant:portrayed-species-unchanged targetForMission still returns the same species, progress and count for every mission."
+      proof: "unit test: WILDTRAILS-T40 every mission still resolves to the same species and count"
+      kind: guard
+  rationale: |
+    note-4dd22b3d4c0b0df4. Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what
+    to look for now and where." Goal 6 (decided): a missing animal's "name stays a surprise" (plan/roadmap.md).
+    Seen: in play-17902523648/phone-touch-sneaks-up-5-after-a-minute.jpg the chip under the credits reads "Quail 1/2 / out
+    at dawn". In phone-touch-sneaks-up-6-the-field-journal.jpg the journal records only Field Mouse (Caught x6) and Rabbit
+    (Caught x2), and the two other Meadow cards are "???" with "Active at dawn" and "Active at dusk". In
+    phone-touch-sneaks-up-7-the-missions.jpg the tracked mission is Dawn Patrol, "Catch 2 at dawn", 1 / 2, "Tracking".
+    In computer-keyboard-runs-up-5-after-a-minute.jpg the chip reads "Field Mouse 4/5"; in
+    computer-keyboard-runs-up-6-the-field-journal.jpg Field Mouse is "Caught x3" and Rabbit "Caught x1"; in
+    computer-keyboard-runs-up-7-the-missions.jpg the tracked mission is Meadow Survey, "catch 5 animals here", 4 / 5.
+    The report's facts agree: species found "fieldmouse, rabbit" in both sessions (report.json).
+    Concluded: the chip names an animal the mission does not ask for. A new player reads "Quail 1/2" as one quail caught
+    and goes looking for quail, though any animal at dawn counts, and the chip gives away the name of the dawn animal the
+    journal keeps hidden. "Field Mouse 4/5" with three field mice caught makes the count look wrong. Cause read at
+    7261558da: targetForMission and speciesForChallenge (signatureSpecies, phaseSpecies) in src/game/catchTarget.ts pick a
+    stand-in species for these two kinds, and TargetChip.update in src/rendering/TargetChip.ts writes
+    SPECIES[target.species].displayName as the chip's name. The missions are 'meadow-survey' (catch-in-biome, meadow, 5)
+    and 'meadow-dawn' (catch-in-timephase, dawn, 2) in MISSIONS (src/utils/constants.ts); phaseSpecies('dawn') is the
+    quail, a Meadow animal with activityWindow 'dawn'.
+    Earlier looks: WILDTRAILS-T31 (on a phone the animal in reach stays on screen) - the same moment is
+    phone-touch-sneaks-up-3-about-to-catch-a-fieldmouse.jpg; the fieldmouse with its cyan ring sits whole at x about
+    20-110 with the catch button at 100%, so the fault is gone. WILDTRAILS-T32 (a clue keeps its time while a panel is
+    open) - the clue "Not the one — seek a meadow forager at DUSK" shown in phone-touch-sneaks-up-5-after-a-minute.jpg is
+    still up in phone-touch-sneaks-up-9-the-bait.jpg, after the journal, missions and research panels were opened in
+    between, so the fault is gone. WILDTRAILS-T15 (research cards fit a phone panel) - phone-touch-sneaks-up-8-the-research.jpg
+    shows both cards and their Start buttons inside the border, so it holds. WILDTRAILS-T16 (a long hint clears the left
+    HUD) - in computer-keyboard-runs-up-9-the-bait.jpg the hint spans x about 177-783, clear of "Caught this visit: 4", so
+    it holds.
+    Settled by lookup: is this already filed or decided? -> no; WILDTRAILS-T20 added the where-and-when line and kept the
+    stand-in species on purpose (INVARIANT target-unchanged), and noted the stand-in is not right for these two kinds but
+    changed only the third line; no other shard in plan/tasks.d/ touches the chip's name, and plan/tasks.yaml holds no
+    WILDTRAILS task.
+    Settled by lookup: was the stand-in name ruled in by a decision? -> no; docs/catch-target-hud-recon.md chose a
+    representative species so every challenge has a portrait to draw, and says nothing about printing its name as the
+    target; this task keeps that portrait.
+    Settled by lookup: is this something only a program would trip over? -> no; a person reads the chip's words, and the
+    words contradict the journal on the same screen session.
+    Settled by lookup: does it touch prices, unlocks, the saved journal, accounts or a leaderboard (roadmap Not now)? ->
+    no; it changes display text only, and the mission counting in src/game/Missions.ts is untouched.
+    Settled by lookup: which existing tests read the chip's name? -> src/rendering/__tests__/target-chip.test.ts (a
+    hedgehog target with no anyAnimal, still the species name) and src/rendering/__tests__/hud-contrast.test.ts (a
+    research mission, species kind, unchanged); src/game/__tests__/species-detail.test.ts reads target.species, which
+    does not change.
+    Out of scope: tapping the chip still opens the stand-in species' detail sheet (src/game/speciesDetail.ts), and the
+    near pulse still looks for the stand-in; a later look can judge those on their own.
+    Rule 19 span: one claim (the chip's words match what the mission counts) needs the pure rule, its string and the chip
+    together, so risk high, band span.
