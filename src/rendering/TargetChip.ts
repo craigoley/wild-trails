@@ -8,9 +8,8 @@
  */
 
 import { onPress } from '../utils/press';
-import { SPECIES } from '../utils/constants';
 import { speciesThumbHtml } from './speciesPortrait';
-import { whereWhenLine, type CatchTarget, type TargetWhereWhen } from '../game/catchTarget';
+import { chipName, whereWhenLine, type CatchTarget, type TargetWhereWhen } from '../game/catchTarget';
 
 export class TargetChip {
   private readonly el: HTMLButtonElement;
@@ -49,21 +48,21 @@ export class TargetChip {
       }
       return;
     }
-    const sig = `${target.species}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
+    const sig = `${target.species}|${target.anyAnimal ? 1 : 0}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
     if (sig !== this.sig) {
       this.sig = sig;
-      const def = SPECIES[target.species];
+      const name = chipName(target);
       const line = whereWhenLine(ww);
       this.el.innerHTML =
         speciesThumbHtml(target.species, thumbUrl) +
         `<span class="hud-target-text">` +
-        `<span class="hud-target-name">${def.displayName}</span>` +
+        `<span class="hud-target-name">${name}</span>` +
         `<span class="hud-target-count">${target.progress}/${target.count}</span>` +
         (line ? `<span class="hud-target-where">${line}</span>` : '') +
         `</span>`;
       this.el.setAttribute(
         'aria-label',
-        `${def.displayName}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
+        `${name}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
       );
       this.el.style.display = '';
     }

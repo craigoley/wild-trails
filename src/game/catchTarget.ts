@@ -65,6 +65,19 @@ export interface CatchTarget {
   species: SpeciesId;
   progress: number;
   count: number;
+  /** True when ANY animal counts for the mission (a land or a time-of-day mission): `species` is then only a
+   *  stand-in to draw, and the chip must not name it. Absent/false for a mission that needs one species. */
+  anyAnimal?: boolean;
+}
+
+/** Whether a requirement counts any animal (rather than one species) — the land and time-of-day kinds. */
+function countsAnyAnimal(req: CatchChallenge): boolean {
+  return req.kind === 'catch-in-biome' || req.kind === 'catch-in-timephase';
+}
+
+/** The chip's name for a target: "Any animal" when any animal counts, else the species' display name. */
+export function chipName(target: CatchTarget): string {
+  return target.anyAnimal ? TARGET_CHIP.anyAnimal : SPECIES[target.species].displayName;
 }
 
 /** The catch target for a MISSION (the "Catch the hedgehog · 0/3" challenge), or null if unknown.
@@ -76,13 +89,15 @@ export function targetForMission(missionId: string, journal: Journal, out?: Catc
   const species = speciesForChallenge(def.requirement);
   const progress = journal.missions[missionId]?.progress ?? 0;
   const count = def.requirement.count;
+  const anyAnimal = countsAnyAnimal(def.requirement);
   if (out) {
     out.species = species;
     out.progress = progress;
     out.count = count;
+    out.anyAnimal = anyAnimal;
     return out;
   }
-  return { species, progress, count };
+  return { species, progress, count, anyAnimal };
 }
 
 /** The species to PORTRAY for a RESEARCH project: its named mastery challenge's species (e.g. "The

@@ -7,6 +7,7 @@ import {
   phaseSpecies,
   speciesForChallenge,
   targetForMission,
+  chipName,
   speciesForResearch,
   targetWhereWhen,
   whereWhenLine,
@@ -530,5 +531,34 @@ describe('WILDTRAILS-T20 where and when on the chip', () => {
       expect(after.count).toBe(MISSIONS[id].requirement.count);
     }
     expect(targetWhereWhen(MISSION_ORDER[0], 'meadow', 'day', scratch)).toBe(scratch); // reuses `out`
+  });
+});
+
+describe('WILDTRAILS-T40 chipName and the any-animal flag', () => {
+  it('WILDTRAILS-T40 chipName says Any animal only when any animal counts', () => {
+    expect(chipName({ species: 'hedgehog', progress: 0, count: 1, anyAnimal: true })).toBe(TARGET_CHIP.anyAnimal);
+    expect(chipName({ species: 'hedgehog', progress: 0, count: 1, anyAnimal: false })).toBe(SPECIES.hedgehog.displayName);
+    expect(chipName({ species: 'hedgehog', progress: 0, count: 1 })).toBe(SPECIES.hedgehog.displayName);
+  });
+
+  it('WILDTRAILS-T40 only land and time-of-day missions count any animal, fresh or reused', () => {
+    const journal = createJournal();
+    const scratch: CatchTarget = { species: 'hedgehog', progress: 0, count: 0 };
+    for (const id of MISSION_ORDER) {
+      const kind = MISSIONS[id].requirement.kind;
+      const want = kind === 'catch-in-biome' || kind === 'catch-in-timephase';
+      expect(targetForMission(id, journal)!.anyAnimal, id).toBe(want);
+      expect(targetForMission(id, journal, scratch)!.anyAnimal, id).toBe(want); // the reused object is reset each call
+    }
+  });
+
+  it('WILDTRAILS-T40 every mission still resolves to the same species and count', () => {
+    const journal = createJournal();
+    for (const id of MISSION_ORDER) {
+      const t = targetForMission(id, journal)!;
+      expect(t.species, id).toBe(speciesForChallenge(MISSIONS[id].requirement as CatchChallenge));
+      expect(t.count, id).toBe(MISSIONS[id].requirement.count);
+      expect(t.progress, id).toBe(0);
+    }
   });
 });

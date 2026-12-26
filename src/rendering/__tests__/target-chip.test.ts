@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { TargetChip } from '../TargetChip';
 import { MissionPanel } from '../MissionPanel';
 import { createJournal } from '../../state/Journal';
-import { SPECIES } from '../../utils/constants';
-import type { CatchTarget } from '../../game/catchTarget';
+import { MISSIONS, MISSION_ORDER, SPECIES, TARGET_CHIP } from '../../utils/constants';
+import { targetForMission, type CatchTarget } from '../../game/catchTarget';
 
 /**
  * §HUD catch-target (ii) — the play-screen chip + tap-to-track (DOM). ⚠️ Contextual: hidden with no
@@ -54,6 +54,65 @@ describe('MissionPanel — tap-to-track (the chip’s override)', () => {
     btn.click();
     expect(tracked).toBe(btn.dataset.mid); // the boundary got the tracked id
     expect(btn.classList.contains('is-tracked')).toBe(true); // reflected in place (no full refresh)
+    document.body.innerHTML = '';
+  });
+});
+
+describe('WILDTRAILS-T40 the chip names what the mission counts', () => {
+  /** The chip's name and label for a mission, as main.ts's frame feeds it (a reused scratch target). */
+  const chipFor = (id: string): { name: string; label: string } => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    const el = document.querySelector('.hud-target') as HTMLElement;
+    const scratch: CatchTarget = { species: 'hedgehog', progress: 0, count: 0 };
+    chip.update(targetForMission(id, createJournal(), scratch), null, false);
+    return { name: el.querySelector('.hud-target-name')!.textContent!, label: el.getAttribute('aria-label')! };
+  };
+
+  it("WILDTRAILS-T40 a land mission's chip says Any animal", () => {
+    const id = MISSION_ORDER.find((m) => MISSIONS[m].requirement.kind === 'catch-in-biome')!;
+    const stand = targetForMission(id, createJournal())!.species;
+    const { name, label } = chipFor(id);
+    expect(name).toBe('Any animal');
+    expect(name).toBe(TARGET_CHIP.anyAnimal);
+    expect(name).not.toBe(SPECIES[stand].displayName);
+    expect(label.startsWith('Any animal, ')).toBe(true);
+    document.body.innerHTML = '';
+  });
+
+  it("WILDTRAILS-T40 a time-of-day mission's chip says Any animal", () => {
+    const id = MISSION_ORDER.find((m) => MISSIONS[m].requirement.kind === 'catch-in-timephase')!;
+    const stand = targetForMission(id, createJournal())!.species;
+    const { name, label } = chipFor(id);
+    expect(name).toBe('Any animal');
+    expect(name).not.toBe(SPECIES[stand].displayName);
+    expect(label).toContain('Any animal');
+    expect(label).not.toContain(SPECIES[stand].displayName);
+    document.body.innerHTML = '';
+  });
+
+  it("WILDTRAILS-T40 a species mission's chip still names its species", () => {
+    let checked = 0;
+    for (const id of MISSION_ORDER) {
+      const r = MISSIONS[id].requirement;
+      if (r.kind !== 'catch-species' && r.kind !== 'track-and-catch' && r.kind !== 'research') continue;
+      const { name, label } = chipFor(id);
+      expect(name, id).toBe(SPECIES[r.species].displayName);
+      expect(label.startsWith(SPECIES[r.species].displayName + ', '), id).toBe(true);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    document.body.innerHTML = '';
+  });
+
+  it('WILDTRAILS-T40 the name is rebuilt when the same stand-in goes from a species to any animal', () => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    const el = document.querySelector('.hud-target') as HTMLElement;
+    chip.update(target({ progress: 1 }), null, false);
+    expect(el.querySelector('.hud-target-name')!.textContent).toBe(SPECIES.hedgehog.displayName);
+    chip.update(target({ progress: 1, anyAnimal: true }), null, false);
+    expect(el.querySelector('.hud-target-name')!.textContent).toBe('Any animal');
     document.body.innerHTML = '';
   });
 });

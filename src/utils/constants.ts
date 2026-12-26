@@ -4207,6 +4207,8 @@ export const TARGET_CHIP = {
   },
   /** Joins the land and the time on the third chip line. */
   separator: ' · ',
+  /** The chip's name for a mission any animal counts for (a land or a time-of-day mission). */
+  anyAnimal: 'Any animal',
 } as const;
 
 /**
