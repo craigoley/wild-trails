@@ -5017,13 +5017,18 @@ export const SPECIES_MODEL: Record<
   // §savanna — the SERENGETI models. The 4-legged grazers + the lion reuse the generic 'mouse' quadruped
   // (scaled + colored — reads as a savanna mammal); the GIRAFFE + ELEPHANT use the NEW dedicated kinds (the
   // long neck / the trunk + ears — the iconic silhouettes); the ostrich reuses 'bird' (a big flightless bird).
-  lion: { kind: 'mouse', accent: 0x8a6a3a, tailLengthR: 0.7, tailRadiusR: 0.08 }, // a big tawny cat (the mane is the accent tone)
-  zebra: { kind: 'mouse', accent: 0x33312e, tailLengthR: 0.6, tailRadiusR: 0.08 }, // pale equid, dark mane/stripe accent
-  wildebeest: { kind: 'mouse', accent: 0x2e2a26, tailLengthR: 0.7, tailRadiusR: 0.07 }, // dark, a black beard accent
-  gazelle: { kind: 'mouse', accent: 0xf0e8d8, earHeightR: 0.4, tailLengthR: 0.4 }, // fawn, a white belly/rump accent
+  // A big tawny cat, long and low (the mane is the accent tone): short legs, a long body, small round ears, a long tail.
+  lion: { kind: 'mouse', accent: 0x8a6a3a, legHeightR: 0.7, bodyLengthR: 2.2, earHeightR: 0.18, earRadiusR: 0.16, tailLengthR: 1.1, tailRadiusR: 0.08 },
+  // A pale equid, dark mane/stripe accent: a horse on tall legs, a long body, tall upright ears.
+  zebra: { kind: 'mouse', accent: 0x33312e, legHeightR: 1.15, bodyLengthR: 1.9, earHeightR: 0.5, tailLengthR: 0.6, tailRadiusR: 0.08 },
+  // Dark, a black beard accent: tall legs, a shorter deep body, low spread ears.
+  wildebeest: { kind: 'mouse', accent: 0x2e2a26, legHeightR: 0.9, bodyLengthR: 1.5, earHeightR: 0.25, earRadiusR: 0.12, tailLengthR: 0.7, tailRadiusR: 0.07 },
+  // Fawn, a white belly/rump accent: the longest legs for its size, a short slim body.
+  gazelle: { kind: 'mouse', accent: 0xf0e8d8, legHeightR: 1.2, bodyLengthR: 1.4, earHeightR: 0.4, tailLengthR: 0.4 },
   giraffe: { kind: 'giraffe', accent: 0x9a6a3a }, // the long-neck build; brown acacia-patch accent
   elephant: { kind: 'elephant', accent: 0xe8e0d0 }, // the bulk + trunk + ear build; pale-tusk accent
-  ostrich: { kind: 'bird', accent: 0xe0d8c8, beakLengthR: 0.3, crestHeightR: 0.1 }, // a big flightless bird; pale neck/legs accent
+  // A big flightless bird, pale neck/legs accent: long legs, a long neck lifting the head, no crest.
+  ostrich: { kind: 'bird', accent: 0xe0d8c8, beakLengthR: 0.3, crestHeightR: 0, birdLegR: 3, neckLengthR: 1.2 },
 } as const;
 
 // ===========================================================================
