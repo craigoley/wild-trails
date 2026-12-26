@@ -553,10 +553,6 @@ function frame(nowMs: number): void {
     modalOpenPrev = modalOpen;
   }
 
-  // Fade the mission/unlock banner on real frame time (it's render-side feedback).
-  findCard.tick(dt);
-  banner.tick(dt, findCard.isOpen || game.resultFlash !== null); // after the card and after "Got it!", never under them
-
   // Reflect the catch target on the UI: arm the CATCH button + show the live
   // chance, and surface the first-time "try bait" hint.
   controls.setCatchState(game.catchArmed, game.targetChance);
@@ -567,6 +563,10 @@ function frame(nowMs: number): void {
   // up draws fewer pixels, but not while a panel is open (those frames are not play), not on the frame that
   // opens one, and not under ?freeze=1 (the stored pictures need one fixed size).
   scene.setSharpness(sharpnessFrame(sharpness, realDt, l2Frozen, applyPanelTransitions, anyPanelOpen));
+
+  // Read panel state after this frame's toggles so the banner holds on the opening frame.
+  findCard.tick(dt);
+  banner.tick(dt, findCard.isOpen || game.resultFlash !== null, anyPanelOpen());
 
   // Render the interpolated state. Renderers read prev+current; never mutate.
   daylight.update(game, dt, l2Frozen);

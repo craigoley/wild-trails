@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createJournal, isFound, loadJournal, recordCatch, saveJournal } from '../../state/Journal';
-import { FIND_CARD, SPECIES, SPECIES_ORDER } from '../../utils/constants';
+import { BANNER, FIND_CARD, SPECIES, SPECIES_ORDER } from '../../utils/constants';
 import { readingSec } from '../../utils/reading';
 import { Banner } from '../Banner';
 import { FindCard } from '../FindCard';
@@ -52,7 +52,52 @@ describe('The time of the card for a new animal', () => {
 });
 
 describe('A banner that has to wait', () => {
-  it('is out of sight while "Got it!" shows, and then has all its time', () => {
+  it('WILDTRAILS-T32 a hint under an open panel keeps its time', () => {
+    const banner = new Banner(document.body);
+    const el = document.body.querySelector<HTMLDivElement>('.hud-banner')!;
+    const text = 'Look for the grass forager at night over seed bait.';
+    const remaining = BANNER.fadeSec / 2;
+    banner.enqueue(text, 'hint');
+    banner.tick(readingSec(text) - remaining);
+    const opacity = el.style.opacity;
+    expect(Number(opacity)).toBeCloseTo(0.5);
+
+    banner.tick(60, false, true);
+    expect(banner.visible).toBe(true);
+    expect(banner.text).toBe(text);
+    expect(el.style.opacity).toBe(opacity);
+
+    banner.tick(remaining - 0.01);
+    expect(banner.visible).toBe(true);
+    expect(Number(el.style.opacity)).toBeLessThan(Number(opacity));
+    banner.tick(0.02);
+    expect(banner.visible).toBe(false);
+  });
+
+  it('WILDTRAILS-T32 the queue waits while a panel is open', () => {
+    const banner = new Banner(document.body);
+    const first = 'Mission complete: Meadow Survey';
+    const next = 'New area unlocked: Woodland!';
+    banner.enqueue(first, 'mission');
+    banner.enqueue(next, 'unlock');
+    banner.tick(60, false, true);
+    expect(banner.visible).toBe(false);
+    expect(banner.text).toBe('');
+
+    banner.tick(BANNER.missionSec - 0.01);
+    expect(banner.text).toBe(first);
+    banner.tick(60, false, true);
+    banner.tick(60, false, true);
+    expect(banner.visible).toBe(true);
+    expect(banner.text).toBe(first);
+
+    banner.tick(0.02);
+    banner.tick(0.01);
+    expect(banner.visible).toBe(true);
+    expect(banner.text).toBe(next);
+  });
+
+  it('WILDTRAILS-T32 a waiting banner is still hidden and keeps its time', () => {
     const banner = new Banner(document.body);
     const text = words(20);
     banner.enqueue(text, 'hint');
@@ -60,7 +105,9 @@ describe('A banner that has to wait', () => {
     expect(banner.visible).toBe(false);
     banner.tick(readingSec(text) - 0.01);
     expect(banner.visible).toBe(true);
-    banner.tick(60, true);
+    banner.tick(60, true, true);
+    expect(banner.visible).toBe(false);
+    banner.tick(60, false, true);
     expect(banner.visible).toBe(false);
     banner.tick(0.005);
     expect(banner.visible).toBe(true);
