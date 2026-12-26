@@ -1,0 +1,71 @@
+- id: WILDTRAILS-T32
+  title: "hints: a research clue keeps its time while a panel is open, so it is still there when the player closes it"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the banner clock, the frame loop that feeds it and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.7
+  files:
+    - src/rendering/Banner.ts
+    - src/main.ts
+    - src/rendering/__tests__/find-card.test.ts
+  design: |
+    A research clue ("Not quite — the round-the-clock grass forager, AT NIGHT, over SEED bait (its true diet).") is a
+    'hint' banner that shows for readingSec(text), about 5.75s for 15 words (READING in src/utils/constants.ts). It tells
+    the player what to look up in the journal and which bait to pick, but both of those are panels, and the banner's clock
+    runs on behind them. On a phone the journal covers the banner and the Bait panel covers all but its first line.
+    Cause: src/main.ts calls `banner.tick(dt, findCard.isOpen || game.resultFlash !== null)`. Only the find card and
+    "Got it!" make it wait; an open panel (anyPanelOpen(), src/main.ts) does not, so Banner.tick (src/rendering/Banner.ts)
+    keeps counting `remaining` down and then shows the next queued banner, unseen.
+    1. Banner.tick gains a third parameter, `holds = false`. When `holds` is true and `waits` is false, the banner that is
+       showing stays exactly as it is drawn (its visibility and opacity are not touched), its `remaining` does not
+       change, and the queue does not move on. When nothing is showing, `holds` changes nothing visible.
+    2. src/main.ts: the frame loop calls
+       `banner.tick(dt, findCard.isOpen || game.resultFlash !== null, anyPanelOpen());`.
+       Every banner kind holds, so a "Mission complete" line under the missions panel is not lost either.
+    3. Keep `waits` as it is: it still hides the banner and keeps its time. Keep dismissHint, the reading time and the
+       banner's place and style.
+    4. Add the tests to the existing describe block 'A banner that has to wait' in
+       src/rendering/__tests__/find-card.test.ts. Add no new test file. The banner is HTML and the panels are closed in
+       the stored pictures, so none of the 17 stored pictures moves.
+    INVARIANT waits-hides: while `waits` is true the banner is still out of sight and still gets all its time afterwards.
+  acceptance:
+    - claim: "A hint that is showing when a panel opens keeps all its remaining time while the panel is open, and shows for the rest of it once the panel closes."
+      proof: "unit test: WILDTRAILS-T32 a hint under an open panel keeps its time"
+    - claim: "While a panel is open the next queued banner does not take the place of the one being held."
+      proof: "unit test: WILDTRAILS-T32 the queue waits while a panel is open"
+    - claim: "The frame loop holds the banner while any panel is open."
+      proof: "grep: game.resultFlash !== null, anyPanelOpen() in src/main.ts"
+    - claim: "invariant:waits-hides a banner behind the find card or Got it! is still out of sight and still gets all its time."
+      proof: "unit test: WILDTRAILS-T32 a waiting banner is still hidden and keeps its time"
+      kind: guard
+  rationale: |
+    note-2f8fae6f3fa478d5. Roadmap goal 3 (decided): the player becomes a naturalist by learning how animals live; the clue
+    is how the game teaches it.
+    Seen: in play-17884877305/phone-touch-sneaks-up-9-the-bait.jpg (390x844) the clue banner starts "Not the one — you are
+    after a" and the rest of it is behind the Bait panel, which begins at y about 290. In
+    computer-keyboard-runs-up-9-the-bait.jpg the clue "Not quite — the round-the-clock grass forager, AT NIGHT, over SEED
+    bait (its true diet)." is dimmed behind the bait overlay. In phone-touch-sneaks-up-6-the-field-journal.jpg the journal
+    covers the whole middle of the screen, where the phone banner sits (top 262px). The journal itself shows only "???"
+    and a time for the animals not found yet, and the missions panel (phone-touch-sneaks-up-7-the-missions.jpg) gives the
+    riddle but not the bait the clue names.
+    Concluded: the two things a clue sends the player to do, look the animal up in the journal and choose the bait it
+    names, both open a panel. While that panel is open the clue's 5-6 seconds run out unseen, so a player who comes back
+    from the journal no longer has the clue, and the "SEED bait" part is said nowhere else. Cause read in src/main.ts
+    (banner.tick call, anyPanelOpen) and src/rendering/Banner.ts (tick) at 3f335771d; the hint comes from
+    missionBannerMessages in src/rendering/missionBanners.ts (kind 'hint').
+    Settled by lookup: is this already filed? -> no; WILDTRAILS-T16 moved the banner clear of the left HUD and is built,
+    WILDTRAILS-T19 adds a clue to the journal's empty slots (activity or diet), and no shard touches the banner's timing
+    (plan/tasks.d/WILDTRAILS-*).
+    Settled by lookup: does the banner already wait for anything? -> yes, for the find card and "Got it!" only
+    (`waits`, src/main.ts, tested in src/rendering/__tests__/find-card.test.ts), so the panel case extends a pattern the
+    game already has.
+    Settled by lookup: is this something only a program would trip over? -> no; the harness opened the panels a few
+    seconds after a catch, as a player who has just read a clue would, and reading the journal takes longer than 6s.
+    Settled by lookup: does it touch prices, unlocks or the saved journal (roadmap Not now)? -> no; display timing only.
+    Rule 19 span: one claim (the clue is still there after a panel) needs the banner clock and the frame loop that feeds
+    it together, so risk high, band span.
