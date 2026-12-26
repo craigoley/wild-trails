@@ -267,6 +267,11 @@ function buildQuadruped(def: SpeciesDef): Group {
   return g;
 }
 
+/** Beak pitch from level, in radians. Negative values tip the bill up. */
+export function beakPitchRad(cfg: Pick<(typeof SPECIES_MODEL)[SpeciesDef['id']], 'beakDroopRad'>): number {
+  return cfg.beakDroopRad ?? 0;
+}
+
 /** A bird with species-specific leg height, beak pitch and optional crest, neck, tail and wings. */
 function buildBird(def: SpeciesDef): Group {
   const B = ANIMAL_MODEL_BASE;
@@ -300,7 +305,7 @@ function buildBird(def: SpeciesDef): Group {
   const headZ = seatZ + neckReach;
   add(g, new SphereGeometry(headR, SEG, SEG), body, 0, headY, headZ);
   const beakLen = s * (cfg.beakLengthR ?? B.birdBeakLengthR);
-  const droop = cfg.beakDroopRad ?? 0;
+  const droop = beakPitchRad(cfg);
   // The cone rotates about its center. Offset the center to keep the base seated at the head.
   const beak = add(g, new ConeGeometry(s * B.snoutRadiusR * B.birdBeakRadiusR, beakLen, SEG), accent,
     0, headY - Math.sin(droop) * beakLen / 2, headZ + headR + (Math.cos(droop) - 1) * beakLen / 2);
