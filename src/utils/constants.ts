@@ -4926,43 +4926,59 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0x2a2018, // dark-tipped long bill
     beakLengthR: 0.85, // the long, up-tilted godwit bill (the longest of the roster)
-    crestHeightR: 0.1,
+    beakDroopRad: -0.2,
+    birdLegR: 2.2,
+    crestHeightR: 0,
   },
   greyplover: {
     kind: 'bird',
     accent: 0x2a2a2e, // black face/belly accent
     beakLengthR: 0.32, // a short, stout plover bill
-    crestHeightR: 0.1,
+    birdLegR: 1.3,
+    tailLengthR: 0.24,
+    crestHeightR: 0,
   },
   wigeon: {
     kind: 'bird',
     accent: 0xe8d28a, // the cream forehead-blaze
     beakLengthR: 0.42,
-    crestHeightR: 0.18,
+    birdLegR: 0.5,
+    neckLengthR: 0.15,
+    tailLengthR: 0.3,
+    crestHeightR: 0,
   },
   pintail: {
     kind: 'bird',
     accent: 0x5a4030, // chocolate head
     beakLengthR: 0.44,
-    crestHeightR: 0.12,
+    birdLegR: 0.5,
+    neckLengthR: 0.7,
+    tailLengthR: 1.2,
+    tailRadiusR: 0.06,
+    tailCockRad: 0.3,
+    crestHeightR: 0,
   },
   sanderling: {
     kind: 'bird',
     accent: 0x2a2a2e, // black bill + legs (the pale body makes them pop)
     beakLengthR: 0.34,
-    crestHeightR: 0.1,
+    birdLegR: 1.4,
+    crestHeightR: 0,
   },
   shelduck: {
     kind: 'bird',
     accent: 0xc0392b, // the bright red bill + chestnut breast-band
     beakLengthR: 0.42,
-    crestHeightR: 0.16,
+    birdLegR: 0.9,
+    neckLengthR: 0.45,
+    crestHeightR: 0,
   },
   ringedplover: {
     kind: 'bird',
     accent: 0xe07a1a, // the orange-and-black bill
     beakLengthR: 0.28, // a short, stubby plover bill
-    crestHeightR: 0.1,
+    birdLegR: 0.8,
+    crestHeightR: 0,
   },
   // §desert — the SONORAN models (all reuse the proven ModelKinds; no new render machinery). ⚠️ The
   // tortoise uses the 'hedgehog' domed body with spikeCount:0 (spikes OFF) → a smooth low shell (a passable
