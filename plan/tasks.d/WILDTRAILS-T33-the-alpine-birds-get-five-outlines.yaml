@@ -1,0 +1,122 @@
+- id: WILDTRAILS-T33
+  title: "animals: on the Alpine the plover stands tall, the bunting sits low on long wings, the pipit trails its tail, and the five birds look different"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and the stored picture in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.75
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/alpine-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/alpine-summit-visual-linux.png
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the Alpine, the eleventh land in BIOME_ORDER (src/utils/constants.ts), draws its five birds with one shape.
+    The snow bunting (0xe8e8ec, size 0.22), meadow pipit (0x9a8a6a, 0.20), wheatear (0xa8a09a, 0.22), golden plover
+    (0x8a7a3a, 0.30) and ring ouzel (0x2e2e32, 0.30) are all kind 'bird' (buildBird in
+    src/rendering/models/builders.ts) with no outline setting: an egg on two stub legs, a straight beak of 0.35 to 0.5
+    and a crest of 0.1. Three of them are one size within 0.02, and the plover and the ouzel share 0.30. None of the
+    five has a crest in life, yet each draws one.
+    buildBird already reads every setting this task needs: `birdLegR`, `neckLengthR`, `wingLengthR`, `tailLengthR`,
+    `tailRadiusR`, `tailCockRad`, `beakDroopRad` and `crestHeightR` (0 draws no crest). So the change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the five Alpine entries to their true outlines and keep each
+       `accent` and `beakLengthR`:
+       - golden plover: the tallest of the five, standing upright on long legs (`birdLegR` about 1.8), a short neck
+         (`neckLengthR` about 0.2) and a short level tail. Its profile says it "stands sentinel on a hummock".
+       - ring ouzel: a thrush, with medium legs (`birdLegR` about 1.2) and a long tail held a little up
+         (`tailLengthR` about 1.1, `tailCockRad` about 0.2). Its profile calls it the "mountain blackbird".
+       - wheatear: upright on longer legs (`birdLegR` about 1.5) with a short level tail in its white accent
+         (`tailLengthR` about 0.5, no `tailCockRad` or `tailRadiusR`). Its profile says it "bounds" and has a white rump.
+       - meadow pipit: slim and low (`birdLegR` about 0.9) with a long level tail (`tailLengthR` about 1.4,
+         `tailCockRad` 0). It "flits low over the grass".
+       - snow bunting: stocky on short legs (`birdLegR` about 0.6) with long folded wings in its dark wing-tip accent
+         (`wingLengthR` about 1.6).
+       - all five: `crestHeightR: 0`.
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/alpine-outlines.test.ts builds each model with buildAnimalModel
+    (headless three in Node, as tidal-outlines.test.ts does). It measures each model with Box3.setFromObject, measures
+    the two leg meshes, the beak's tip against its base, and counts the cone meshes. The tidal, moor, riverbank,
+    cave-outlines and season-contrast tests stay green and are not changed.
+    Pictures: the stored `alpine-summit` picture (e2e/visual.spec.ts, at=120,40) shows the Alpine, so it may move.
+    Reseed it in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md,
+    and commit only that picture. Put before and after pictures of the Alpine in the pull request.
+    INVARIANT foot-origin: every Alpine animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Alpine mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the five Alpine birds keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The golden plover's legs are the tallest of the five Alpine birds, and the wheatear's are at least twice as tall as the snow bunting's."
+      proof: "unit test: WILDTRAILS-T33 the golden plover stands tallest and the snow bunting sits low"
+    - claim: "The snow bunting has two folded wings whose tips reach back past its body, and the meadow pipit's tail, measured against its own body length, is the longest of the five Alpine birds'."
+      proof: "unit test: WILDTRAILS-T33 the snow bunting has long wings and the pipit a long tail"
+    - claim: "None of the five Alpine birds has a crest mesh."
+      proof: "unit test: WILDTRAILS-T33 the alpine birds have no crest"
+    - claim: "The five Alpine birds have five different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent, or the leg height differs by at least 30 percent."
+      proof: "unit test: WILDTRAILS-T33 the five alpine birds have five different outlines"
+    - claim: "invariant:foot-origin every Alpine animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T33 every alpine model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Alpine mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T33 every alpine animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the five Alpine birds keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T33 the alpine birds catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Alpine outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the summit the tall gold bird standing upright on long legs is the golden plover. The
+    dark one with the long raised tail is the ring ouzel, the wariest catch in the game, so the player can tell it from
+    far off and start creeping before it flushes. The grey bird on longer legs with a short white tail is the
+    wheatear, the slim brown one trailing a long tail is the meadow pipit, and the white bird sitting low with long
+    dark wings is the snow bunting. No bird wears a false crest. The journal portrait and the target chip show the same
+    shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (the merged
+    list holds WILDTRAILS-T2 to T24, and T1 is merged in plan/tasks.d). Goal 9 has work left: the Riverbank (T27, T28),
+    the Coast (T26), the Moor (T29), the Cave (T25) and the Tidal (T30) are merged, and SPECIES_MODEL in
+    src/utils/constants.ts holds their outline settings.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for snowbunting, meadowpipit, wheatear,
+    goldenplover, ringouzel and alpine-outlines finds only WILDTRAILS-T18, which added the Alpine's study mission and
+    does not touch the models.
+    Settled by lookup: how is the Alpine drawn today? -> five kind 'bird' entries with crests 0.1, default stub legs,
+    no tail, no wings and straight beaks 0.35 to 0.5, sizes 0.20 to 0.30 (SPECIES and SPECIES_MODEL in
+    src/utils/constants.ts, buildBird in src/rendering/models/builders.ts).
+    Settled by lookup: why the Alpine next? -> it is the next land after the Tidal in BIOME_ORDER whose animals all
+    share one shape. The Pine Forest, which comes before it, already differs at a glance (WILDTRAILS-T30's rationale:
+    the capercaillie is the biggest and black, the crested tit alone has a tall crest, and the marten is a quadruped).
+    Settled by lookup: does the builder need a change? -> no. buildBird reads birdLegR, neckLengthR, wingLengthR,
+    tailLengthR, tailCockRad and crestHeightR today (src/rendering/models/builders.ts, buildBird and addBirdTail).
+    Settled by lookup: are the outlines true? -> yes, by the game's own profiles: the plover "stands sentinel on a
+    hummock", the ouzel is the "mountain blackbird", the wheatear "bounds" with a "white rump", the pipit "flits low",
+    and the snow bunting's accent is its "dark wing-tips" (SPECIES and SPECIES_INFO in src/utils/constants.ts).
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: can a unit test see the shape? -> yes. src/rendering/__tests__/tidal-outlines.test.ts builds and
+    measures bird models in Node.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL through buildBird. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> possibly `alpine-summit` (e2e/visual.spec.ts, at=120,40). The
+    reseed steps are in e2e/README.md.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs, tails and wings are scales of the existing primitives. No new
+    asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and the
+    stored picture they move must land together.
+    Overlap: WILDTRAILS-T34 (the Estuary) edits other entries of the same constants.ts, so dispatch serialises the two.
