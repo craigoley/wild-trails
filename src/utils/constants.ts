@@ -4848,35 +4848,49 @@ export const SPECIES_MODEL: Record<
   },
   // Alpine/Montane (§4.2) — five summit birds (the BIRD build; reuses the bird model — NO new render
   // character). Short passerine bills + the plover's stubby bill; accents carry each bird's signature.
+  // Each bird has its own outline (the profile's own words); none wears a crest.
   snowbunting: {
     kind: 'bird',
     accent: 0x3a3a40, // the dark wing-tips on the snow-white body
     beakLengthR: 0.4, // a short finch/bunting bill
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 0.6, // stocky, sitting low
+    wingLengthR: 1.6, // long folded wings, tips trailing past the body
   },
   meadowpipit: {
     kind: 'bird',
     accent: 0x4a3a28, // the dark streaking
     beakLengthR: 0.45, // a fine pipit bill
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 0.9, // slim and low — it flits low over the grass
+    tailLengthR: 1.4, // the long level tail
+    tailCockRad: 0,
   },
   wheatear: {
     kind: 'bird',
     accent: 0xece8e2, // the bright white rump (the signature)
     beakLengthR: 0.45,
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 1.5, // upright on longer legs — it bounds between boulders
+    tailLengthR: 0.5, // a short level tail in its white accent
   },
   goldenplover: {
     kind: 'bird',
     accent: 0x1a1a12, // the black belly + spangling
     beakLengthR: 0.35, // a short stubby plover bill
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 1.8, // the tallest — it stands sentinel on a hummock
+    neckLengthR: 0.2, // a short neck
+    tailLengthR: 0.3, // a short level tail
   },
   ringouzel: {
     kind: 'bird',
     accent: 0xe8e8ec, // the white breast-crescent gorget (the signature)
     beakLengthR: 0.5, // a thrush bill
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 1.2, // the mountain blackbird — a thrush's medium legs
+    tailLengthR: 1.1, // a long tail held a little up
+    tailCockRad: 0.2,
   },
   // §hedgerow — the connector roster (reusing the proven mouse/bird kinds; the body colour is the def's).
   bankvole: {
