@@ -4806,37 +4806,43 @@ export const SPECIES_MODEL: Record<
     kind: 'eel',
     accent: 0x9aa890, // pale underside
   },
-  // Tidal/Saltmarsh (§4.2) — five waders (the BIRD build; the oystercatcher's long orange bill via the
-  // beak; the avocet's up-curve via a long beak too). Long-legged shore birds, distinct bill lengths.
+  // Tidal/Saltmarsh (§4.2) — five crestless waders with distinct leg and bill profiles.
   dunlin: {
     kind: 'bird',
     accent: 0x3a3026, // dark belly-patch
     beakLengthR: 0.5, // a slightly long probing bill
-    crestHeightR: 0.1,
+    beakDroopRad: 0.2,
+    crestHeightR: 0,
   },
   oystercatcher: {
     kind: 'bird',
     accent: 0xff7a1a, // the carrot-orange bill (the signature)
     beakLengthR: 0.9, // the long stout bill
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 1.4,
   },
   redshank: {
     kind: 'bird',
     accent: 0xd64a3a, // the orange-red legs/bill
     beakLengthR: 0.7,
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 2,
   },
   avocet: {
     kind: 'bird',
     accent: 0x1a1a20, // black cap/wing markings on white
-    beakLengthR: 0.95, // the long up-curved bill (read as a long beak)
-    crestHeightR: 0.1,
+    beakLengthR: 0.95,
+    beakDroopRad: -0.45,
+    crestHeightR: 0,
+    birdLegR: 2.5,
   },
   knot: {
     kind: 'bird',
     accent: 0xb05a3a, // rusty breeding tone
     beakLengthR: 0.6,
-    crestHeightR: 0.1,
+    crestHeightR: 0,
+    birdLegR: 0.8,
+    tailLengthR: 0.22,
   },
   // Alpine/Montane (§4.2) — five summit birds (the BIRD build; reuses the bird model — NO new render
   // character). Short passerine bills + the plover's stubby bill; accents carry each bird's signature.
