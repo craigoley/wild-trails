@@ -1,0 +1,76 @@
+- id: WILDTRAILS-T31
+  title: "camera: on a phone the animal the player is sneaking up on stays on screen"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, its tuning value, the camera and its test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/utils/math.ts
+    - src/utils/constants.ts
+    - src/rendering/SceneManager.ts
+    - src/rendering/__tests__/camera-follow.test.ts
+  design: |
+    On a portrait phone the player can walk about 105px right or left of the screen centre before the camera moves, so an
+    animal within catch reach on that side is drawn past the screen edge.
+    Cause: SceneManager.updateFollow (src/rendering/SceneManager.ts) passes TUNING.deadZone = 2 world units to
+    deadZoneFollow (src/utils/math.ts) on every screen. The visible half-width is CAMERA.viewSize * aspect: 8 * 1.6 = 12.8
+    units on a 960x600 computer, but 8 * 390/844 = 3.7 units on a 390x844 phone. The catch reach is CATCH.attemptRadius
+    = 2.6 units, and 2 + 2.6 = 4.6 is more than 3.7, so the animal being caught can be up to about 47px off the edge.
+    1. In src/utils/math.ts add a pure, exported
+       `followDeadZone(halfWidth: number, deadZone: number, reach: number, margin: number): number` that returns
+       `Math.min(deadZone, Math.max(0, halfWidth - reach - margin))`: the dead zone, made smaller until a player at its
+       edge still has a whole catch reach plus a margin on screen on that side.
+    2. In src/utils/constants.ts add `deadZoneEdgeMargin: 0.6` to TUNING (world units: room for the animal's body and
+       its ring beyond the reach), with a comment saying what it is.
+    3. In SceneManager.resize, after the aspect is known, store
+       `this.deadZone = followDeadZone(CAMERA.viewSize * aspect, TUNING.deadZone, CATCH.attemptRadius, TUNING.deadZoneEdgeMargin)`,
+       and use `this.deadZone` in updateFollow in place of TUNING.deadZone. Nothing is computed per frame.
+    4. Change nothing else: camLerp, the iso offsets, frameBiasY and the `snap` path stay. The nightly pictures are taken
+       with `snap`, which centres the player, so none of the 17 stored pictures moves (e2e/visual.spec.ts).
+    5. Tests in the new file src/rendering/__tests__/camera-follow.test.ts (a roadmap test folder).
+    INVARIANT wide-screen-dead-zone: on a 960x600 screen and anything wider, the dead zone is still TUNING.deadZone, so the computer camera moves as before.
+  acceptance:
+    - claim: "On a 390x844 phone, a player at the edge of the dead zone has a whole catch reach plus the margin on screen on that side."
+      proof: "unit test: WILDTRAILS-T31 on a phone an animal in reach stays on screen"
+    - claim: "The dead zone is never below zero, even on a screen narrower than the reach."
+      proof: "unit test: WILDTRAILS-T31 a very narrow screen gets no dead zone at all"
+    - claim: "The camera takes its dead zone from the screen size."
+      proof: "grep: followDeadZone( in src/rendering/SceneManager.ts"
+    - claim: "invariant:wide-screen-dead-zone a 960x600 screen still gets the full TUNING.deadZone."
+      proof: "unit test: WILDTRAILS-T31 a wide screen keeps the full dead zone"
+      kind: guard
+  rationale: |
+    note-2f8fae6f3fa478d5. Roadmap goal 2 (decided): it plays on a phone as well as on a keyboard.
+    Seen: in play-17884877305/phone-touch-sneaks-up-2-the-first-look-at-the-world.jpg (390x844) the player stands at the
+    screen centre, x about 195. In phone-touch-sneaks-up-3-about-to-catch-a-fieldmouse.jpg, with the catch button at 97%,
+    the player stands at x about 295 and the fieldmouse is only a sliver of cyan ring at the right edge (x 380-390); the
+    animal itself is not on screen. In phone-touch-sneaks-up-4-the-first-try.jpg the net is thrown to the right and its
+    rim and the animal are cut by the screen edge. On the computer (computer-keyboard-runs-up-3-about-to-catch-a-fieldmouse.jpg,
+    960x600) the fieldmouse being caught is whole, about 70px from the player.
+    Concluded: on a phone, the moment the game asks the player to hold still and watch the animal calm down, the animal is
+    out of sight, so the player cannot see it notice them, flee, or which way it goes. The numbers fit the code: a 2-unit
+    dead zone is about 105px at 52.7px per unit on that phone, which is exactly the 100px the player sits off centre.
+    Cause read in src/rendering/SceneManager.ts (updateFollow, resize), src/utils/math.ts (deadZoneFollow) and
+    src/utils/constants.ts (TUNING.deadZone 2, CAMERA.viewSize 8, CATCH.attemptRadius 2.6) at 3f335771d.
+    Earlier looks: WILDTRAILS-T15 (research cards fit a phone panel) - the same moment is phone-touch-sneaks-up-8-the-research.jpg;
+    both cards and their Start buttons now sit inside the panel border and "Catch the hedgehog · 0 / 3" is whole, so the
+    fault is gone. WILDTRAILS-T16 (a long hint clears the left HUD) - the same hint "Not quite — the round-the-clock grass
+    forager, AT NIGHT, over SEED bait" is in computer-keyboard-runs-up-9-the-bait.jpg, now on two lines from x 177 to 783,
+    clear of "Caught this visit: 3" (x 8-153), so the fault is gone.
+    Settled by lookup: is this already filed? -> no; no shard in plan/tasks.d/WILDTRAILS-* touches the camera follow, and
+    WILDTRAILS-T14 only added setSharpness to SceneManager (plan/tasks.d/).
+    Settled by lookup: is it on the roadmap's built list that should not be redone? -> no; that list names sneaking, the
+    "!" and the ring, not the camera, and says to improve where a play shows a fault (plan/roadmap.md).
+    Settled by lookup: does it move the stored pictures? -> no; the visual check uses the `snap` path, which centres the
+    player and is unchanged (src/rendering/SceneManager.ts updateFollow, e2e/visual.spec.ts).
+    Settled by lookup: is the player a program tripping on something a person would not? -> no; a person sneaking up by
+    touch sees the same framing, and the 97% ring shows the animal was really in reach.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided, and neither rules this out.
+    Rule 19 span: one claim (an animal in reach stays on screen) needs the pure rule, its tuning value and the camera
+    together, so risk high, band span.
