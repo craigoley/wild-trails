@@ -77,4 +77,10 @@ jobs:
               exit 1
             fi
           done
+          # Neither does it wait for the other checks: a step of the browser smoke's job does. No such step, no queue.
+          if ! gh api "repos/$REPO/contents/.github/workflows/ci.yml" -H "Accept: application/vnd.github.raw" \
+              | grep -F "name: Wait for the checks that are not required" > /dev/null; then
+            echo "::error::ci.yml on main has lost the step that waits for the other checks, such as Play. Not queued."
+            exit 1
+          fi
           gh pr merge --squash --auto "$PR_URL"
