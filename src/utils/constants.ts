@@ -4580,7 +4580,11 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0xf0f0ec, // white winter belly
     beakLengthR: 0.4,
-    crestHeightR: 0.25,
+    crestHeightR: 0, // no crest in life
+    birdLegR: 0.5, // sits tight, low on short feathered legs
+    tailLengthR: 0.45, // a short rounded tail
+    tailRadiusR: 0.18,
+    tailCockRad: 0, // held level
   },
   // A big hare — the RABBIT build with longer ears + a pale winter coat accent.
   mountainhare: {
@@ -4595,7 +4599,11 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0xf2e4c4,
     beakLengthR: 0.35,
-    crestHeightR: 0.15,
+    crestHeightR: 0, // no crest in life
+    birdLegR: 1.6, // an upright plover on long legs
+    neckLengthR: 0.15, // a short neck
+    tailLengthR: 0.3, // a short level tail
+    tailCockRad: 0,
   },
   // Riverbank (§4.2) — three river birds (reuse the BIRD build) + the vole (the MOUSE build).
   reedbunting: {
