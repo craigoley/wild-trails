@@ -34,6 +34,11 @@ export function rectContains(rect: Rect, x: number, y: number): boolean {
   return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
 }
 
+/** Limit camera drift to leave room for catch reach and an edge margin on either side. */
+export function followDeadZone(halfWidth: number, deadZone: number, reach: number, margin: number): number {
+  return Math.min(deadZone, Math.max(0, halfWidth - reach - margin));
+}
+
 /**
  * Camera dead-zone follow (pure). Given the current focus (fx, fy) and the
  * target (px, py) — both in world units — the focus does NOT move while the

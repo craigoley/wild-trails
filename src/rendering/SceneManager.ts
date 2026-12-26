@@ -24,8 +24,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { GameState } from '../game/GameState';
-import { CAMERA, KEY_LIGHT_POS, LIGHTING, PALETTE, TUNING } from '../utils/constants';
-import { deadZoneFollow, lerp, type Vec2 } from '../utils/math';
+import { CAMERA, CATCH, KEY_LIGHT_POS, LIGHTING, PALETTE, TUNING } from '../utils/constants';
+import { deadZoneFollow, followDeadZone, lerp, type Vec2 } from '../utils/math';
 import type { Light } from './daylight';
 
 export class SceneManager {
@@ -37,6 +37,7 @@ export class SceneManager {
   /** Camera focus point on the ground plane (game x, game y). */
   private focusX = 0;
   private focusY = 0;
+  private deadZone: number = TUNING.deadZone;
   /** Last applied canvas size — lets resize() skip redundant setSize() (the WebGL
    *  buffer realloc) when a trigger fires with unchanged dimensions (e.g. the many
    *  visualViewport events during an iOS URL-bar animation). */
@@ -118,7 +119,7 @@ export class SceneManager {
       return;
     }
     const k = 1 - Math.exp(-TUNING.camLerp * dt);
-    const f = deadZoneFollow(this.focusX, this.focusY, px, py, TUNING.deadZone, k, this._focusOut);
+    const f = deadZoneFollow(this.focusX, this.focusY, px, py, this.deadZone, k, this._focusOut);
     this.focusX = f.x;
     this.focusY = f.y;
     this.place();
@@ -168,12 +169,14 @@ export class SceneManager {
     this.lastH = h;
     const aspect = w / h;
     const v = CAMERA.viewSize;
+    const halfWidth = v * aspect;
+    this.deadZone = followDeadZone(halfWidth, TUNING.deadZone, CATCH.attemptRadius, TUNING.deadZoneEdgeMargin);
     // Shift the frustum window up by frameBiasY*v so the focus (player) renders
     // BELOW screen centre — a pure vertical pan of the orthographic image. The
     // view direction / up vector are untouched, so the iso ANGLE is preserved.
     const bias = CAMERA.frameBiasY * v;
-    this.camera.left = -v * aspect;
-    this.camera.right = v * aspect;
+    this.camera.left = -halfWidth;
+    this.camera.right = halfWidth;
     this.camera.top = v + bias;
     this.camera.bottom = -v + bias;
     this.camera.updateProjectionMatrix();
