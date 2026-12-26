@@ -4390,12 +4390,30 @@ export const ANIMAL_MODEL_BASE = {
   headForwardR: 0.85,
   snoutLengthR: 0.5,
   snoutRadiusR: 0.22,
-  // --- 'bird' kind outline settings (SPECIES_MODEL neckLengthR / tailLengthR / wingLengthR). ---
+  // --- 'bird' kind proportions, relative to the shared animal base. ---
+  birdBodyRadiusR: 1.15,
+  birdBodyStretchY: 1.1,
+  birdBodyStretchZ: 1.25,
+  birdLegHeightR: 0.7,
+  birdLegRadiusR: 0.8,
+  birdLegSpreadR: 0.4, // × body radius
+  birdHeadRadiusR: 0.85,
+  birdHeadLiftR: 0.7, // × body radius
+  birdHeadForwardR: 0.55, // × body radius
+  birdBeakRadiusR: 0.7,
+  birdBeakLengthR: 0.4, // × size
+  birdCrestHeightR: 0.6, // × size
+  birdCrestRadiusR: 0.3, // × head radius
+  birdCrestPitchRad: -0.5,
   birdNeckReachR: 0.45, // × the neck's rise — how far forward the neck carries the head
   birdNeckRadiusR: 0.55, // × head radius — the neck's thickness
   birdTailWidthR: 0.9, // × body radius
   birdTailThickR: 0.2, // × body radius
   birdTailLiftR: 0.1, // × body radius — the tail rides a little above the body centre
+  birdTailInsetR: 0.25, // fraction of the level box tail inset into the body
+  birdTailRootReachR: 0.68, // × body half length — tapered tail root follows the upper back
+  birdTailRootLiftR: 0.65, // × body radius
+  birdTailTipWidthR: 0.55, // fraction of the tapered tail's width at its root
   birdWingSideR: 0.85, // × body radius — each folded wing's sideways offset from the midline
   birdWingThickR: 0.25, // × body radius — the wing's half width
   birdWingDepthR: 0.5, // × body radius — the wing's half height
@@ -4442,8 +4460,11 @@ export const SPECIES_MODEL: Record<
     earHeightR?: number;
     earRadiusR?: number;
     tailLengthR?: number;
+    /** Tail radius × size. On birds, sets the half width at the root. */
     tailRadiusR?: number;
     beakLengthR?: number;
+    /** Bird: how far the beak tips down from straight ahead, in radians (default 0). */
+    beakDroopRad?: number;
     crestHeightR?: number;
     spikeCount?: number;
     spikeLengthR?: number;
@@ -4461,6 +4482,8 @@ export const SPECIES_MODEL: Record<
     wingLengthR?: number;
     /** Bird: a multiplier on the stub-leg height (default 1) — below 1 sits the bird low. */
     birdLegR?: number;
+    /** Bird: tail pitch in radians (default 0). Positive cocks up and negative droops. */
+    tailCockRad?: number;
   }
 > = {
   // Tiny, round, small ears, long thin tail, pointed snout.
@@ -4652,25 +4675,38 @@ export const SPECIES_MODEL: Record<
     kind: 'bird',
     accent: 0xc77a6a, // pink rump
     beakLengthR: 0.35,
-    crestHeightR: 0.2,
+    crestHeightR: 0,
+    tailLengthR: 0.95,
+    tailRadiusR: 0.14,
+    tailCockRad: -0.2,
   },
   stonechat: {
     kind: 'bird',
     accent: 0xd0552a, // burnt-orange breast
     beakLengthR: 0.35,
-    crestHeightR: 0.3, // the bold black head
+    crestHeightR: 0,
+    tailLengthR: 0.78,
+    tailRadiusR: 0.14,
+    tailCockRad: 0.6,
   },
   redgrouse: {
     kind: 'bird',
     accent: 0xa33a2a, // red comb / red-brown
     beakLengthR: 0.35,
-    crestHeightR: 0.2,
+    crestHeightR: 0,
+    birdLegR: 0.5,
+    tailLengthR: 0.45,
+    tailRadiusR: 0.18,
   },
   curlew: {
     kind: 'bird',
     accent: 0xe8dcc0, // pale streaky
     beakLengthR: 1.0, // the long downcurved sickle bill — its signature silhouette
-    crestHeightR: 0.15,
+    beakDroopRad: 0.45,
+    crestHeightR: 0,
+    birdLegR: 2.8,
+    tailLengthR: 0.4,
+    tailRadiusR: 0.16,
   },
   reddeer: {
     kind: 'rabbit',
