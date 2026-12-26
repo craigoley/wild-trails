@@ -94,7 +94,7 @@ export class DetailSheet {
     this.body.innerHTML =
       // LEAD — portrait + name + catch progress.
       `<div class="detail-lead">` +
-      speciesThumbHtml(d.species, this.thumbUrl(d.species)) +
+      (d.anyAnimal ? '' : speciesThumbHtml(d.species, this.thumbUrl(d.species))) +
       `<div class="detail-lead-text">` +
       `<div class="detail-name">${d.displayName}</div>` +
       `<div class="detail-progress">${d.progress}/${d.count} caught</div>` +
@@ -104,7 +104,7 @@ export class DetailSheet {
       `<div class="detail-line">${d.habitat} · ${d.activity}</div></div>` +
       // HOW — the diet's bait + the derived wary/bold approach tip.
       `<div class="detail-section"><div class="detail-h">How</div>` +
-      `<div class="detail-line">Bait with <b>${d.baitLabel}</b>.</div>` +
+      (d.anyAnimal ? '' : `<div class="detail-line">Bait with <b>${d.baitLabel}</b>.</div>`) +
       `<div class="detail-line detail-tip">${d.warinessTip}</div></div>` +
       // WHY — the tracked goal, prominent; then the "also serves" names (if any).
       `<div class="detail-section"><div class="detail-h">Why</div>` +
