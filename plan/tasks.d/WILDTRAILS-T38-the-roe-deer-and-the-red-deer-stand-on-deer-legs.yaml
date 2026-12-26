@@ -1,0 +1,114 @@
+- id: WILDTRAILS-T38
+  title: "animals: the roe deer in the Woodland and the red deer on the Moor stand on long legs, high above the low badger, instead of on a rabbit's"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and the stored picture in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.55
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/deer-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the two deer are drawn as big rabbits. The roe deer (Woodland, 0xa9784e, size 0.7) and the red deer (Moor,
+    0x8a5a3a, size 0.62) are kind 'rabbit' in SPECIES_MODEL (src/utils/constants.ts): the shared quadruped of
+    buildQuadruped (src/rendering/models/builders.ts) with tall ears and a round bobtail, but with no `legHeightR` or
+    `bodyLengthR`, so each stands on the field mouse's short legs (ANIMAL_MODEL_BASE.legHeightR 0.42) under the field
+    mouse's long body (bodyLengthR 1.6). In the Woodland the roe deer (0.7) and the badger (kind 'mouse', 0.6) are then
+    two long low bodies on the same short legs at nearly one size.
+    buildQuadruped already reads `legHeightR` and `bodyLengthR` for every quadruped kind, 'rabbit' included. So the
+    change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the two deer entries and keep each `kind` ('rabbit'), `accent`,
+       `earHeightR`, `earRadiusR` and `tailRadiusR` (src/rendering/__tests__/cave-outlines.test.ts pins both to kind
+       'rabbit'):
+       - roedeer: a small slender deer on tall legs (`legHeightR` about 1.0) with a short compact body (`bodyLengthR`
+         about 1.5).
+       - reddeer: a big deer on tall legs (`legHeightR` about 1.0) with a longer deep body (`bodyLengthR` about 1.8).
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry: the rabbit, the mountain hare, the jackrabbit and the cottontail share
+       the 'rabbit' kind and keep their short legs.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), and the ground shadow is sized from the model's Box3
+       (src/rendering/EntityRenderer.ts), so they follow the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/deer-outlines.test.ts builds each model with buildAnimalModel (headless
+    three in Node, as savanna-outlines.test.ts does). It measures each model with Box3.setFromObject and the leg
+    meshes, and compares the roe deer with the badger. The cave-outlines, moor, savanna, riverbank and season-contrast
+    tests and the src/game/__tests__/ tests stay green and are not changed.
+    Pictures: the stored `moor-heather` picture (e2e/visual.spec.ts, at=80,40, frozen by day) may show the red deer,
+    which is out by day, so it may move. Reseed it in the pinned container as described under "Seeding / updating the
+    visual baselines" in e2e/README.md, and commit only that picture if it moved. No stored picture shows the Woodland.
+    Put before and after pictures of both deer in the pull request.
+    INVARIANT foot-origin: both deer models still have their lowest point at y = 0.
+    INVARIANT cast-over-world: every deer mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the two deer keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT hares-unchanged: the rabbit, the mountain hare, the jackrabbit and the cottontail still stand on legs of ANIMAL_MODEL_BASE.legHeightR times their size.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The roe deer and the red deer each stand on legs whose height, divided by the animal's size, is at least twice ANIMAL_MODEL_BASE.legHeightR."
+      proof: "unit test: WILDTRAILS-T38 the roe deer and the red deer stand on long legs"
+    - claim: "In the Woodland the roe deer's drawn height is at least 1.25 times the badger's, and its legs are at least twice as tall as the badger's."
+      proof: "unit test: WILDTRAILS-T38 the roe deer stands high above the low badger"
+    - claim: "invariant:foot-origin both deer models still have their lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T38 both deer still stand on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every deer mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T38 both deer still draw over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the two deer keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T38 the deer catch as before"
+      kind: guard
+    - claim: "invariant:hares-unchanged the rabbit, the mountain hare, the jackrabbit and the cottontail still stand on legs of ANIMAL_MODEL_BASE.legHeightR times their size."
+      proof: "unit test: WILDTRAILS-T38 the rabbits and hares keep their short legs"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the deer outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: at dusk in the Woodland, the first land after the Meadow, the tall shape on long legs
+    slipping between the trees is the roe deer, and the low broad one close to the ground is the badger. On the Moor the
+    red deer stands tall on the open hill. Today both deer are big rabbits on a mouse's short legs, so in the Woodland
+    the roe deer and the badger are two long low bodies at nearly one size and only the ears tell them apart. The
+    journal portrait and the target chip show the same shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (WILDTRAILS-T1
+    to T24 are merged). Goal 9 has work left: the land-by-land outline tasks WILDTRAILS-T25 to T30, T33, T34 and T36
+    are merged, WILDTRAILS-T35 (open pull request #328) takes the Hedgerow and WILDTRAILS-T37 (this run) the Pine
+    Forest. The deer are the last quadrupeds drawn on another animal's body.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for roedeer, reddeer, roe deer, red deer
+    and deer-outlines finds no shape task; WILDTRAILS-T20 names the badger only for its chip text.
+    Settled by lookup: how are the deer drawn today? -> SPECIES_MODEL roedeer {kind 'rabbit', earHeightR 0.65,
+    earRadiusR 0.16, tailRadiusR 0.16} and reddeer {kind 'rabbit', earHeightR 0.55, earRadiusR 0.16, tailRadiusR 0.16},
+    no legHeightR or bodyLengthR; the badger is kind 'mouse' at size 0.6 with default legs (src/utils/constants.ts).
+    Settled by lookup: does the builder need a change? -> no. buildQuadruped reads legHeightR and bodyLengthR for every
+    quadruped kind, 'rabbit' included (src/rendering/models/builders.ts); WILDTRAILS-T36 set the same settings on the
+    Savanna grazers.
+    Settled by lookup: are the outlines true? -> by the game's own profiles the roe deer slips "between the trees" and
+    will "bound away", and the red deer is "the monarch of the moor" and "one of the largest wild land mammals"
+    (SPECIES in src/utils/constants.ts). Both are long-legged deer in life.
+    Settled by lookup: is a kind pinned elsewhere? -> yes. src/rendering/__tests__/cave-outlines.test.ts asserts
+    roedeer and reddeer are kind 'rabbit', so the task keeps both kinds and changes only their proportions.
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> possibly `moor-heather` (e2e/visual.spec.ts, at=80,40); no
+    stored picture shows the Woodland. The reseed steps are in e2e/README.md.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): legs and bodies are scales of the existing primitives. No new asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and the
+    stored picture they may move must land together.
+    Overlap: WILDTRAILS-T35 (the Hedgerow) and WILDTRAILS-T37 (the Pine Forest) edit other entries of the same
+    constants.ts, so dispatch serialises them. Every animal's settings live in that one table, so no split avoids it.

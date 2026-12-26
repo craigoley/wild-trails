@@ -1,0 +1,133 @@
+- id: WILDTRAILS-T37
+  title: "animals: in the Pine Forest the capercaillie fans a raised tail on a neck, the crossbill's bill tips down, only the crested tit wears a crest, and the pine marten is long and lithe"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the outline settings live in constants, their test in rendering, and the stored picture in e2e (Rule 19)
+  band_meaning: span
+  priority: 0.6
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/pine-outlines.test.ts
+    - e2e/visual.spec.ts-snapshots/pine-forest-visual-linux.png
+    - src/rendering/EntityRenderer.ts
+  design: |
+    src/rendering/EntityRenderer.ts is declared only because the field-draws-models guard reads it; this task does not
+    edit it.
+    Today the Pine Forest, the eighth land in BIOME_ORDER (src/utils/constants.ts), draws its four birds with one shape:
+    kind 'bird' (buildBird in src/rendering/models/builders.ts) with no leg, neck, tail or beak-pitch setting, so each is
+    an egg on stub legs with a straight beak and a crest. The crossbill (0xb5432e, size 0.30) has crestHeightR 0.15, the
+    coal tit (0x5a5048, 0.24) 0.1, the crested tit (0x8a7a5a, 0.25) 0.55 and the capercaillie (0x2c2c33, 0.52) 0.2.
+    So the turkey-sized capercaillie is a big black egg, and the coal tit and the crossbill are small eggs that differ
+    only by size and colour. The pine marten (0x6a4427, 0.46) is kind 'mouse' whose comment in SPECIES_MODEL says "long
+    body ... like the otter", yet it sets no `bodyLengthR`, so it draws the field mouse's body (ANIMAL_MODEL_BASE
+    bodyLengthR 1.6).
+    buildBird already reads `birdLegR`, `neckLengthR`, `tailLengthR`, `tailRadiusR`, `tailCockRad`, `beakDroopRad` and
+    `crestHeightR` (0 draws no crest), and buildQuadruped reads `bodyLengthR`, `legHeightR` and `tailLengthR`. So the
+    change is data only.
+    1. src/utils/constants.ts, SPECIES_MODEL: set the five Pine Forest entries to their true outlines and keep each
+       `kind`, `accent` and `beakLengthR` (src/rendering/__tests__/cave-outlines.test.ts pins pinemarten to kind
+       'mouse'):
+       - capercaillie: a huge grouse with a thick neck (`neckLengthR` about 0.35), no crest (`crestHeightR: 0`) and a
+         broad tail fanned up behind it (`tailLengthR` about 0.9, `tailRadiusR` about 0.45, `tailCockRad` about 1.0).
+       - crossbill: a chunky finch that clings low to the cones (`birdLegR` about 0.7), its bill tipped down
+         (`beakDroopRad` about 0.3), a short tail held level (`tailLengthR` about 0.6, `tailRadiusR` about 0.16,
+         `tailCockRad` 0) and `crestHeightR: 0`.
+       - coal tit: the smallest, with no crest (`crestHeightR: 0`) and a thin tail flicked up (`tailLengthR` about 0.8,
+         `tailRadiusR` about 0.08, `tailCockRad` about 0.45).
+       - crested tit: keep its crest (0.55) as the only crest in the land; touch nothing else on it.
+       - pine marten: a lithe climber, longer than the field mouse and higher on its legs than the otter
+         (`bodyLengthR` about 2.2, `legHeightR` about 0.5) with a long bushy tail (`tailLengthR` about 1.4, keep
+         `tailRadiusR` 0.2).
+       Do not change SPECIES (size, colour, gait, catch rate, flee speed, detection radius, bait, activity window) or
+       SPECIES_BEHAVIOR. Touch no other entry.
+    2. Nothing in src/rendering/models/builders.ts changes. Nothing in src/game/ changes. Nothing saved, priced or
+       unlocked changes.
+    3. The journal portrait, the find card and the target chip draw through buildAnimalModel
+       (src/rendering/thumbnailRenderer.ts), so they show the new outlines with no further code.
+    Tests: the new file src/rendering/__tests__/pine-outlines.test.ts builds each model with buildAnimalModel (headless
+    three in Node, as riverbank-outlines.test.ts and savanna-outlines.test.ts do). It measures each model with
+    Box3.setFromObject, the leg meshes, the tail mesh's pitch (rotation.x) and width, the beak's pitch, the head sphere
+    against the body sphere, the body capsule's length, and counts the cone meshes. The cave-outlines, estuary, tidal,
+    moor, riverbank, alpine, savanna and season-contrast tests and src/game/__tests__/pine.test.ts stay green and are
+    not changed.
+    Pictures: the stored `pine-forest` picture (e2e/visual.spec.ts, at=0,80) shows the Pine Forest, so it may move.
+    Reseed it in the pinned container as described under "Seeding / updating the visual baselines" in e2e/README.md,
+    and commit only that picture. Put before and after pictures of the Pine Forest in the pull request.
+    INVARIANT foot-origin: every Pine Forest animal's model still has its lowest point at y = 0.
+    INVARIANT cast-over-world: every Pine Forest mesh still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the five Pine Forest animals keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT field-draws-models: the play screen still builds every animal it shows through buildAnimalModel (src/rendering/EntityRenderer.ts), so the new SPECIES_MODEL settings reach the field and not only the new test.
+  acceptance:
+    - claim: "The capercaillie's tail is pitched up at least 0.7 radians and is wider than any other Pine Forest bird's tail, its head stands higher above its body than on a bird with no neck, and it has no crest mesh."
+      proof: "unit test: WILDTRAILS-T37 the capercaillie fans a raised tail on a thick neck"
+    - claim: "The crossbill's beak is pitched down at least 0.2 radians, and its legs, divided by its size, are shorter than the coal tit's."
+      proof: "unit test: WILDTRAILS-T37 the crossbill sits low with its bill tipped down"
+    - claim: "Of the four Pine Forest birds only the crested tit has a crest mesh."
+      proof: "unit test: WILDTRAILS-T37 only the crested tit wears a crest"
+    - claim: "The pine marten's body capsule, divided by its size, is at least 1.3 times ANIMAL_MODEL_BASE.bodyLengthR, and its legs, divided by its size, are at least ANIMAL_MODEL_BASE.legHeightR."
+      proof: "unit test: WILDTRAILS-T37 the pine marten is long and lithe"
+    - claim: "The four Pine Forest birds have four different outlines: for every pair, the drawn height, the drawn length or the ratio of height to length differs by at least 15 percent, or the tail pitch differs by at least 0.4 radians, or one has a crest and the other none."
+      proof: "unit test: WILDTRAILS-T37 the four pine forest birds have four different outlines"
+    - claim: "invariant:foot-origin every Pine Forest animal's model still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T37 every pine forest model still stands on the ground"
+      kind: guard
+    - claim: "invariant:cast-over-world every Pine Forest mesh still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T37 every pine forest animal still draws over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the five Pine Forest animals keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T37 the pine forest animals catch as before"
+      kind: guard
+    - claim: "invariant:field-draws-models the play screen still builds every animal it shows through buildAnimalModel, so the Pine Forest outlines are drawn in the field and not only in the new test."
+      proof: "grep: buildAnimalModel( in src/rendering/EntityRenderer.ts"
+      kind: guard
+  rationale: |
+    Roadmap goal 9 (decided), "Animals you know from afar": "On a phone, a player can tell the animals of one land apart
+    by outline, size and the way they move, before any name appears."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: under the pines the great black bird with its tail fanned up behind a thick neck is the
+    capercaillie, the land's hardest bird, so the player can pick it out and creep in slowly. The stocky red bird low on
+    a cone with its bill bent down is the crossbill, the tiny one flicking a thin tail is the coal tit, and the only
+    bird with a crest is the crested tit. The pine marten runs long and lithe with a long tail instead of as a large
+    field mouse. Today all four birds are eggs on stub legs with a crest, the capercaillie only a bigger egg, so on a
+    phone the coal tit and the crossbill differ by colour alone. The journal portrait and the target chip show the same
+    shapes.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 8 are reached (WILDTRAILS-T1
+    to T24 are merged). Goal 9 has work left: the Cave, Coast, Riverbank, Moor, Tidal, Alpine, Estuary and Savanna are
+    merged (WILDTRAILS-T25 to T30, T33, T34, T36), and WILDTRAILS-T35 (open pull request #328) takes the Hedgerow.
+    Settled by lookup: is it already filed or decided? -> no. A grep of plan/ for capercaillie outlines, crossbill,
+    coaltit, pinemarten and pine-outlines finds only WILDTRAILS-T18's Pine Forest mission, which does not touch shapes.
+    WILDTRAILS-T34's rationale leaves "the Pine Forest's small birds ... for a later plan".
+    Settled by lookup: does this re-decide WILDTRAILS-T30's call that the Pine Forest already differs at a glance? ->
+    no. T30 only ranked the Tidal first because its waders were worse; every land that ranked behind it is now done or
+    in flight, and the Pine Forest is the earliest land in BIOME_ORDER whose birds still share one egg shape.
+    Settled by lookup: how is the Pine Forest drawn today? -> SPECIES_MODEL crossbill {beakLengthR 0.35, crestHeightR
+    0.15}, coaltit {0.3, 0.1}, crestedtit {0.3, 0.55}, capercaillie {0.35, 0.2}, pinemarten {kind 'mouse', tailLengthR
+    1.2, tailRadiusR 0.2, no bodyLengthR or legHeightR} (src/utils/constants.ts).
+    Settled by lookup: does the builder need a change? -> no. buildBird reads birdLegR, neckLengthR, beakDroopRad and
+    crestHeightR, addBirdTail reads tailLengthR, tailRadiusR and tailCockRad, and buildQuadruped reads bodyLengthR and
+    legHeightR (src/rendering/models/builders.ts).
+    Settled by lookup: are the outlines true? -> by the game's own profiles the capercaillie is "a turkey-sized grouse",
+    the crossbill "a chunky finch" that levers seeds "with its uniquely crossed bill", the coal tit "the smallest of the
+    tits", the crested tit "a pinewood specialist with a small speckled crest", and the pine marten "a lithe, cat-sized
+    climber" (SPECIES in src/utils/constants.ts).
+    Settled by lookup: is a kind pinned elsewhere? -> yes. src/rendering/__tests__/cave-outlines.test.ts asserts
+    pinemarten is kind 'mouse', so the task keeps every kind.
+    Settled by lookup: does it touch catching or "Not now"? -> no. SPECIES is not edited, and nothing saved, priced or
+    unlocked changes (plan/roadmap.md). src/game/ never imports three.
+    Settled by lookup: what reaches the new settings outside the test? -> the field builds every animal with
+    buildAnimalModel( in src/rendering/EntityRenderer.ts (and the portrait in src/rendering/thumbnailRenderer.ts), which
+    reads SPECIES_MODEL. The new test file is a test, not a module, and nothing new needs a caller.
+    Settled by lookup: does it move a stored picture? -> possibly `pine-forest` (e2e/visual.spec.ts, at=0,80). The
+    reseed steps are in e2e/README.md.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md
+    and plan/tasks.d/ hold what is decided.
+    Shapes are made in code (roadmap "Always"): necks, tails, beaks and bodies are scales of the existing primitives.
+    No new asset.
+    Span (Rule 19): one task at risk high with band_meaning span. The settings, the test that measures them and the
+    stored picture they move must land together.
+    Overlap: WILDTRAILS-T35 (the Hedgerow) and WILDTRAILS-T38 (the two deer) edit other entries of the same
+    constants.ts, so dispatch serialises them. Every animal's settings live in that one table, so no split avoids it.
