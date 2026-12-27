@@ -657,10 +657,11 @@ export type Hemisphere = 'northern' | 'southern';
 /** A species' activity window: one day phase, or ANY (out at all hours). */
 export type ActivityWindow = DayPhase | 'any';
 
-/** Human-readable activity label for the Field Journal card (confirms the
- *  time-of-day mechanic the player learned by encountering the species). */
+/** Activity labels for the Field Journal card and species detail. An 'any' species is out in every
+ *  phase, including night. The research-mouse-night and research-rabbit-night riddles send players
+ *  to the field guide to identify these species from this fact. */
 export const ACTIVITY_LABEL: Record<ActivityWindow, string> = {
-  any: 'Active all day',
+  any: 'Active day and night',
   dawn: 'Active at dawn',
   day: 'Active by day',
   dusk: 'Active at dusk',
@@ -682,10 +683,8 @@ export const SPECIES_DETAIL = {
   anyAnimalTip: 'Any animal counts. Bait for the one you see.',
 } as const;
 
-/** §4.2 — the CAVE species are `'any'`-window like the meadow round-the-clock foragers, but for a
- *  different reason: the cave is ALWAYS dark, a place OUTSIDE the surface cycle. The journal card
- *  shows this teaching label for cave species (NOT the generic "all day", which would mislead — they
- *  keep no day or night). Cosmetic display only; the gameplay flag is the same `'any'`. */
+/** §4.2 — the Cave stays dark through the surface day/night cycle. Its `'any'`-window species
+ *  get this label on the journal card and species detail sheet. */
 export const CAVE_ACTIVITY_LABEL = 'Active in the dark, round the clock';
 
 /** Display for the HUD time-of-day indicator: a short label + a zero-asset
@@ -1598,7 +1597,7 @@ export const SPECIES_INFO: Record<SpeciesId, SpeciesInfo> = {
 /**
  * The species table — DATA. The Meadow's tier-1 roster: common, slow, docile
  * animals with varied activity windows so time-of-day gating is real
- * (fieldmouse + rabbit are out all day; quail forages at dawn; the hedgehog is
+ * (field mouse and rabbit are out day and night; quail forages at dawn; the hedgehog is
  * crepuscular at dusk).
  */
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
