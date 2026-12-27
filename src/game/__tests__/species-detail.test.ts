@@ -41,13 +41,19 @@ describe('speciesDetailFor — LEAD + WHERE (a real read of the species def)', (
     expect(speciesDetailFor(id, j)!.progress).toBe(1); // tracks the live catch progress
   });
 
-  it('WHERE = habitat + the activity-window label ("any" → "Active all day")', () => {
+  it('WHERE = habitat + the activity-window label ("any" → "Active day and night")', () => {
     const id = SPECIES_MISSIONS[0];
     const d = speciesDetailFor(id, createJournal())!;
     const def = SPECIES[d.species];
     expect(d.habitat).toBe(BIOMES[def.biome].displayName);
     // non-cave species use the generic ACTIVITY_LABEL (cave has its own override, tested elsewhere).
     if (def.biome !== 'cave') expect(d.activity).toBe(ACTIVITY_LABEL[def.activityWindow]);
+  });
+
+  it("WILDTRAILS-T43 a round-the-clock animal's detail says day and night", () => {
+    const d = speciesDetailFor('research-mouse-night', createJournal())!;
+    expect(d.species).toBe('fieldmouse');
+    expect(d.activity).toBe('Active day and night');
   });
 
   it('returns null for an unknown id (the sheet stays closed)', () => {

@@ -52,6 +52,35 @@ const toggled = (d: Element) => new Promise<void>((r) => d.addEventListener('tog
 const recordedCards = () => [...document.querySelectorAll('.journal-card:not(.journal-silhouette)')];
 const cardOf = (name: string) => recordedCards().find((c) => c.querySelector('.card-name')!.textContent === name)!;
 
+describe('WILDTRAILS-T43', () => {
+  it("WILDTRAILS-T43 a round-the-clock animal's card says day and night", () => {
+    const j = createJournal();
+    recordCatch(j, 'fieldmouse', 1);
+    new JournalPanel(document.body).refresh(j);
+    const card = cardOf(SPECIES.fieldmouse.displayName);
+    expect(card.querySelector('.card-facts')!.textContent).toContain('Active day and night');
+  });
+
+  it("WILDTRAILS-T43 a cave animal's card still says round the clock in the dark", () => {
+    const j = createJournal();
+    j.unlockedBiomes.push('cave');
+    recordCatch(j, 'eel', 1);
+    const p = new JournalPanel(document.body);
+    p.refresh(j);
+    p.showLand('cave');
+    const card = cardOf(SPECIES.eel.displayName);
+    expect(card.querySelector('.card-facts')!.textContent).toContain('Active in the dark, round the clock');
+  });
+
+  it('WILDTRAILS-T43 an animal with a set hour still reads its hour', () => {
+    const j = createJournal();
+    recordCatch(j, 'hedgehog', 1);
+    new JournalPanel(document.body).refresh(j);
+    const card = cardOf(SPECIES.hedgehog.displayName);
+    expect(card.querySelector('.card-facts')!.textContent).toContain('Active at dusk');
+  });
+});
+
 describe('WILDTRAILS-T22 journal card reads at a glance', () => {
   it('WILDTRAILS-T22 a journal card shows its name and facts with the notes folded', () => {
     const j = createJournal();
