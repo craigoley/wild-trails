@@ -1,0 +1,108 @@
+- id: WILDTRAILS-T43
+  title: "journal: an animal that is out at every hour reads \"Active day and night\", not \"Active all day\", so the night research riddles can be solved from the field guide"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the label in src/utils/constants.ts and the journal and detail tests that read it must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/utils/constants.ts
+    - src/rendering/__tests__/richer-card.test.ts
+    - src/game/__tests__/species-detail.test.ts
+  design: |
+    ACTIVITY_LABEL.any in src/utils/constants.ts is 'Active all day'. Every surface species whose activityWindow is
+    'any' shows it: the journal card's facts line (JournalPanel.ts, `ACTIVITY_LABEL[def.activityWindow]` unless the
+    species is in the Cave) and the detail sheet's time line (speciesDetail.ts, activityLabel). In plain English "all
+    day" means through the daytime. But 'any' means out in EVERY phase, night included: isActiveIn in
+    src/game/Species.ts returns `window === 'any' || window === phase`. The constants file already says the words
+    mislead: the CAVE_ACTIVITY_LABEL comment calls the generic "all day" misleading for the Cave and gives the Cave its
+    own label, but the Meadow's field mouse and rabbit, and the other surface 'any' species, still read "all day".
+    1. src/utils/constants.ts: change ACTIVITY_LABEL.any to 'Active day and night'. Add a comment saying 'any' is out in
+       every phase, night included, and that the research riddles (research-mouse-night, research-rabbit-night) send the
+       player to this line. Do not change the other four labels or CAVE_ACTIVITY_LABEL. Also fix the stale "out all day"
+       wording in the comment above SPECIES (fieldmouse and rabbit) so the code says the same thing.
+    2. Change nothing else. JournalPanel.ts, speciesDetail.ts and journalGroups.ts already read the constant. missingClue
+       never shows ACTIVITY_LABEL.any (a round-the-clock animal's clue is its diet, WILDTRAILS-T19), so the "???" slots do
+       not change. The spawn rule, the missions and the research rules are untouched. Nothing saved, priced or unlocked
+       changes.
+    3. Tests: add a describe block 'WILDTRAILS-T43' to src/rendering/__tests__/richer-card.test.ts (record a field mouse
+       and a hedgehog, refresh JournalPanel, read `.card-facts`) and one case to
+       src/game/__tests__/species-detail.test.ts (speciesDetailFor on a mission whose species is the field mouse or the
+       rabbit). The existing species-detail case titled 'WHERE = habitat + the activity-window label ("any" -> "Active all
+       day")' compares with the constant and still passes; update its title to the new words. Add no new test file. The
+       journal and the detail sheet are HTML, so none of the 17 stored canvas pictures moves (e2e/visual.spec.ts captures
+       `#app canvas`). The new words are 20 characters, 6 more than before. On a 390px phone the facts line already wraps
+       (play-17943965585/phone-touch-sneaks-up-6-the-field-journal.jpg). Put a phone picture of the journal card in the
+       pull request.
+    INVARIANT cave-label-kept: a Cave species' card and detail still read CAVE_ACTIVITY_LABEL ("Active in the dark, round the clock").
+    INVARIANT set-hour-labels-kept: a species with a set hour still reads its own label, e.g. the hedgehog "Active at dusk".
+  acceptance:
+    - claim: "A recorded field mouse's journal card says \"Active day and night\" in its facts line."
+      proof: "unit test: WILDTRAILS-T43 a round-the-clock animal's card says day and night"
+    - claim: "The detail sheet for a mission whose species is out at every hour gives \"Active day and night\" as its time."
+      proof: "unit test: WILDTRAILS-T43 a round-the-clock animal's detail says day and night"
+    - claim: "The label for the 'any' window is the new words."
+      proof: "grep: any: 'Active day and night' in src/utils/constants.ts"
+    - claim: "invariant:cave-label-kept a Cave species' card still reads CAVE_ACTIVITY_LABEL."
+      proof: "unit test: WILDTRAILS-T43 a cave animal's card still says round the clock in the dark"
+      kind: guard
+    - claim: "invariant:set-hour-labels-kept a recorded hedgehog's card still reads \"Active at dusk\"."
+      proof: "unit test: WILDTRAILS-T43 an animal with a set hour still reads its hour"
+      kind: guard
+  rationale: |
+    note-3fa4b430f5a1b082. Roadmap goal 3 (decided), "The player becomes a naturalist ... The facts are true"
+    (plan/roadmap.md).
+    Seen: in play-17943965585/computer-keyboard-runs-up-6-the-field-journal.jpg and
+    phone-touch-sneaks-up-6-the-field-journal.jpg, the only two recorded cards, Field Mouse and Rabbit, both read
+    "Active all day". In phone-touch-sneaks-up-7-the-missions.jpg the active mission "Research: The Night Shift" reads "out
+    among the stems by day AND by night ... Identify it from your field guide, then seek it after dark". In
+    computer-keyboard-runs-up-5-after-a-minute.jpg and phone-touch-sneaks-up-5-after-a-minute.jpg the clue in mid-screen
+    reads "Not the one — you are after a burrow-grazer that crops the turf under the moon. Look in the meadow at night."
+    In computer-keyboard-runs-up-8-the-research.jpg the research card "Nocturnal Field Study" asks the player to "find a
+    round-the-clock forager at night".
+    Concluded: the game sends the player to the field guide to find an animal that is out at night, and the field guide
+    says the only two candidates are out "all day", which reads as daytime only. A new player who does as told finds
+    nothing that is out at night and does not know what to do next. The words are also untrue: 'any' spawns in every
+    phase, night included (isActiveIn, src/game/Species.ts). Cause read at fb1ab3889: ACTIVITY_LABEL.any = 'Active all
+    day' (src/utils/constants.ts), shown by JournalPanel.ts and speciesDetail.ts (activityLabel); the riddles are
+    research-mouse-night and research-rabbit-night in MISSIONS (src/utils/constants.ts).
+    Earlier looks (play-17902523648 and before; the note says nothing merged after this play):
+    - WILDTRAILS-T40 (a chip for any animal says "Any animal"). Same moment as its rationale: the chip after a minute,
+      with Dawn Patrol tracked. computer-keyboard-runs-up-5-after-a-minute.jpg reads "Any animal 0/2 / out at dawn" and
+      phone-touch-sneaks-up-5-after-a-minute.jpg "Any animal 1/2 / out at dawn"; no species name. The fault is gone.
+    - WILDTRAILS-T31 (on a phone the animal in reach stays on screen). phone-touch-sneaks-up-3-about-to-catch-a-rabbit.jpg
+      shows the rabbit and its cyan ring whole at x about 187-267, with CATCH at 66%. The fault is gone.
+    - WILDTRAILS-T32 (a clue keeps its time while a panel is open). The clue in phone-touch-sneaks-up-5-after-a-minute.jpg
+      is still up, behind the Bait panel, in phone-touch-sneaks-up-9-the-bait.jpg ("Not the one — you are after a"), and
+      in computer-keyboard-runs-up-9-the-bait.jpg, after the journal, missions and research panels were opened in
+      between. The fault is gone.
+    - WILDTRAILS-T15 (research cards fit a phone panel). phone-touch-sneaks-up-8-the-research.jpg shows both cards and
+      their Start buttons inside the border. The fault is gone.
+    - WILDTRAILS-T16 (a long hint clears the left HUD). In computer-keyboard-runs-up-5-after-a-minute.jpg the hint spans
+      x about 177-783, clear of "Caught this visit: 5" (x 8-153). The fault is gone.
+    Not filed: in phone-touch-sneaks-up-3-about-to-catch-a-rabbit.jpg "try BAIT ↓" sits in the gap between HIDE and
+    BAIT and touches the edge of the HIDE ring. Every word and both button labels stay readable, so it is not a fault.
+    Settled by lookup: is this already filed or decided? -> no. A grep of plan/ for "all day" and ACTIVITY_LABEL finds
+    only WILDTRAILS-T19, which kept the label off the "???" slots because it "would mislead for a Cave animal". It does
+    not change the label on a found card. T41 reuses ACTIVITY_LABEL for a phase and does not touch 'any'.
+    plan/tasks.yaml holds no WILDTRAILS task. docs/cave-biome-recon.md reworded only the Cave. No decision keeps "all
+    day" for the surface.
+    Settled by lookup: are the new words true? -> yes; isActiveIn (src/game/Species.ts) treats 'any' as active in dawn,
+    day, dusk and night, and the field mouse's field note says it "forages day and night" (SPECIES_INFO,
+    src/utils/constants.ts).
+    Settled by lookup: is this something only a program would trip over? -> no; a person reads the riddle, opens the
+    journal as it says, and reads the card's words.
+    Settled by lookup: does it touch prices, unlocks, the saved journal, accounts or a leaderboard (roadmap Not now)? ->
+    no; one display string changes, and the research rules and spawning are untouched.
+    Settled by lookup: which existing tests read the label? -> src/game/__tests__/species-detail.test.ts (compares with
+    ACTIVITY_LABEL, still passes; its title names the old words, so it is in files:) and
+    src/rendering/__tests__/journal-clue.test.ts (compares with ACTIVITY_LABEL for set-hour animals only; a comment names
+    the old words; unchanged, so left out). No e2e spec holds the text.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md and
+    plan/tasks.d/ hold what is decided.
+    Span (Rule 19): one claim (the card and the sheet say the true hours) needs the shared constant in src/utils/ and a test
+    in each of the two places that show it, so risk high, band span.
