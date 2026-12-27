@@ -15,6 +15,7 @@ import type { Journal } from '../state/Journal';
 import { foundCount, isFound } from '../state/Journal';
 import { addOverlayDismiss } from './overlayDismiss';
 import { onPress } from '../utils/press';
+import { speciesThumbHtml } from './speciesPortrait';
 import { groupSpeciesByBiome, missingClue } from './journalGroups';
 import { unlockedResearchLayers } from '../game/Research';
 import { thrivingForBiome, thrivingWord } from '../game/Thriving';
@@ -29,7 +30,10 @@ import {
   SPECIES_INFO,
   SPECIES_ORDER,
   SEASONAL_NOTE,
+  type SpeciesId,
 } from '../utils/constants';
+
+type ThumbUrl = (species: SpeciesId) => string | null;
 
 export class JournalPanel {
   private readonly root: HTMLDivElement;
@@ -45,6 +49,8 @@ export class JournalPanel {
   private readonly openLands = new Set<BiomeId>(['meadow']);
   /** Each land's header and the cards right after it, as last built — what applyLands() folds. */
   private lands: { biome: BiomeId; head: HTMLButtonElement; cards: HTMLElement[] }[] = [];
+  /** The cached species-thumbnail getter (the RTT, from main); the colour swatch until wired. */
+  private thumbUrl: ThumbUrl = () => null;
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -90,6 +96,12 @@ export class JournalPanel {
 
   isOpen(): boolean {
     return this.open;
+  }
+
+  /** Wire the species-portrait getter and show the portraits of the open lands. */
+  setThumbnails(thumbUrl: ThumbUrl): void {
+    this.thumbUrl = thumbUrl;
+    this.applyLands();
   }
 
   /** Rebuild the roster from the journal — but only when it actually changed (a
@@ -162,12 +174,19 @@ export class JournalPanel {
     this.applyLands();
   }
 
-  /** Apply the open set to the built grid: aria-expanded on each header, `hidden` on a folded land's cards. */
+  /** Apply the open set to the built grid: aria-expanded on each header, `hidden` on a folded land's cards.
+   *  Only an open land's portraits are drawn, so a full journal never renders every animal at once. */
   private applyLands(): void {
     for (const land of this.lands) {
       const open = this.openLands.has(land.biome);
       land.head.setAttribute('aria-expanded', String(open));
-      for (const el of land.cards) el.hidden = !open;
+      for (const el of land.cards) {
+        el.hidden = !open;
+        const portrait = open ? el.querySelector<HTMLElement>('.card-portrait') : null;
+        if (!portrait) continue;
+        const species = portrait.dataset.species as SpeciesId;
+        portrait.innerHTML = speciesThumbHtml(species, this.thumbUrl(species));
+      }
     }
   }
 
@@ -178,10 +197,11 @@ export class JournalPanel {
     const card = document.createElement('div');
     card.className = 'journal-card';
 
-    const swatch = document.createElement('div');
-    swatch.className = 'card-swatch';
-    swatch.style.background = `#${def.color.toString(16).padStart(6, '0')}`;
-    card.appendChild(swatch);
+    // Filled by applyLands() when the land is open.
+    const portrait = document.createElement('div');
+    portrait.className = 'card-portrait';
+    portrait.dataset.species = id;
+    card.appendChild(portrait);
 
     const body = document.createElement('div');
     body.className = 'card-body';

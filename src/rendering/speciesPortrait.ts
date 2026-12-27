@@ -8,8 +8,7 @@
  *    panels call `get` on refresh (when opened), never the frame loop.
  *
  *  - `speciesThumbHtml`: the portrait markup. A cached thumbnail dataURL → a background-image span; no
- *    thumbnail (no GL / not yet rendered) → the colour+gait SWATCH fallback (the JournalPanel.card-swatch
- *    pattern). So the portraits read SOMETHING everywhere (the swatch), enriched by the RTT on device.
+ *    thumbnail (no GL / not yet rendered) → the colour+gait SWATCH fallback. So the portraits read SOMETHING everywhere (the swatch), enriched by the RTT on device.
  */
 
 import { SPECIES, type SpeciesId } from '../utils/constants';

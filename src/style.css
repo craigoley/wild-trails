@@ -1225,12 +1225,14 @@ body.find-card-open .hud-bait-notice {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
 }
-.card-swatch {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  margin-top: 2px;
+/* The animal's own portrait, larger than in a mission row: this page is about the animal. */
+.card-portrait {
+  flex: 0 0 auto;
+}
+.card-portrait .species-thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
 }
 .card-name {
   font-size: 15px;
@@ -1314,9 +1316,9 @@ body.find-card-open .hud-bait-notice {
   opacity: 0.6;
 }
 .silhouette-shape {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
   border-radius: 50% 50% 45% 45%;
   background: rgba(0, 0, 0, 0.55);
   margin-top: 2px;
