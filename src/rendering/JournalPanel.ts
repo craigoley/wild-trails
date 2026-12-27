@@ -175,14 +175,15 @@ export class JournalPanel {
   }
 
   /** Apply the open set to the built grid: aria-expanded on each header, `hidden` on a folded land's cards.
-   *  Only an open land's portraits are drawn, so a full journal never renders every animal at once. */
+   *  Portraits are drawn only for an open land of a panel that is shown: a first drawing reads the GPU back, which must
+   *  not happen at boot or on the frame of a catch, and a full journal never draws every animal at once. */
   private applyLands(): void {
     for (const land of this.lands) {
       const open = this.openLands.has(land.biome);
       land.head.setAttribute('aria-expanded', String(open));
       for (const el of land.cards) {
         el.hidden = !open;
-        const portrait = open ? el.querySelector<HTMLElement>('.card-portrait') : null;
+        const portrait = open && this.open ? el.querySelector<HTMLElement>('.card-portrait') : null;
         if (!portrait) continue;
         const species = portrait.dataset.species as SpeciesId;
         portrait.innerHTML = speciesThumbHtml(species, this.thumbUrl(species));

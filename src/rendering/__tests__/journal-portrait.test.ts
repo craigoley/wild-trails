@@ -24,6 +24,7 @@ describe('journal portraits', () => {
     const j = createJournal();
     recordCatch(j, 'fieldmouse', 0);
     const panel = new JournalPanel(document.body);
+    panel.setOpen(true);
     panel.refresh(j);
     expect(portraitOf('fieldmouse')!.classList.contains('species-thumb--swatch')).toBe(true);
     panel.setThumbnails((id) => `data:${id}`);
@@ -37,11 +38,25 @@ describe('journal portraits', () => {
     panel.refresh(fullJournal());
     const thumb = vi.fn((id: SpeciesId): string => `data:${id}`);
     panel.setThumbnails(thumb);
+    panel.setOpen(true);
     panel.showLand('cave');
-    const drawn = new Set(thumb.mock.calls.map(([id]) => SPECIES[id].biome));
-    expect([...drawn].sort()).toEqual(['cave', 'meadow']); // the Meadow is open until the panel is shown
-    expect(portraitOf('fieldmouse')!.style.backgroundImage).toContain('data:fieldmouse');
+    expect(new Set(thumb.mock.calls.map(([id]) => SPECIES[id].biome))).toEqual(new Set(['cave']));
     const woodland = SPECIES_ORDER.find((id) => SPECIES[id].biome === 'woodland')!;
     expect(portraitOf(woodland)).toBeNull();
+  });
+
+  it('a closed journal draws nothing, at the start or on a catch', () => {
+    const j = createJournal();
+    recordCatch(j, 'fieldmouse', 0);
+    const panel = new JournalPanel(document.body);
+    panel.refresh(j);
+    const thumb = vi.fn((id: SpeciesId): string => `data:${id}`);
+    panel.setThumbnails(thumb);
+    recordCatch(j, 'rabbit', 0);
+    panel.refresh(j);
+    expect(thumb).not.toHaveBeenCalled();
+    panel.setOpen(true);
+    panel.showLand('meadow');
+    expect(thumb.mock.calls.map(([id]) => id).sort()).toEqual(['fieldmouse', 'rabbit']);
   });
 });
