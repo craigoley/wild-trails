@@ -69,8 +69,12 @@ the required checks pass: `Lint`, `Test`, `Build`, `E2E smoke (L2)` and
 `remudero-review`. A pull request needs an `Acceptance:` block (claim and proof)
 and a `Remudero-Task:` line, or that review cannot pass.
 
-A visual or feel PR that a person or a session opens stays a **DRAFT** until a
-device playtest. The fleet's own PRs show the change in the `Play` pictures.
+A PR is never a draft: the fleet marks a draft ready for review within a minute. For a
+change to how the game looks or feels, run `npm run play` and look at the pictures
+before you open the PR. `Play` runs again on the PR.
+No PR waits for a playtest on a phone. These pictures can't show how smooth the game
+is or how the joystick feels, so a PR that can change either says in its body that it
+was not tried on a phone.
 
 The Claude review only comments. The fleet cannot push `.github/workflows/` files,
 so a person or a session opens those PRs. Dependabot's minor and patch updates
