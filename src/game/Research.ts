@@ -16,6 +16,7 @@
  */
 
 import {
+  BIOMES,
   RESEARCH_ORDER,
   RESEARCH_PROJECTS,
   type ResearchActivity,
@@ -62,8 +63,10 @@ export function knowledgeMet(journal: Journal, project: ResearchProject): boolea
 
 /** Are all of this project's prerequisite projects complete? */
 function prereqMet(journal: Journal, project: ResearchProject): boolean {
-  for (const id of project.prereq ?? []) {
-    if (!journal.research[id]?.completed) return false;
+  const prerequisites = project.prereq;
+  if (!prerequisites) return true;
+  for (let i = 0; i < prerequisites.length; i++) {
+    if (!journal.research[prerequisites[i]]?.completed) return false;
   }
   return true;
 }
@@ -75,6 +78,31 @@ export function canStartResearch(journal: Journal, id: string): boolean {
   const s = journal.research[id];
   if (s?.started || s?.completed) return false;
   return prereqMet(journal, p) && journal.credits >= p.cost;
+}
+
+/**
+ * Is this a LAND study that is waiting for the player to press Start? True when its reward opens a land
+ * that is still closed, the land where its catches are made is open (so the player can already be making
+ * them), and the player can start it now. Catches before the Start do not count (evaluateResearch skips a
+ * study that is not started), so this is the moment worth telling them. Pure; allocates nothing.
+ */
+export function isLandStudyWaiting(journal: Journal, id: string): boolean {
+  const p = RESEARCH_PROJECTS[id];
+  if (!p || p.reward.kind !== 'biome-access') return false;
+  if (journal.unlockedBiomes.includes(p.reward.biome)) return false;
+  const a = p.activityRequirement;
+  if (a.kind === 'catch-in-biome' && !BIOMES[a.biome]?.unlocked && !journal.unlockedBiomes.includes(a.biome)) {
+    return false;
+  }
+  return canStartResearch(journal, id);
+}
+
+/** Is any land study waiting to be started? (The Research button's dot.) Pure; allocates nothing. */
+export function landStudyWaiting(journal: Journal): boolean {
+  for (let i = 0; i < RESEARCH_ORDER.length; i++) {
+    if (isLandStudyWaiting(journal, RESEARCH_ORDER[i])) return true;
+  }
+  return false;
 }
 
 /** Start a project: spend the start cost, mark started. Returns false (no spend) if it can't. */

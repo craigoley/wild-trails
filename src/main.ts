@@ -50,7 +50,7 @@ import { JournalPanel } from './rendering/JournalPanel';
 import { MissionPanel, type MissionTelemetry } from './rendering/MissionPanel';
 import { ResearchPanel } from './rendering/ResearchPanel';
 import { BaitPanel } from './rendering/BaitPanel';
-import { evaluateResearch, startResearch, completeResearch, isBaitUnlocked } from './game/Research';
+import { evaluateResearch, startResearch, completeResearch, isBaitUnlocked, landStudyWaiting } from './game/Research';
 import { thrivingByBiome } from './game/Thriving';
 import { grantTool } from './game/Tools';
 import { ModalFocus, syncModalOpenClass } from './rendering/modalClass';
@@ -577,6 +577,7 @@ function frame(nowMs: number): void {
   controls.setCatchState(game.catchArmed, game.targetChance);
   controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver && game.settled === 1 && game.targetChance < 1);
   controls.setCurrentBait(game.bait);
+  controls.setResearchWaiting(landStudyWaiting(journal));
 
   // The missions panel can refresh as it opens below. Give it the same pick the chip will draw.
   const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase);

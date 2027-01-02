@@ -153,3 +153,32 @@ describe('ResearchPanel — fits a phone panel', () => {
     expect(rule('.research-progress-label')).toMatch(/white-space:\s*nowrap/); // the bar's label is left alone
   });
 });
+
+describe('WILDTRAILS-T52 the waiting line on a research card', () => {
+  const rowOf = (name: string) => [...document.querySelectorAll('.research-row')].find((r) => r.textContent!.includes(name));
+
+  it('WILDTRAILS-T52 the waiting card says what it opens', () => {
+    const j = createJournal();
+    j.unlockedBiomes.push('woodland');
+    const p = new ResearchPanel(document.body, (id) => startResearch(j, id), vi.fn());
+    p.refresh(j);
+    const row = rowOf('Pine Forest Access')!;
+    expect(row).toBeTruthy();
+    const line = row.querySelector('.research-waiting')!;
+    expect(line.textContent).toBe('Opens the Pine Forest. Only catches after you start it count.');
+    fireDown(row.querySelector('.shop-buy')!); // Start (cost 0)
+    expect(j.research['unlock-the-pineforest'].started).toBe(true);
+    expect(rowOf('Pine Forest Access')!.querySelector('.research-waiting')).toBeNull();
+  });
+
+  it('WILDTRAILS-T52 a study that opens no land has no waiting line', () => {
+    const j = createJournal();
+    const p = new ResearchPanel(document.body, vi.fn(), vi.fn());
+    p.refresh(j);
+    expect(rowOf('Hedgehog')).toBeTruthy();
+    expect(document.querySelector('.research-waiting')).toBeNull(); // broke
+    addCredits(j, 50);
+    p.refresh(j);
+    expect(document.querySelector('.research-waiting')).toBeNull(); // affordable
+  });
+});
