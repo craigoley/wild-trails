@@ -1,0 +1,80 @@
+- id: WILDTRAILS-T58
+  title: "Sound plays on a phone and comes back after a call"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the audio engine, the page's start and the test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/audio/AudioEngine.ts
+    - src/main.ts
+    - src/audio/__tests__/ambient-audio.test.ts
+  design: |
+    A browser keeps a page silent until the player does something that it accepts as a press. main.ts tries once, on the
+    first pointerdown or keydown, and then removes both listeners. For a finger a pointerdown does not count; the
+    pointerup and the touchend do. So on a phone the one try can come too early, and no other follows. The audio also
+    stops when an iPhone takes it away for a call or a locked screen, and then nothing starts it again.
+    1. src/audio/AudioEngine.ts, resume(): ask the context to resume whenever its state is neither 'running' nor 'closed'.
+       Today it does so for 'suspended' only, and an iPhone reports 'interrupted'. Swallow a rejection: a try that came too
+       early is normal.
+    2. src/audio/AudioEngine.ts: add `wakeOnPress(target: EventTarget, onPress: () => void): void`. It listens on target
+       for pointerdown, pointerup, touchend, click and keydown, in the capture phase and passive. Each one calls resume()
+       and then onPress(). The listeners stay for as long as the page is open. While the context is running such a press
+       costs one comparison.
+    3. src/main.ts: remove unlockAudio and its listeners. Call
+       `audio.wakeOnPress(window, () => ambient?.start());` in their place. AmbientAudio.start() may be called many times.
+    4. src/audio/AudioEngine.ts, tone() and glide(): return at once when the context is not running. Its clock stands
+       still then, so every sound asked for in that time would play at the same moment when the audio comes back.
+    Change no sound, no volume and no mute setting. Put no text on the screen.
+    Tests: new cases in src/audio/__tests__/ambient-audio.test.ts with its FakeAudioContext. Add no new test file. jsdom
+    has no touch and no sound, so say in the pull request on which real device it was tried, or that it was not.
+    INVARIANT muted-stays-silent: a player who turned the sound off hears nothing after the audio wakes.
+    INVARIANT no-audio-no-error: on a device without Web Audio the game still runs, and asking for a sound throws nothing.
+  acceptance:
+    - claim: "With the context suspended, a pointerup, a touchend, a click and a keydown each ask it to resume, also when an earlier pointerdown had no effect."
+      proof: "unit test: WILDTRAILS-T58 a finger that lifts wakes the sound after a press that did not count"
+    - claim: "A context that was running and is then interrupted is resumed by the next press."
+      proof: "unit test: WILDTRAILS-T58 the sound comes back after the phone took it away"
+    - claim: "While the context is not running, a catch tone and an escape tone start no oscillator; once it runs, they do."
+      proof: "unit test: WILDTRAILS-T58 sounds missed in silence do not play late"
+    - claim: "The running game wakes its sound this way."
+      proof: "grep: audio.wakeOnPress(window in src/main.ts"
+    - claim: "invariant:muted-stays-silent with the sound turned off, the master volume is still 0 after the context has resumed."
+      proof: "unit test: WILDTRAILS-T58 a muted game stays silent after the sound wakes"
+      kind: guard
+    - claim: "invariant:no-audio-no-error with no AudioContext, resume, a catch tone and an escape tone do nothing and throw nothing."
+      proof: "unit test: WILDTRAILS-T58 a device without audio plays on"
+      kind: guard
+  rationale: |
+    Fix: on a phone the game can stay silent for a whole visit, and a call or a locked screen can silence it for good.
+    Roadmap goal 2 (decided), "It plays on a phone as well as on a keyboard".
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: they tap Start on a phone and hear the three shakes of the net and the bright tone of a
+    catch. They lock the phone, come back, and the next touch brings the sound back. Today a player with a keyboard hears
+    all of it, and a phone player may hear none.
+    Settled by lookup: does a touch count as a press? -> not when it starts. The events that count are keydown, mousedown,
+    touchend, pointerdown "if pointerType is mouse" and pointerup "if pointerType is not mouse"
+    (https://developer.mozilla.org/en-US/docs/Web/Security/User_activation).
+    Settled by lookup: does the game try again? -> no. unlockAudio in src/main.ts listens for pointerdown and keydown, and
+    removes both at the first one, whether or not the sound started.
+    Settled by lookup: does an iPhone stop the sound? -> yes. "In iOS Safari, when a user leaves the page (e.g., switches
+    tabs, minimizes the browser, or turns off the screen) the audio context's state changes to interrupted and needs to be
+    resumed" (https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state). resume() in
+    src/audio/AudioEngine.ts acts on 'suspended' only, and by then nothing calls it.
+    Not settled: it was read in the code and not heard on a phone in this run. A browser may wake the sound by itself in
+    some of these cases, so some phones may play it today. The task does no harm there.
+    Settled by lookup: is it already filed or decided? -> no. A search of plan/ for sound, audio and mute finds no such
+    task. docs/gameplay-arc-review-recon.md asks for sounds on a catch, which are built.
+    Settled by lookup: is it the earliest decided goal with work left? -> goal 1 has WILDTRAILS-T57, filed beside this
+    one. Goal 2 comes next, and its other open task is WILDTRAILS-T56.
+    Settled by lookup: which existing tests change? -> none fails. No test plays a tone or calls resume, and the ambient
+    tests call start() themselves. The listed test file gains cases, and its fake context needs a state that can change.
+    Settled by lookup: does it touch a "Not now" item? -> no. Nothing is saved, and the sounds stay made in code.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (a phone player hears the game) needs the engine and the page's start together, so risk
+    high, band span.
+    Overlap: none. WILDTRAILS-T56 (open) edits src/input/, and WILDTRAILS-T57 edits src/state/.
