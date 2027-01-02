@@ -1,0 +1,85 @@
+- id: WILDTRAILS-T64
+  title: "The Meadow animals blink, look around, feed and move their legs, each in its own way"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the amounts live in constants, the rule, the renderer and the test in rendering (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T63]
+  priority: 0.95
+  files:
+    - src/rendering/animalPose.ts
+    - src/rendering/EntityRenderer.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/meadow-moves.test.ts
+  design: |
+    Today an animal is one stiff piece. EntityRenderer moves, squashes and tips the whole model, and the legs never move.
+    The game already knows what each calm animal is doing (animal.behavior: rest, forage, vigilance or locomote, and
+    animal.wary), and the picture does not show it.
+    1. src/rendering/animalPose.ts (new, no three, no DOM, like signature.ts): stepAnimalPose(state, habit, animal, speed,
+       phase, dt, frozen, out) writes angles for the named parts of WILDTRAILS-T63.
+       - Always: a blink every few seconds.
+       - rest: breathing, a slow turn of the head, a flick of an ear or the tail now and then.
+       - forage: the head goes down to the ground and nibbles or pecks, and comes up now and then to look.
+       - vigilance, and wary: the head comes up, the ears stand, and it stops feeding. A wary animal faces the player.
+       - moving: the legs step with the phase of stepGait. The mouse scurries and the hedgehog waddles on crossed pairs of
+         legs. The rabbit pushes off with both hind legs and its ears lie back. The quail walks on alternate legs and nods.
+       - flee: the same, quicker and lower, with the head forward.
+       The times come from a clock for each place in the animal pool, started at a different point for each, so that two
+       rabbits never move in step. Do not use game.rng, which decides catches. Ease every change.
+    2. src/utils/constants.ts: an ANIMAL_POSE block with the amounts and times, and a habit for each of the four species.
+       The leg swing of GAIT_PROFILES stays 0, because cj3-legs and cj3b-arms pin it. The new rule has its own.
+    3. src/rendering/EntityRenderer.ts: find the named parts once, when the pool is built, and call stepAnimalPose where the
+       gait is applied. Start the state again when an animal appears, as the gait does. While the net is on an animal its
+       parts go back to rest. A model with no named parts is drawn as today, so the other lands do not change. No frame
+       allocates.
+    Tests: the new file src/rendering/__tests__/meadow-moves.test.ts, on the pure rule, and through EntityRenderer with a
+    three Scene, which needs no canvas.
+    In the pull request show each animal feeding, looking up and moving, before and after, close up and at play size at
+    390x844. Say that it was not tried on a real phone.
+    INVARIANT frozen-pose: under ?freeze=1 every animal still stands in its rest pose.
+    INVARIANT state-only-read: drawing the animals still changes no position, behavior or random number of the game.
+    INVARIANT other-lands-as-before: an animal without named parts still moves with the gait and the signature beat only.
+  acceptance:
+    - claim: "In 15 seconds of rest each Meadow animal blinks at least twice, turns its head, and flicks an ear or its tail if it has one that moves."
+      proof: "unit test: WILDTRAILS-T64 a resting Meadow animal is alive"
+    - claim: "A Meadow animal that feeds lowers its head to the ground, and a wary one lifts its head and stops feeding."
+      proof: "unit test: WILDTRAILS-T64 a Meadow animal feeds and looks up"
+    - claim: "On the move the mouse and the hedgehog step with crossed pairs of legs, the rabbit pushes with both hind legs, and the quail steps with one leg after the other."
+      proof: "unit test: WILDTRAILS-T64 each Meadow animal moves its legs in its own way"
+    - claim: "Two rabbits that appear together do not blink or turn their heads in step."
+      proof: "unit test: WILDTRAILS-T64 two rabbits do not move in step"
+    - claim: "The play screen moves the animals with the new rule."
+      proof: "grep: stepAnimalPose( in src/rendering/EntityRenderer.ts"
+    - claim: "invariant:frozen-pose under ?freeze=1 every animal still stands in its rest pose at any time."
+      proof: "unit test: WILDTRAILS-T64 a frozen animal still stands in its rest pose"
+      kind: guard
+    - claim: "invariant:state-only-read drawing the animals for ten seconds still changes no position, behavior or random number of the game."
+      proof: "unit test: WILDTRAILS-T64 drawing the animals still changes nothing in the game"
+      kind: guard
+    - claim: "invariant:other-lands-as-before a robin still moves with the gait only, and a dipper still bobs."
+      proof: "unit test: WILDTRAILS-T64 the animals of other lands still move as before"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-eb78539480fdbe21 (2027-01-02): "Let them move as if alive: blink, turn the head, feed,
+    flick an ear or tail, hop or trot in their own way." The note starts with the Meadow and then goes land by land.
+    What the player notices: a rabbit crops the grass, lifts its head with its ears up as they come near, and bounds off.
+    The lifted head is also a fair warning, beside the "!", that it is time to slow down.
+    Settled by lookup: what moves today? -> stepGait (bob, squash, lean) and stepSignature (the dipper's bob, the wagtail's
+    wag) act on the whole model in src/rendering/EntityRenderer.ts. No animal has a part that moves by itself.
+    Settled by lookup: does the game know when an animal feeds? -> yes. Animal.behavior and Animal.wary in
+    src/game/Animal.ts, set at each step. The comment there calls behavior "a READABLE signal", so nothing in src/game/
+    changes.
+    Settled by lookup: can it be built before the new models? -> no. It needs the named parts of WILDTRAILS-T63, so
+    depends_on names it.
+    Settled by lookup: is it already filed or decided? -> no. WILDTRAILS-T13 stills the moving hints in style.css, and no
+    task moves parts of an animal.
+    Settled by lookup: which existing tests change? -> none. gait and signature tests read the pure rules, which stay.
+    Settled by lookup: does it move a stored picture? -> no. In a frozen picture no animal has appeared yet.
+    Settled by lookup: does it touch the catching rules? -> no. The renderer reads the state and draws no number from
+    game.rng, and a guard checks it.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the rule, its amounts, the renderer that applies it and the test must agree.

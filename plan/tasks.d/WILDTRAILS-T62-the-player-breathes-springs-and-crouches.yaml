@@ -1,0 +1,82 @@
+- id: WILDTRAILS-T62
+  title: "The player breathes, looks around, walks with a spring and crouches to sneak"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the amounts live in constants, the rule, the renderer and the test in rendering (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T61]
+  priority: 0.97
+  files:
+    - src/rendering/playerPose.ts
+    - src/rendering/EntityRenderer.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/player-pose.test.ts
+  design: |
+    Today a player who stands still rises and falls by 0.018 units and does nothing else. A walk lifts the body by 0.045
+    units with stiff legs. A sneak squashes the whole figure to 84% of its height and leans it a little.
+    1. src/rendering/playerPose.ts (new, no three, no DOM, like walkCycle.ts): stepPlayerPose(state, walk, speed, crouch,
+       dt, frozen, out) writes the angles and offsets of the parts that WILDTRAILS-T61 returns: upper, head, eyes, arms,
+       legs and knees. It reads the phase and the swing from stepWalkCycle, so that all parts stay in step.
+       - Standing still: the chest breathes, the eyes blink every few seconds, and now and then the head turns to one side,
+         waits, and turns to the other. The times come from a clock and fixed numbers, not from game.rng.
+       - Walking: a light spring. The body sinks a little as a foot lands and rises between steps, the knee of the leg that
+         swings forward bends, and the head stays steadier than the body.
+       - Sneaking: a real crouch. The knees bend, the hips sink, the back leans forward, the head stays up and looks ahead,
+         and the arms come in. Steps are short and soft. It stays down while the player waits beside an animal.
+       Each change eases in and out, so nothing jumps.
+    2. src/rendering/EntityRenderer.ts, sync(): call stepPlayerPose and apply it. Keep the rule for when a sneak shows
+       (stealth.sneaking and moving, or catchArmed). Drop the squash by CATCH_FX.crouchScaleY. Reuse one `out` object, so
+       that no frame allocates.
+    3. src/utils/constants.ts: a PLAYER_POSE block with every amount and time. In CHARACTER_JUICE the lift may grow.
+       strideRate stays, because walk-frequency.test.ts keeps the steps below 4 a second. legSwingAmplitude stays between
+       0.2 and 0.4, and armSwingAmplitude stays smaller than that (cj3-legs and cj3b-arms).
+    Tests: the new file src/rendering/__tests__/player-pose.test.ts. Test the pure rule, and the crouch through
+    EntityRenderer with a three Scene, which needs no canvas. Measure heights with Box3.
+    In the pull request show the player standing, walking and sneaking, before and after, close up and at play size at
+    390x844. Say that it was not tried on a real phone.
+    INVARIANT frozen-pose: under ?freeze=1 the player still stands in the rest pose, so a stored picture is always the same.
+    INVARIANT arms-against-legs: each arm still swings against the leg on its own side.
+    INVARIANT state-only-read: drawing the player still changes nothing in the game state, and the sneak rule stays as it is.
+  acceptance:
+    - claim: "In 15 seconds of standing still the chest rises and falls, the eyes close and open at least twice, and the head turns to both sides."
+      proof: "unit test: WILDTRAILS-T62 a player who stands still breathes, blinks and looks around"
+    - claim: "At a run the body rises at least 0.08 units between steps, and the knee of the leg that swings forward bends."
+      proof: "unit test: WILDTRAILS-T62 the player walks with a spring"
+    - claim: "Within half a second of a sneak the top of the hat is at least a fifth lower, the knees are bent and both boots are on the ground."
+      proof: "unit test: WILDTRAILS-T62 a sneaking player crouches"
+    - claim: "The play screen moves the player with the new rule."
+      proof: "grep: stepPlayerPose( in src/rendering/EntityRenderer.ts"
+    - claim: "invariant:frozen-pose under ?freeze=1 the player still stands in the rest pose at any time."
+      proof: "unit test: WILDTRAILS-T62 a frozen player still stands in the rest pose"
+      kind: guard
+    - claim: "invariant:arms-against-legs each arm still swings against the leg on its own side."
+      proof: "unit test: WILDTRAILS-T62 the arms still swing against the legs"
+      kind: guard
+    - claim: "invariant:state-only-read drawing the player for ten seconds still leaves the position, the sneak and the random numbers of the game unchanged."
+      proof: "unit test: WILDTRAILS-T62 drawing the player still changes nothing in the game"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-eb78539480fdbe21 (2027-01-02): "Let the character breathe and look around when
+    standing still, walk with some spring, and crouch in a way I can see when sneaking."
+    What the player notices: the explorer looks around while they think, steps lightly across the grass, and drops into a
+    low crouch as they near an animal. Today a sneak is hard to tell from a walk, though sneaking decides most catches.
+    Settled by lookup: how does the player move today? -> stepWalkCycle in src/rendering/walkCycle.ts gives bob, squash,
+    lean and the swing of arms and legs (CHARACTER_JUICE in src/utils/constants.ts). EntityRenderer.sync adds the crouch
+    as a scale of 0.84 and a lean of 0.2 (CATCH_FX). No part turns the head or blinks.
+    Settled by lookup: when does a sneak show? -> when stealth.sneaking is set and the player moves or an animal is in
+    reach. A player who stands still far from any animal also counts as sneaking, and does not crouch. That stays.
+    Settled by lookup: can it be built before the new model? -> no. Today's model has no head, knee or upper-body group.
+    WILDTRAILS-T61 makes them, so depends_on names it.
+    Settled by lookup: is it already filed? -> no. WILDTRAILS-T56 and T59 stop the walk, and no task changes its look.
+    Settled by lookup: roadmap.md says of sneaking "do not redo them" -> the owner's note asks for a better crouch and comes
+    first. The rule of sneaking does not change, only how it looks.
+    Settled by lookup: which existing tests change? -> none. walk-cycle, gait, walk-frequency, cj3-legs and cj3b-arms read
+    stepWalkCycle and the constants within the limits that step 3 keeps. No test reads crouchScaleY.
+    Settled by lookup: does it move a stored picture? -> no. All of them are frozen, and a frozen player takes the rest pose.
+    Settled by lookup: does it touch a "Not now" item? -> no. Nothing saved, priced or unlocked changes.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the rule, its amounts, the renderer that applies it and the test must agree.

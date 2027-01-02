@@ -1,0 +1,83 @@
+- id: WILDTRAILS-T65
+  title: "The player and the animals are drawn larger on a phone screen"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the sizes live in constants, the screen size is known to the scene, and main hands it to the renderer (Rule 19)
+  band_meaning: span
+  priority: 0.98
+  files:
+    - src/rendering/castScale.ts
+    - src/rendering/SceneManager.ts
+    - src/rendering/EntityRenderer.ts
+    - src/main.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/cast-scale.test.ts
+  design: |
+    The camera shows 16 world units from top to bottom on every screen (CAMERA.viewSize 8). On a 390x844 phone a unit is
+    about 53 px, so a field mouse is a few millimetres long. Held sideways, a unit is about 24 px. Zooming in does not help:
+    an upright phone shows only 3.7 units to each side and an animal can be caught from 2.6 units away, so it would leave the
+    screen (WILDTRAILS-T31). So draw the cast larger and leave the world and the camera as they are.
+    1. src/rendering/castScale.ts (new, pure): castScale(width, height) from the shorter side of the screen in CSS px. Up to
+       480 px it is 1.5, from 700 px on it is 1, and between them it changes evenly. The numbers go in a CAST_SCALE block in
+       src/utils/constants.ts.
+    2. src/rendering/SceneManager.ts, resize(): work it out and keep it in a field that can be read from outside. Give
+       followDeadZone the edge margin times this scale, so that a larger animal at the edge of reach stays on screen.
+    3. src/main.ts, frame loop: hand it to the renderer with `entities.setCastScale(scene.castScale)` before sync.
+    4. src/rendering/EntityRenderer.ts: multiply everything that belongs to the cast by it. That is the scale and the bob of
+       the player and of every animal, the squash, the pop and the shrink of a try (applySquash sets the scale outright
+       today), the shadows, the height of the "!", the ring under the target, and the size handed to the net. Feet stay on
+       the ground. Positions stay as they are.
+    Tests: the new file src/rendering/__tests__/cast-scale.test.ts. Test the pure rule, and the rest through EntityRenderer
+    with a three Scene, which needs no canvas. Measure with Box3.
+    In the pull request show before and after at 390x844, at 844x390 and at 1280x720: a start in the Meadow, an animal in
+    reach with its ring, and the net on an animal. Check that a ring and the animal in it stay clear of the buttons. Say that
+    it was not tried on a real phone.
+    INVARIANT large-screen-as-before: on a screen whose shorter side is 700 px or more the cast keeps its size.
+    INVARIANT reach-unchanged: drawing at any scale still changes no position, catch chance or detection in the game state.
+    INVARIANT in-reach-on-screen: at 390x844 an animal at the edge of reach still lies inside the screen.
+  acceptance:
+    - claim: "At 390x844 and at 844x390 the player and every animal are drawn 1.5 times as large, with their feet on the ground."
+      proof: "unit test: WILDTRAILS-T65 the cast is half as large again on a phone"
+    - claim: "The shadow, the ring, the height of the warning mark and the net grow with the animal."
+      proof: "unit test: WILDTRAILS-T65 the shadow, the ring, the mark and the net fit the larger animal"
+    - claim: "During a try the animal keeps its larger size while it squashes, pops or shrinks."
+      proof: "unit test: WILDTRAILS-T65 an animal in the net keeps its larger size"
+    - claim: "The frame loop hands the scale of the screen to the renderer."
+      proof: "grep: entities.setCastScale(scene.castScale) in src/main.ts"
+    - claim: "invariant:large-screen-as-before at 1280x720 the player and the animals still have the size of their models."
+      proof: "unit test: WILDTRAILS-T65 the cast keeps its size on a large screen"
+      kind: guard
+    - claim: "invariant:reach-unchanged drawing at any scale still changes no position, catch chance or detection in the game state."
+      proof: "unit test: WILDTRAILS-T65 the scale changes nothing in the game"
+      kind: guard
+    - claim: "invariant:in-reach-on-screen at 390x844 an animal at the edge of reach still lies inside the screen."
+      proof: "unit test: WILDTRAILS-T65 a larger animal in reach is still on screen"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-eb78539480fdbe21 (2027-01-02): "Draw the player and the animals larger on a phone
+    screen, so the better look can be seen." The note also says that the catching rules do not change.
+    What the player notices: on a phone the explorer and the animals are half as large again, while the land, the distances
+    and the catching stay as they know them.
+    Reading taken: "larger on a phone" means the figures and not the whole picture, and a large screen stays as it is. The
+    factor 1.5 is a first choice from the numbers in the design. The builder may change it after looking at the pictures.
+    Settled by lookup: why are they small? -> resize() in src/rendering/SceneManager.ts sets half the height of the view to
+    CAMERA.viewSize for every screen, and no code changes the size of the cast.
+    Settled by lookup: is zooming in open? -> no. WILDTRAILS-T31 (merged) keeps an animal in reach on a phone's screen, and
+    the view is only 3.7 units wide to each side at 390x844 (src/rendering/__tests__/camera-follow.test.ts).
+    Settled by lookup: does the larger margin fit? -> yes. 3.70 less 2.6 less 0.9 leaves a dead zone of 0.2 units.
+    Settled by lookup: what reads the drawn size in the game? -> nothing. Reach, detection and odds use positions and the
+    constants in src/game/. The scale lives in src/rendering/ only.
+    Settled by lookup: is it already filed? -> no. WILDTRAILS-T27 changed the size of two river animals, and
+    WILDTRAILS-T14 the number of pixels. No task draws the cast by the size of the screen.
+    Settled by lookup: which existing tests change? -> none. camera-follow calls followDeadZone with its own margin.
+    Settled by lookup: does it move a stored picture? -> no. They are taken at 1280x720, where the scale is 1.
+    Settled by lookup: do the journal portraits change? -> no. src/rendering/thumbnailRenderer.ts fits each model to its frame.
+    Settled by lookup: does it need the new models? -> no. It works with the old and the new ones, so it has no depends_on.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the screen size is known to the scene and used by the renderer, and main joins the two.
+    Overlap: WILDTRAILS-T61, T62 and T64 edit src/rendering/EntityRenderer.ts too, so dispatch takes them one at a time.
+    WILDTRAILS-T59 (open pull request #363) edits src/main.ts elsewhere.

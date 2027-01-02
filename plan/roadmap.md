@@ -13,6 +13,16 @@ once it is reached. If every goal here is reached, plan nothing.
 
 **Who it is for:** someone with a phone and ten quiet minutes who likes animals and comes back to fill the journal.
 
+## First
+
+**The player and the animals look much better.** The owner asked for this on 2027-01-02 (note-eb78539480fdbe21), and it comes
+before every goal below. The player is a charming young naturalist in colours that stand out on every ground. Each animal
+looks and moves like a real one: a face, two or three natural colours with markings, and habits of its own. It keeps the
+outline it already has, and the journal shows the same animal. WILDTRAILS-T61 to T65 do the player, the Meadow and the size on
+a phone. Then go land by land, in the order of `BIOME_ORDER` in `src/utils/constants.ts`: how a land's animals look and move,
+built as the Meadow's are. The goal is reached when every land is done. Saved journals and the catching rules do not change,
+it stays smooth on a phone, and each pull request shows before and after pictures, close up and at play size.
+
 ## Decided
 
 1. **The journal is never lost.** The player's catches, research and unlocked lands stay on the device through every
