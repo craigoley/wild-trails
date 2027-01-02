@@ -1,0 +1,78 @@
+- id: WILDTRAILS-T59
+  title: "The player stands still while a panel is open"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the input adapter, the frame loop and the test must agree (Rule 19)
+  band_meaning: span
+  priority: 0.6
+  files:
+    - src/input/Controls.ts
+    - src/main.ts
+    - src/input/__tests__/press.test.ts
+  design: |
+    An open panel hides the buttons, so a finger cannot act on the game behind it. The keys still can. Controls.onKeyDown
+    knows nothing of panels, and main.ts roots the player for the Field Supply only (game.movementFrozen).
+    1. src/input/Controls.ts: add `setPanelOpen(open: boolean): void`, which keeps the value in a private field (false at
+       the start). On a change to open it sets both move axes to 0. On a change to closed it calls syncKeyAxes(), so a key
+       that is still held walks again.
+    2. src/input/Controls.ts, syncKeyAxes() and onTouchMove(): while a panel is open the axes stay 0. The set of held keys
+       is still kept up to date, so a key released behind the panel does not walk after it closes. A finger that is still
+       on the stick when the panel closes walks again with its next move.
+    3. src/input/Controls.ts, onKeyDown(): while a panel is open the keys of ACTION_KEYS.catch, baitDeploy and hideDeploy
+       do nothing. They set no flag and call no preventDefault, so the browser can use Space to scroll. Every other key
+       works as today: the panel keys, mute, Q and the numbers that choose a bait.
+    4. src/main.ts, frame loop: where modalOpen differs from modalOpenPrev, also call `controls.setPanelOpen(modalOpen)`.
+       That covers every panel, the start screen and the card at the end, on every way they open and close.
+    The world goes on behind a panel, as it does today. Do not pause it, and leave game.movementFrozen as it is.
+    Tests: new cases in the "Keys and buttons together" block of src/input/__tests__/press.test.ts. Add no new test file.
+    INVARIANT panel-keys-kept: with a panel open, J, M, R, E, K and the bait numbers still do what they do today.
+    INVARIANT play-keys-kept: with no panel open, the move keys walk, and Space, B and H catch, put down bait and hide.
+  acceptance:
+    - claim: "With D held, opening a panel sets both move axes to 0, and an arrow key pressed while it is open moves nobody."
+      proof: "unit test: WILDTRAILS-T59 a key does not walk the player behind a panel"
+    - claim: "With a panel open, Space, F, B and H start no catch, no bait and no hide, and the browser still gets Space."
+      proof: "unit test: WILDTRAILS-T59 a key starts nothing behind a panel"
+    - claim: "When the panel closes, a key that is still held walks again, and a key released in the meantime does not."
+      proof: "unit test: WILDTRAILS-T59 a held key walks again when the panel closes"
+    - claim: "A finger on the stick stops the walk when a panel opens, and its moves do nothing until the panel closes."
+      proof: "unit test: WILDTRAILS-T59 the stick rests while a panel is open"
+    - claim: "The frame loop tells the controls when a panel opens or closes."
+      proof: "grep: controls.setPanelOpen(modalOpen) in src/main.ts"
+    - claim: "invariant:panel-keys-kept with a panel open, J, M, R, E and K set their toggles and 2 chooses the second bait."
+      proof: "unit test: WILDTRAILS-T59 the panel keys work while a panel is open"
+      kind: guard
+    - claim: "invariant:play-keys-kept with no panel open, D walks, Space catches, B puts down bait and H hides."
+      proof: "unit test: WILDTRAILS-T59 the play keys work with no panel open"
+      kind: guard
+  rationale: |
+    Fix: a keyboard player who reads the journal walks away behind it, and can lose a bait without seeing it.
+    Roadmap goal 2 (decided), "It plays on a phone as well as on a keyboard": "Every control works by touch, by key and
+    with a screen reader". (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: they press J, press the down arrow to read on, close the journal and stand where they stood.
+    Today the down arrow walks them off at full speed, which scares the animal they had crept up to. They can also walk
+    into the hut, and then the shop opens as well. B behind a panel spends one bait, and Space tries a catch.
+    Settled by lookup: does the game move behind a panel? -> yes. frame() in src/main.ts calls update(game,
+    controls.intent, SIM_DT) whether or not a panel is open, and only shopPanel.isOpen() sets movementFrozen. onKeyDown in
+    src/input/Controls.ts tests for a focused button, and only for Space and Enter.
+    Settled by lookup: can a bait be lost? -> yes. update() in src/game/GameState.ts handles baitDeploy even while
+    movementFrozen is set, and deployBait takes one from the count.
+    Settled by lookup: is it the same by touch? -> no. style.css hides the buttons while body has modal-open, and only the
+    canvas starts a walk (isRoamTouchTarget). So this brings the keyboard to what touch does already.
+    Settled by lookup: should the world stop too? -> no. main.ts says of the open shop "the world otherwise lives on".
+    Settled by lookup: is it already filed or decided? -> no. WILDTRAILS-T11 moves the focus into the panel, T12 keeps the
+    place in a list, and T56 stops the walk when the window loses the focus. None stops a key behind a panel.
+    Settled by lookup: is it the earliest decided goal with work left? -> goal 1's last task, WILDTRAILS-T57, is an open
+    pull request. Goal 2 comes next, with WILDTRAILS-T58 filed and the keyboard faults of this task and WILDTRAILS-T60.
+    Settled by lookup: which existing tests change? -> none fails. Every test that builds Controls calls no setPanelOpen,
+    so no panel counts as open. e2e/play walks into the shop with a key held, closes it and walks on, which step 1 keeps.
+    Not settled: it was read in the code and not tried in a browser in this run.
+    Settled by lookup: does it touch a "Not now" item? -> no. No price, unlock rule or saved field changes.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (no key plays the game behind a panel) needs the input adapter and the frame loop together,
+    so risk high, band span.
+    Overlap: WILDTRAILS-T58 edits src/main.ts too, at the start of the audio. Neither needs the other. WILDTRAILS-T60
+    edits other files.
