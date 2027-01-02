@@ -1,0 +1,96 @@
+- id: WILDTRAILS-T45
+  title: "The chip shows the mission the player can do now, or the one due soonest"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, the frame loop, the missions panel and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/game/trackedTarget.ts
+    - src/main.ts
+    - src/rendering/MissionPanel.ts
+    - src/game/__tests__/tracked-target.test.ts
+    - src/rendering/__tests__/target-chip.test.ts
+  design: |
+    When the player has not tapped Track, defaultTrackedMission (src/game/trackedTarget.ts) gives the chip the first
+    unfinished mission of the land in MISSION_ORDER. It never looks at the clock. So at dusk, with Dawn Patrol and Dusk
+    Watch both open, the chip says "Any animal 1/2 / out at dawn", and Dusk Watch, which every catch counts for right now,
+    is not on the screen.
+    1. src/game/trackedTarget.ts: defaultTrackedMission and resolveTracked each gain a last, optional parameter
+       `phase?: DayPhase`. With a phase, the pick among the current land's trackable missions is the one with the shortest
+       wait: 0 when targetWhereWhen (src/game/catchTarget.ts) gives `when: null`, else the number of phases from now to
+       `when` in the order dawn, day, dusk, night, going round. On a tie the first in MISSION_ORDER wins, so Meadow Survey
+       still comes first on a new journal. Examples with only Dawn Patrol and Dusk Watch left: by day and at dusk it picks
+       Dusk Watch; at night and at dawn it picks Dawn Patrol. Without a phase, both functions act as today.
+    2. Keep it a single pass with no allocation, because the frame loop calls it: reuse one module-level
+       `{ where, when }` object for targetWhereWhen. src/game/ still never imports three.
+    3. src/main.ts: both calls pass the hour, `resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase)`:
+       the one in the frame loop (`const trackedId = ...`) and the one in targetChip.setOnTap (`const id = ...`). Keep
+       both names and keep each call on one line. So the chip and the sheet it opens always agree.
+    4. src/rendering/MissionPanel.ts: add `this.trackedId` to the signature in refresh. Today it is missing, so the panel
+       keeps the buttons it drew at the last catch, and the mission on the chip is not marked "Tracking". The panel is
+       refreshed when it opens, so it then marks the mission the chip shows. The tap on Track keeps changing the buttons
+       in place.
+    5. Change nothing else: the chip's look and words, the fallback for a land with no mission left, the count and the near
+       pulse stay as they are.
+    6. Tests: the rule in a new describe block in src/game/__tests__/tracked-target.test.ts, and the panel's buttons in
+       src/rendering/__tests__/target-chip.test.ts (refresh, setTracked another id, refresh with the same journal). Add no
+       new test file. The chip and the panel are HTML, so none of the 17 stored canvas pictures moves. Put a phone picture
+       of the chip at dusk before and after in the pull request.
+    INVARIANT tap-wins: a mission the player chose with Track stays on the chip at every hour until it is done.
+    INVARIANT fallback-kept: in a land with no mission left, the pick is still the unfinished mission nearest to done, at every hour.
+  acceptance:
+    - claim: "At dusk, with Meadow Survey done and Dawn Patrol and Dusk Watch both open, the pick in the Meadow is Dusk Watch."
+      proof: "unit test: WILDTRAILS-T45 at dusk the chip picks the dusk mission"
+    - claim: "When no mission of the land can be done at this hour, the pick is the one whose hour comes next: Dusk Watch by day, Dawn Patrol at night."
+      proof: "unit test: WILDTRAILS-T45 when none can be done now the chip picks the one due soonest"
+    - claim: "The chip chooses its mission with the hour of the day."
+      proof: "grep: const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase) in src/main.ts"
+    - claim: "The sheet that a tap on the chip opens chooses its mission with the same hour."
+      proof: "grep: const id = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase) in src/main.ts"
+    - claim: "When the chip's mission changes and the journal does not, the missions panel marks the new mission \"Tracking\" on its next refresh, and only that one."
+      proof: "unit test: WILDTRAILS-T45 the missions panel marks the mission on the chip"
+    - claim: "invariant:tap-wins a mission chosen with Track stays the pick at every hour until it is done."
+      proof: "unit test: WILDTRAILS-T45 a tapped mission stays at every hour"
+      kind: guard
+    - claim: "invariant:fallback-kept in a land with no mission left, the pick is still the unfinished mission nearest to done, at every hour."
+      proof: "unit test: WILDTRAILS-T45 a land with no mission left still falls back to the nearest to done"
+      kind: guard
+  rationale: |
+    Improvement: the chip tells the player to wait for dawn while a mission for this very hour is open.
+    note-ccafe81a05da9e89. Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what
+    to look for now and where" (plan/roadmap.md).
+    Seen: in play-18226349503/phone-touch-sneaks-up-5-after-a-minute.jpg the clock reads DUSK, the chip reads "Any animal
+    1/2 / out at dawn", and two animals are in view to the right. In phone-touch-sneaks-up-7-the-missions.jpg Dawn Patrol
+    ("Catch 2 at dawn") and Dusk Watch ("Catch 2 at dusk") are both at 1 / 2, and both show "Track"; neither is marked
+    "Tracking", though the chip follows Dawn Patrol. The same panel says "Complete the Meadow missions to reach the
+    Woodland", 1 of 3.
+    Concluded: one catch at that moment would finish Dusk Watch and bring the next land closer, but the only goal on the
+    screen says to come back at dawn. Dusk lasts 18 seconds of a 120-second day (TIME in src/utils/constants.ts), so a
+    player who follows the chip lets it pass, and the chip starts to ask for dusk only after the dawn mission is done. That is
+    a long wait in the first land, where a new player decides whether to go on.
+    Cause read at df72765ee: defaultTrackedMission returns the first unfinished mission of the land and takes no hour
+    (src/game/trackedTarget.ts). The missing "Tracking" mark: MissionPanel.refresh returns early on a signature that holds
+    the journal and not trackedId (src/rendering/MissionPanel.ts). The mark belongs in this task, because with this change
+    the chip's mission changes with the hour while the journal stays the same.
+    Settled by lookup: is this already filed or decided? -> no; WILDTRAILS-T20 added the "out at dawn" line,
+    WILDTRAILS-T40 and T42 changed the chip's name and pulse, and none changes which mission is picked (plan/tasks.d/).
+    Settled by lookup: did a decision fix the order? -> no; docs/catch-target-hud-recon.md asks for "a sensible pick", the
+    current land's first active challenge, and docs/ux-bugfix-recon.md (P4) changed only the fallback for another land. The
+    pick stays within the current land, as both ask.
+    Settled by lookup: does the chip's line still help when nothing can be done now? -> yes; WILDTRAILS-T20's line then
+    names the hour that comes soonest.
+    Settled by lookup: which existing tests change? -> none fails; src/game/__tests__/tracked-target.test.ts and
+    src/game/__tests__/missions.test.ts call the functions without a phase, which acts as today. The two listed test files
+    only gain cases.
+    Settled by lookup: does it touch prices, unlocks or the saved journal (roadmap Not now)? -> no; it changes which open
+    mission is shown, and the choice is kept in memory only.
+    Settled by lookup: is this something only a program would trip over? -> no; a person reads the chip, and the hour and
+    the missions are the same for them.
+    Span (Rule 19): one claim (the screen points at the mission for this hour) needs the pure rule, the frame loop and the
+    panel that marks the same mission, so risk high, band span.
+    Overlap: none; WILDTRAILS-T44 touches the banner files and not these.
