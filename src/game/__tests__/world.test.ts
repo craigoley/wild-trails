@@ -7,8 +7,14 @@ import {
   isInsideBiome,
   isUnlocked,
   sharedBorder,
+  screenWay,
+  unlockBiome,
+  wayToLand,
+  type BiomeId,
 } from '../World';
-import { BIOMES, PLAYER } from '../../utils/constants';
+import { createPlayer, updatePlayer } from '../Player';
+import { createIntent } from '../Input';
+import { BIOMES, PLAYER, SIM_DT } from '../../utils/constants';
 import type { Vec2 } from '../../utils/math';
 
 const MARGIN = PLAYER.radius;
@@ -102,5 +108,82 @@ describe('World — sharedBorder geometry', () => {
 
   it('returns null for non-touching cells (Meadow vs Highlands, diagonal)', () => {
     expect(sharedBorder(BIOMES.meadow.bounds, BIOMES.highlands.bounds)).toBeNull();
+  });
+});
+
+describe('WILDTRAILS-T53 the way to the land the chip names', () => {
+  /** Push the stick the way the arrow says, every step, until the player is in `to` (or the steps run out). */
+  function follow(world: ReturnType<typeof createWorld>, x: number, y: number, to: BiomeId): BiomeId | null {
+    const p = createPlayer(x, y);
+    const intent = createIntent();
+    for (let i = 0; i < 6000; i++) {
+      const here = currentBiome(world, p.x, p.y);
+      if (here === to || here === null) return here;
+      const way = wayToLand(world, here, p.x, p.y, to);
+      if (way === null) return here;
+      const a = (way * Math.PI) / 4;
+      intent.moveX = Math.sin(a);
+      intent.moveY = -Math.cos(a);
+      updatePlayer(p, intent, SIM_DT, world);
+    }
+    return currentBiome(world, p.x, p.y);
+  }
+
+  it('screenWay names the eight ways on the screen, clockwise from up', () => {
+    // A stick pushed along a way moves the player along the ground direction that screenWay maps back to it.
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const p = createPlayer(0, 0);
+      const intent = createIntent();
+      intent.moveX = Math.sin(a);
+      intent.moveY = -Math.cos(a);
+      updatePlayer(p, intent, SIM_DT, createWorld());
+      expect(screenWay(p.vx, p.vy), `way ${k}`).toBe(k);
+    }
+  });
+
+  it('WILDTRAILS-T53 a player who follows the arrow arrives in the land', () => {
+    for (const land of ['woodland', 'hedgerow', 'wetland'] as const) {
+      const w = createWorld();
+      unlockBiome(w, land);
+      expect(follow(w, 0, 0, land), land).toBe(land);
+    }
+  });
+
+  it('WILDTRAILS-T53 the arrow leads through open lands only', () => {
+    const w = createWorld();
+    unlockBiome(w, 'woodland');
+    unlockBiome(w, 'wetland'); // the Highlands stay locked
+    const wet = BIOMES.wetland.bounds;
+    const cx = (wet.minX + wet.maxX) / 2;
+    const cy = (wet.minY + wet.maxY) / 2;
+    const toMeadow = wayToLand(w, 'wetland', cx, cy, 'meadow');
+    const toWoodland = wayToLand(w, 'wetland', cx, cy, 'woodland');
+    expect(toMeadow).not.toBeNull();
+    expect(toWoodland).toBe(toMeadow); // back to the Meadow, not across the closed corner
+    const wood = BIOMES.woodland.bounds;
+    const straight = screenWay((wood.minX + wood.maxX) / 2 - cx, (wood.minY + wood.maxY) / 2 - cy);
+    expect(toWoodland).not.toBe(straight);
+    expect(follow(w, cx, cy, 'woodland')).toBe('woodland');
+  });
+
+  it('WILDTRAILS-T53 a locked land has no arrow', () => {
+    const w = createWorld();
+    for (const land of ['woodland', 'wetland', 'highlands', 'hedgerow'] as const) {
+      expect(wayToLand(w, 'meadow', 0, 0, land), land).toBeNull();
+    }
+    expect(wayToLand(w, 'meadow', 0, 0, 'meadow')).toBeNull(); // already there
+    unlockBiome(w, 'woodland');
+    expect(wayToLand(w, 'meadow', 0, 0, 'highlands')).toBeNull(); // still locked, though a neighbour is open
+  });
+
+  it('keeps its route until the lands change, then finds the new one', () => {
+    const w = createWorld();
+    unlockBiome(w, 'woodland');
+    const before = wayToLand(w, 'meadow', 0, 0, 'woodland');
+    expect(wayToLand(w, 'meadow', 5, -3, 'woodland')).toBe(before);
+    expect(wayToLand(w, 'meadow', 0, 0, 'wetland')).toBeNull();
+    unlockBiome(w, 'wetland');
+    expect(wayToLand(w, 'meadow', 0, 0, 'wetland')).not.toBeNull();
   });
 });

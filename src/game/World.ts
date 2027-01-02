@@ -18,6 +18,8 @@ import {
   OPEN_BIOME_COVER_MAX,
   SUPPLY_POSTS,
   SUPPLY_EXIT_MARGIN,
+  TARGET_CHIP,
+  ISO_YAW,
   WATER,
   type BiomeDef,
   type BiomeId,
@@ -405,4 +407,100 @@ export function sharedBorder(
     if (x2 > x1) return { x1, y1: y, x2, y2: y };
   }
   return null;
+}
+
+const WAY_COS = Math.cos(ISO_YAW);
+const WAY_SIN = Math.sin(ISO_YAW);
+const WAY_STEP = Math.PI / 4;
+
+/**
+ * Turn a direction on the ground (dx, dy) into one of eight ways on the screen, 0..7, clockwise from "up"
+ * (0 up, 1 up and right, 2 right ... 7 up and left). The reverse of the turn in Player.ts: the stick that
+ * moves the player along (dx, dy) is pushed this way. Not flattened for the camera's tilt. No allocation.
+ */
+export function screenWay(dx: number, dy: number): number {
+  const sx = dx * WAY_COS - dy * WAY_SIN;
+  const sy = dx * WAY_SIN + dy * WAY_COS; // screen y grows downward
+  const turn = Math.atan2(sx, -sy); // 0 = up, clockwise positive
+  return (Math.round(turn / WAY_STEP) + 8) % 8;
+}
+
+/** The aim on the first border of the route between two lands. Rebuilt only when the route changes. */
+interface WayRoute {
+  rects: UnlockedRect[] | null;
+  from: BiomeId | null;
+  to: BiomeId | null;
+  found: boolean;
+  vertical: boolean; // the border is a vertical edge (x is the crossing axis)
+  fixed: number; // the aim on the crossing axis
+  lo: number; // the aim's range along the border
+  hi: number;
+}
+const wayRoute: WayRoute = { rects: null, from: null, to: null, found: false, vertical: false, fixed: 0, lo: 0, hi: 0 };
+
+function landsJoin(world: World, a: BiomeId, b: BiomeId): boolean {
+  return (
+    world.biomes[a].unlocked &&
+    world.biomes[b].unlocked &&
+    sharedBorder(world.biomes[a].def.bounds, world.biomes[b].def.bounds) !== null
+  );
+}
+
+/** Work out the first step of the fewest-lands route through open lands (ties by world.order). Allocates; runs on change only. */
+function buildWayRoute(world: World, from: BiomeId, to: BiomeId): void {
+  const r = wayRoute;
+  r.rects = world.unlockedRects;
+  r.from = from;
+  r.to = to;
+  r.found = false;
+  if (from === to || !world.biomes[from].unlocked || !world.biomes[to].unlocked) return;
+  // Distance to `to` through open lands, breadth first from `to`.
+  const dist = new Map<BiomeId, number>([[to, 0]]);
+  const queue: BiomeId[] = [to];
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
+    for (const id of world.order) {
+      if (dist.has(id) || !landsJoin(world, cur, id)) continue;
+      dist.set(id, dist.get(cur)! + 1);
+      queue.push(id);
+    }
+  }
+  const here = dist.get(from);
+  if (here === undefined) return;
+  for (const id of world.order) {
+    if (dist.get(id) !== here - 1 || !landsJoin(world, from, id)) continue;
+    const a = world.biomes[from].def.bounds;
+    const b = world.biomes[id].def.bounds;
+    const edge = sharedBorder(a, b)!;
+    const vertical = edge.x1 === edge.x2;
+    const sign = vertical ? (b.minX + b.maxX > a.minX + a.maxX ? 1 : -1) : b.minY + b.maxY > a.minY + a.maxY ? 1 : -1;
+    const lo = vertical ? edge.y1 : edge.x1;
+    const hi = vertical ? edge.y2 : edge.x2;
+    const inset = TARGET_CHIP.wayEdgeInset;
+    const roomy = lo + inset <= hi - inset;
+    r.vertical = vertical;
+    r.fixed = (vertical ? edge.x1 : edge.y1) + sign * TARGET_CHIP.wayPast;
+    r.lo = roomy ? lo + inset : (lo + hi) / 2;
+    r.hi = roomy ? hi - inset : (lo + hi) / 2;
+    r.found = true;
+    return;
+  }
+}
+
+/**
+ * The way (0..7, see `screenWay`) to push the stick from (x, y) in land `from` to head toward land `to`, or null
+ * when `to` is `from`, is locked, or no open route leads there. The route crosses open lands only, as few as
+ * possible; the arrow aims at the nearest point of the first border on it. Called every frame, so the route is
+ * kept and looked up again only when `from`, `to` or `world.unlockedRects` is a different one.
+ */
+export function wayToLand(world: World, from: BiomeId, x: number, y: number, to: BiomeId): number | null {
+  const r = wayRoute;
+  if (r.rects !== world.unlockedRects || r.from !== from || r.to !== to) buildWayRoute(world, from, to);
+  if (!r.found) return null;
+  if (r.vertical) {
+    const ay = y < r.lo ? r.lo : y > r.hi ? r.hi : y;
+    return screenWay(r.fixed - x, ay - y);
+  }
+  const ax = x < r.lo ? r.lo : x > r.hi ? r.hi : x;
+  return screenWay(ax - x, r.fixed - y);
 }

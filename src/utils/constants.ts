@@ -4218,6 +4218,12 @@ export const TARGET_CHIP = {
   newAnimal: 'New animal',
   /** Follows the count on that chip ("1/3 recorded"). */
   recorded: 'recorded',
+  /** The eight ways the arrow can point, clockwise from up (the order of `screenWay`). Spoken in the chip's label. */
+  ways: ['up', 'up and right', 'right', 'down and right', 'down', 'down and left', 'left', 'up and left'],
+  /** The arrow aims this far (world units) in from either end of the border it leads to, so a corner is not the aim. */
+  wayEdgeInset: 2,
+  /** ...and this far past the border, so the arrow still has a direction when the player stands on it. */
+  wayPast: 2,
 } as const;
 
 /**

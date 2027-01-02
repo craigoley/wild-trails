@@ -84,7 +84,7 @@ import { StartScreen } from './rendering/StartScreen';
 import { restoreBaitCounts } from './game/Bait';
 import { evaluateCatch, reconcileResearchUnlocks, shouldCelebrateWin } from './game/Missions';
 import { WinScreen } from './rendering/WinScreen';
-import { unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked } from './game/World';
+import { unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked, wayToLand } from './game/World';
 import {
   SPECIES_ORDER,
   BAIT_DISPLAY,
@@ -640,7 +640,8 @@ function frame(nowMs: number): void {
     }
   }
   const whereWhen = frameGap ?? (chipId ? targetWhereWhen(chipId, game.currentBiome, game.dayPhase, whereWhenScratch) : null);
-  targetChip.update(target, target && !frameGap ? thumbUrl(target.species) : null, near, whereWhen);
+  const chipWay = whereWhen?.where ? wayToLand(game.world, game.currentBiome, game.player.x, game.player.y, whereWhen.where) : null;
+  targetChip.update(target, target && !frameGap ? thumbUrl(target.species) : null, near, whereWhen, chipWay);
   hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
   timeIndicator.update(game.dayPhase, game.timeSec);
   // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
