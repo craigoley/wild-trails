@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { missionBannerMessages } from '../missionBanners';
-import type { MissionEval } from '../../game/Missions';
+import { evaluateCatch, type MissionEval } from '../../game/Missions';
+import { createJournal, recordCatch } from '../../state/Journal';
 import { MISSIONS, BIOMES } from '../../utils/constants';
 
 const evalResult = (over: Partial<MissionEval>): MissionEval => ({
@@ -38,5 +39,25 @@ describe('missionBannerMessages — completion + unlock fire player-facing notic
 
   it('a catch that completes nothing produces NO banner (no per-catch spam)', () => {
     expect(missionBannerMessages(evalResult({ progressed: ['meadow-survey'] }))).toEqual([]);
+  });
+});
+
+describe('Clues from catches', () => {
+  it('WILDTRAILS-T44 a catch that misses three challenges shows one clue', () => {
+    const journal = createJournal();
+    recordCatch(journal, 'fieldmouse', 1);
+    const result = evaluateCatch(journal, { species: 'fieldmouse', biome: 'meadow', phase: 'day', bait: null });
+    const firstClue = MISSIONS['research-mouse-night'].hint;
+    expect(result.hints).toHaveLength(3);
+    expect(missionBannerMessages(result)).toEqual([{ text: firstClue, kind: 'hint' }]);
+  });
+
+  it('WILDTRAILS-T44 a catch that misses one challenge still shows its clue', () => {
+    const journal = createJournal();
+    recordCatch(journal, 'hedgehog', 1);
+    const result = evaluateCatch(journal, { species: 'hedgehog', biome: 'meadow', phase: 'dusk', bait: null });
+    const clue = MISSIONS['research-hedgehog-insects'].hint;
+    expect(result.hints).toEqual([clue]);
+    expect(missionBannerMessages(result)).toEqual([{ text: clue, kind: 'hint' }]);
   });
 });

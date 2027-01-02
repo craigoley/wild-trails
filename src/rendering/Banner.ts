@@ -33,8 +33,13 @@ export class Banner {
     container.appendChild(this.el);
   }
 
-  /** Queue a banner to show (mission toast / unlock banner). */
+  /** Queue a banner, replacing any waiting clues when a new clue arrives. */
   enqueue(text: string, kind: BannerKind): void {
+    if (kind === 'hint') {
+      for (let i = this.queue.length - 1; i >= 0; i--) {
+        if (this.queue[i].kind === 'hint') this.queue.splice(i, 1);
+      }
+    }
     const sec = kind === 'hint' ? readingSec(text) : kind === 'unlock' ? BANNER.unlockSec : BANNER.missionSec;
     this.queue.push({ text, kind, sec });
   }

@@ -21,9 +21,7 @@ export interface BannerMessage {
 }
 
 /**
- * One banner per mission completed + one per biome unlocked this event. Unlocks
- * come LAST so the spine's payoff is the message left on screen. Empty when
- * nothing completed/unlocked (the common case — no banner spam per catch).
+ * Show mission completions, then biome unlocks, then the clue if there is one.
  */
 export function missionBannerMessages(result: MissionEval): BannerMessage[] {
   const out: BannerMessage[] = [];
@@ -34,11 +32,9 @@ export function missionBannerMessages(result: MissionEval): BannerMessage[] {
   for (const id of result.unlocked) {
     out.push({ text: `New area unlocked: ${BIOMES[id].displayName}!`, kind: 'unlock' });
   }
-  // §4.1b teaching hints (warm misses on active research challenges) — gentle, never
-  // a failure. Only one per event (dedup) so a catch can't spam the same hint twice.
-  for (const hint of [...new Set(result.hints)]) {
-    out.push({ text: hint, kind: 'hint' });
-  }
+  // Show the first missed challenge in mission order.
+  const [hint] = result.hints;
+  if (hint !== undefined) out.push({ text: hint, kind: 'hint' });
   return out;
 }
 

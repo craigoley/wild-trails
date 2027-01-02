@@ -131,4 +131,56 @@ describe('A banner that has to wait', () => {
     banner.tick(1);
     expect(banner.visible).toBe(false);
   });
+
+  it('WILDTRAILS-T44 a newer clue takes the place of a waiting one', () => {
+    const banner = new Banner(document.body);
+    const onScreen = 'Come back to the meadow after dark.';
+    const waiting = 'Look for the meadow grazer at dawn.';
+    const newest = 'Set out insect bait for the meadow insectivore.';
+    banner.enqueue(onScreen, 'hint');
+    banner.tick(0);
+    banner.enqueue(waiting, 'hint');
+    banner.enqueue(newest, 'hint');
+
+    banner.tick(readingSec(onScreen) / 2);
+    expect(banner.visible).toBe(true);
+    expect(banner.text).toBe(onScreen);
+
+    banner.tick(readingSec(onScreen) / 2);
+    banner.tick(0);
+    expect(banner.visible).toBe(true);
+    expect(banner.text).toBe(newest);
+
+    banner.tick(readingSec(newest));
+    banner.tick(0);
+    expect(banner.visible).toBe(false);
+  });
+
+  it('WILDTRAILS-T44 good news is never dropped for a clue', () => {
+    const banner = new Banner(document.body);
+    const mission = 'Mission complete: Meadow Survey';
+    const unlock = 'New area unlocked: Woodland!';
+    const research = 'Research complete: Nocturnal Field Study';
+    const newest = 'Come back to the meadow after dark.';
+    banner.enqueue('Look for the meadow grazer at dawn.', 'hint');
+    banner.enqueue(mission, 'mission');
+    banner.enqueue(unlock, 'unlock');
+    banner.enqueue('Set out insect bait for the meadow insectivore.', 'hint');
+    banner.enqueue(research, 'research');
+    banner.enqueue(newest, 'hint');
+
+    for (const [text, sec] of [
+      [mission, BANNER.missionSec],
+      [unlock, BANNER.unlockSec],
+      [research, BANNER.missionSec],
+      [newest, readingSec(newest)],
+    ] as const) {
+      banner.tick(0);
+      expect(banner.visible).toBe(true);
+      expect(banner.text).toBe(text);
+      banner.tick(sec);
+    }
+    banner.tick(0);
+    expect(banner.visible).toBe(false);
+  });
 });
