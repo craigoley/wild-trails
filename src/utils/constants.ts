@@ -706,6 +706,8 @@ export const PANEL_LABELS = {
   missionsLater: (n: number): string => `Later lands · ${n}`,
   /** Appended to a still-locked biome's Journal header ("Highlands — 0 of 3 · locked"). */
   lockedSuffix: ' · locked',
+  /** The line on a research card whose study opens a land and is waiting for Start (`land` = its display name). */
+  studyWaiting: (land: string): string => `Opens the ${land}. Only catches after you start it count.`,
   // §4.3 — the CENSUS REFRAME (the journal as a naturalist's record-that-matters, not a
   // collection score). Copy + light display only; the honest `status` SENTENCES are untouched —
   // only the FRAME around them shifts. IMPLIED meaning: the words below never state "care", they

@@ -546,6 +546,24 @@ body.find-card-open .hud-bait-notice {
   font-size: 21px;
   line-height: 1;
 }
+/* A land study is waiting for Start: a small, still gold dot on the Research button's top-right corner.
+ * It never moves the button, never catches a press, and never blinks (WILDTRAILS-T13). */
+.hud-topright .action-btn.has-waiting {
+  position: relative;
+}
+.hud-topright .action-btn.has-waiting::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #ffd166;
+  border: 2px solid #3a2a00;
+  pointer-events: none;
+}
 /* The consistent inline-SVG glyph set (ICON_* in rendering/icons.ts). One stroke
  * weight, drawn in the button's currentColor, so the whole cluster reads as one
  * visual language (replacing the mixed-weight OS emoji). */
@@ -1757,6 +1775,26 @@ body.find-card-open .hud-bait-notice {
   font-size: 12.5px;
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.7);
+}
+/* The card's waiting line: the same still gold dot, then what the study opens. */
+.research-waiting {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffd166;
+}
+.research-waiting::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ffd166;
+  border: 2px solid #3a2a00;
+  box-sizing: border-box;
+  vertical-align: baseline;
 }
 .research-activity {
   margin-top: 6px;
