@@ -63,8 +63,10 @@ export function knowledgeMet(journal: Journal, project: ResearchProject): boolea
 
 /** Are all of this project's prerequisite projects complete? */
 function prereqMet(journal: Journal, project: ResearchProject): boolean {
-  for (const id of project.prereq ?? []) {
-    if (!journal.research[id]?.completed) return false;
+  const prerequisites = project.prereq;
+  if (!prerequisites) return true;
+  for (let i = 0; i < prerequisites.length; i++) {
+    if (!journal.research[prerequisites[i]]?.completed) return false;
   }
   return true;
 }
@@ -97,8 +99,8 @@ export function isLandStudyWaiting(journal: Journal, id: string): boolean {
 
 /** Is any land study waiting to be started? (The Research button's dot.) Pure; allocates nothing. */
 export function landStudyWaiting(journal: Journal): boolean {
-  for (const id of RESEARCH_ORDER) {
-    if (isLandStudyWaiting(journal, id)) return true;
+  for (let i = 0; i < RESEARCH_ORDER.length; i++) {
+    if (isLandStudyWaiting(journal, RESEARCH_ORDER[i])) return true;
   }
   return false;
 }

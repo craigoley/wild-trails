@@ -11,6 +11,7 @@ import {
   landStudyWaiting,
 } from '../Research';
 import { addCredits } from '../Economy';
+import { evaluateCatch } from '../Missions';
 import { createJournal } from '../../state/Journal';
 import { RESEARCH_PROJECTS, RESEARCH_ORDER } from '../../utils/constants';
 
@@ -102,7 +103,13 @@ describe('WILDTRAILS-T52 a land study waits until it is started', () => {
 
   it('WILDTRAILS-T52 a land study waits from the moment its land opens until it is started', () => {
     const j = createJournal();
-    j.unlockedBiomes.push('woodland'); // the Woodland opens: the Pine Forest study's catches can be made
+    for (let i = 0; i < 5; i++) evaluateCatch(j, ev('fieldmouse', 'meadow', 'day'));
+    for (let i = 0; i < 2; i++) evaluateCatch(j, ev('quail', 'meadow', 'dawn'));
+    evaluateCatch(j, dusk('hedgehog'));
+    expect(landStudyWaiting(j)).toBe(false);
+
+    const result = evaluateCatch(j, dusk('hedgehog'));
+    expect(result.unlocked).toContain('woodland');
     expect(isLandStudyWaiting(j, PINE)).toBe(true);
     expect(landStudyWaiting(j)).toBe(true);
     expect(startResearch(j, PINE)).toBe(true);
