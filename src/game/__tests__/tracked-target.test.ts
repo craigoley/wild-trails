@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultTrackedMission, resolveTracked, isTargetNear } from '../trackedTarget';
 import { speciesForChallenge } from '../catchTarget';
+import { evaluateCatch } from '../Missions';
 import { createJournal } from '../../state/Journal';
 import { MISSIONS, MISSION_ORDER, SPECIES } from '../../utils/constants';
 import type { Animal } from '../Animal';
@@ -75,6 +76,61 @@ describe('resolveTracked — the session override, else the default', () => {
     const done = def!;
     j.missions[done] = { progress: 0, completed: true };
     expect(resolveTracked(done, j, 'meadow')).not.toBe(done); // a completed override is dropped
+  });
+});
+
+describe('WILDTRAILS-T45 the automatic pick follows the clock', () => {
+  const phases = ['dawn', 'day', 'dusk', 'night'] as const;
+
+  function meadowAfterSurvey() {
+    const journal = createJournal();
+    for (let i = 0; i < MISSIONS['meadow-survey'].requirement.count; i++) {
+      evaluateCatch(journal, { species: 'fieldmouse', biome: 'meadow', phase: 'day' });
+    }
+    return journal;
+  }
+
+  it('WILDTRAILS-T45 at dusk the chip picks the dusk mission', () => {
+    const journal = meadowAfterSurvey();
+    expect(resolveTracked(null, journal, 'meadow', 'dusk')).toBe('meadow-dusk');
+    expect(resolveTracked(null, journal, 'meadow', 'dawn')).toBe('meadow-dawn');
+    expect(resolveTracked(null, journal, 'meadow')).toBe('meadow-dawn');
+  });
+
+  it('WILDTRAILS-T45 when none can be done now the chip picks the one due soonest', () => {
+    const journal = meadowAfterSurvey();
+    expect(resolveTracked(null, journal, 'meadow', 'day')).toBe('meadow-dusk');
+    expect(resolveTracked(null, journal, 'meadow', 'night')).toBe('meadow-dawn');
+  });
+
+  it('keeps Meadow Survey first when several missions are available now', () => {
+    const journal = createJournal();
+    expect(defaultTrackedMission(journal, 'meadow', 'dawn')).toBe('meadow-survey');
+    expect(defaultTrackedMission(journal, 'meadow', 'dusk')).toBe('meadow-survey');
+  });
+
+  it('WILDTRAILS-T45 a tapped mission stays at every hour', () => {
+    const journal = meadowAfterSurvey();
+    for (const phase of phases) {
+      expect(resolveTracked('meadow-dawn', journal, 'meadow', phase)).toBe('meadow-dawn');
+    }
+    for (let i = 0; i < MISSIONS['meadow-dawn'].requirement.count; i++) {
+      evaluateCatch(journal, { species: 'fieldmouse', biome: 'meadow', phase: 'dawn' });
+    }
+    expect(resolveTracked('meadow-dawn', journal, 'meadow', 'dusk')).toBe('meadow-dusk');
+  });
+
+  it('WILDTRAILS-T45 a land with no mission left still falls back to the nearest to done', () => {
+    const journal = meadowAfterSurvey();
+    for (const phase of ['dawn', 'dusk'] as const) {
+      for (let i = 0; i < MISSIONS[`meadow-${phase}`].requirement.count; i++) {
+        evaluateCatch(journal, { species: 'fieldmouse', biome: 'meadow', phase });
+      }
+    }
+    evaluateCatch(journal, { species: 'yellowhammer', biome: 'hedgerow', phase: 'day' });
+    for (const phase of phases) {
+      expect(resolveTracked(null, journal, 'meadow', phase)).toBe('hedgerow-survey');
+    }
   });
 });
 

@@ -258,7 +258,7 @@ missionPanel.setOnTrack((id) => {
 const detailSheet = new DetailSheet(app);
 detailSheet.setThumbnails(thumbUrl);
 targetChip.setOnTap(() => {
-  const id = resolveTracked(trackedOverride, journal, game.currentBiome);
+  const id = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase);
   if (id) detailSheet.openFor(id, journal);
 });
 
@@ -560,6 +560,10 @@ function frame(nowMs: number): void {
   controls.setBaitHint(game.catchArmed && !game.targetBaited && !game.usedBaitEver && game.settled === 1 && game.targetChance < 1);
   controls.setCurrentBait(game.bait);
 
+  // The missions panel can refresh as it opens below. Give it the same pick the chip will draw.
+  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase);
+  missionPanel.setTracked(trackedId);
+
   // The panel transitions run inside sharpnessFrame, BEFORE it reads the panel guard: a phone that cannot keep
   // up draws fewer pixels, but not while a panel is open (those frames are not play), not on the frame that
   // opens one, and not under ?freeze=1 (the stored pictures need one fixed size).
@@ -586,9 +590,7 @@ function frame(nowMs: number): void {
   // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
   // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
   // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
-  const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome);
   const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
-  missionPanel.setTracked(trackedId);
   // The pulse lights near any animal whose catch would count (catchCountsNow), not just the portrayed stand-in.
   let near = false;
   if (!l2Frozen && trackedId !== null && target !== null) {

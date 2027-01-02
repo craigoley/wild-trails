@@ -5,10 +5,13 @@
  * `three` here — the chip render is src/rendering; this is the data half (reuses slice (i)'s targetFor).
  */
 
-import { MISSIONS, MISSION_ORDER, SPECIES, type BiomeId, type SpeciesId } from '../utils/constants';
+import { MISSIONS, MISSION_ORDER, SPECIES, type BiomeId, type DayPhase, type SpeciesId } from '../utils/constants';
 import type { Journal } from '../state/Journal';
 import type { Animal } from './Animal';
-import { speciesForChallenge } from './catchTarget';
+import { speciesForChallenge, targetWhereWhen, type TargetWhereWhen } from './catchTarget';
+
+const DAY_PHASES: readonly DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
+const whereWhenScratch: TargetWhereWhen = { where: null, when: null };
 
 /** Is a mission a live, trackable goal — incomplete AND a progression (non-standalone) mission? */
 function isTrackable(id: string, journal: Journal): boolean {
@@ -16,39 +19,46 @@ function isTrackable(id: string, journal: Journal): boolean {
 }
 
 /**
- * The DEFAULT tracked mission (no override): the current biome's first active progression goal (the goal
- * for WHERE YOU ARE). When the current biome has none left, fall back to the NEAREST-TO-COMPLETE active
- * goal overall (the most progress toward its count) rather than the first in MISSION_ORDER — so the chip
- * points at the goal you're closest to finishing, not an arbitrary far-off one in another biome. Null
- * when nothing's left (all done).
+ * Pick the local progression mission with the shortest wait. The first in mission order wins ties
+ * and is the default when the phase is omitted. When the biome has none left, pick the unfinished
+ * progression mission with the highest progress ratio, or null if all are done.
  */
-export function defaultTrackedMission(journal: Journal, biome: BiomeId): string | null {
-  // ⚠️ A single pass — NO array allocation (this runs from the render loop via resolveTracked). Prefer
-  // the current biome's first active goal; else the active goal nearest to complete (by progress ratio).
+export function defaultTrackedMission(journal: Journal, biome: BiomeId, phase?: DayPhase): string | null {
+  let local: string | null = null;
+  let shortestWait = DAY_PHASES.length;
   let fallback: string | null = null;
   let bestRatio = -1;
   for (const id of MISSION_ORDER) {
     if (!isTrackable(id, journal)) continue;
-    if (SPECIES[speciesForChallenge(MISSIONS[id].requirement)].biome === biome) return id; // the biome's goal
-    // Fallback: track the nearest-to-complete (highest progress/count). Strict > keeps the
-    // FIRST-in-order on a tie (a stable choice), and skips zero-count guards (count is ≥1).
-    const count = MISSIONS[id].requirement.count;
+    const requirement = MISSIONS[id].requirement;
+    if (SPECIES[speciesForChallenge(requirement)].biome === biome) {
+      if (phase === undefined) return id;
+      const when = targetWhereWhen(id, biome, phase, whereWhenScratch)?.when;
+      if (!when) return id; // The first mission available now already wins.
+      const wait = (DAY_PHASES.indexOf(when) - DAY_PHASES.indexOf(phase) + DAY_PHASES.length) % DAY_PHASES.length;
+      if (wait < shortestWait) {
+        shortestWait = wait;
+        local = id;
+      }
+      continue;
+    }
+    const count = requirement.count;
     const ratio = count > 0 ? Math.min(journal.missions[id]?.progress ?? 0, count) / count : 0;
     if (ratio > bestRatio) {
       bestRatio = ratio;
       fallback = id;
     }
   }
-  return fallback; // else the active goal nearest to complete (or null when all done)
+  return local ?? fallback;
 }
 
 /**
  * The mission the chip tracks: the session OVERRIDE (a tap-to-track choice) while it's still active, else
  * the auto default. Pure — the override is held in memory by the boundary (no schema bump).
  */
-export function resolveTracked(override: string | null, journal: Journal, biome: BiomeId): string | null {
+export function resolveTracked(override: string | null, journal: Journal, biome: BiomeId, phase?: DayPhase): string | null {
   if (override && MISSIONS[override] && !journal.missions[override]?.completed) return override;
-  return defaultTrackedMission(journal, biome);
+  return defaultTrackedMission(journal, biome, phase);
 }
 
 /**

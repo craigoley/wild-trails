@@ -116,6 +116,7 @@ export class MissionPanel {
       }).join('|') +
       `|r${journal.rankPoints}s${Object.keys(journal.species).length}` +
       `|u${journal.unlockedBiomes.join(',')}` +
+      `|m${this.trackedId ?? ''}` +
       (debug ? `|t${telemetry.progressed},${telemetry.completed}` : '');
     if (sig === this.signature) return;
     this.signature = sig;
