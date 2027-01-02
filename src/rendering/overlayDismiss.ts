@@ -1,3 +1,4 @@
+import { PANEL_SCROLL } from '../utils/constants';
 import { onPress } from '../utils/press';
 
 /**
@@ -9,6 +10,8 @@ import { onPress } from '../utils/press';
  * Together with the panel's existing open TOGGLE (J / M), that's touch parity
  * (✕ + backdrop) AND keyboard parity (Escape + the toggle). DOM-only — lives in
  * the rendering layer, never in src/game/.
+ *
+ * Arrow and page keys scroll the open panel's list while focus is outside it.
  *
  * The caller owns the open STATE; this only makes the close TRANSITIONS reachable
  * via `isOpen` (read) + `close` (which should set the state to closed).
@@ -39,8 +42,27 @@ export function addOverlayDismiss(
     if (e.target === root) close();
   });
 
-  // Escape closes whichever overlay is open.
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen()) close();
+    if (!isOpen()) return;
+    if (e.key === 'Escape') {
+      close();
+      return;
+    }
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+
+    const line = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+    if (!line && e.key !== 'PageDown' && e.key !== 'PageUp') return;
+
+    const target = e.target;
+    const focusedOverlay = target instanceof Element ? target.closest('[class$="-overlay"]') : null;
+    if (focusedOverlay && focusedOverlay !== root) return;
+
+    const list = panel.querySelector<HTMLElement>('[class$="-scroll"]');
+    if (!list || (target instanceof Node && list.contains(target))) return;
+
+    const direction = e.key === 'ArrowUp' || e.key === 'PageUp' ? -1 : 1;
+    const step = line ? PANEL_SCROLL.lineStep : PANEL_SCROLL.pageFrac * list.clientHeight;
+    list.scrollTop += direction * step;
+    e.preventDefault();
   });
 }

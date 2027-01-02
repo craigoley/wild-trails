@@ -3989,6 +3989,9 @@ export const HAPTICS = { shake: [12], caught: [25, 45, 60], escaped: [70] } as c
 /** How long a text stays up so that it can be read during play: a moment to notice it, and then a time for each word. */
 export const READING = { noticeSec: 2, wordSec: 0.25 } as const;
 
+/** Keyboard scroll steps in pixels for arrows and as a fraction of the visible list for page keys. */
+export const PANEL_SCROLL = { lineStep: 60, pageFrac: 0.9 } as const;
+
 /** The card for an animal that is new in the journal. */
 export const FIND_CARD = { fadeSec: 0.5 } as const;
 
