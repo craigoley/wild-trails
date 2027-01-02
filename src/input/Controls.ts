@@ -69,6 +69,8 @@ export class Controls {
   readonly isTouch = prefersTouch();
 
   private readonly pressed = new Set<string>();
+  /** A panel is open: the keys and the stick stand still, so nothing plays the game behind it. */
+  private panelOpen = false;
 
   // On-screen joystick (touch). One active touch drives the move axes.
   private readonly stickBase: HTMLDivElement;
@@ -272,6 +274,18 @@ export class Controls {
     return el;
   }
 
+  /** Tell the controls a panel opened or closed. Opening stops the walk; closing lets a key that is still held walk again. */
+  setPanelOpen(open: boolean): void {
+    if (open === this.panelOpen) return;
+    this.panelOpen = open;
+    if (open) {
+      this.intent.moveX = 0;
+      this.intent.moveY = 0;
+    } else {
+      this.syncKeyAxes();
+    }
+  }
+
   // --- Keyboard -------------------------------------------------------------
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -281,13 +295,13 @@ export class Controls {
     this.syncKeyAxes();
     if (!fresh) return;
     if ((k === ' ' || k === 'enter') && isButton(e.target)) return; // the browser presses the focused button
-    if (includes(ACTION_KEYS.catch, k)) {
+    if (!this.panelOpen && includes(ACTION_KEYS.catch, k)) {
       e.preventDefault();
       this.intent.catchPressed = true;
     }
-    if (includes(ACTION_KEYS.baitDeploy, k)) this.intent.baitDeploy = true;
+    if (!this.panelOpen && includes(ACTION_KEYS.baitDeploy, k)) this.intent.baitDeploy = true;
     if (includes(ACTION_KEYS.baitCycle, k)) this.intent.baitCycle = true;
-    if (includes(ACTION_KEYS.hideDeploy, k)) this.intent.hideDeploy = true;
+    if (!this.panelOpen && includes(ACTION_KEYS.hideDeploy, k)) this.intent.hideDeploy = true;
     if (includes(ACTION_KEYS.journal, k)) this.intent.journalToggle = true;
     if (includes(ACTION_KEYS.missions, k)) this.intent.missionToggle = true;
     if (includes(ACTION_KEYS.research, k)) this.intent.researchToggle = true;
@@ -312,6 +326,11 @@ export class Controls {
   /** Fold the held keys into the intent (touch overrides while a stick touch is
    *  active — see onTouchMove). */
   private syncKeyAxes(): void {
+    if (this.panelOpen) {
+      this.intent.moveX = 0;
+      this.intent.moveY = 0;
+      return;
+    }
     if (this.moveTouchId !== null) return; // a touch drag owns the axes
     const a = paceKeys(this.pressed);
     this.intent.moveX = a.moveX;
@@ -341,6 +360,7 @@ export class Controls {
     const t = Controls.findTouch(e.changedTouches, this.moveTouchId);
     if (!t) return;
     e.preventDefault();
+    if (this.panelOpen) return; // the stick rests until the panel closes
     const dx = t.clientX - this.moveOX;
     const dy = t.clientY - this.moveOY;
     const a = stickAxes(dx, dy, TOUCH.stickRange);

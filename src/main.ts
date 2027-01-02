@@ -603,6 +603,7 @@ function frame(nowMs: number): void {
   if (modalOpen !== modalOpenPrev) {
     syncModalOpenClass(modalOpen);
     modalFocus.sync(modalOpen);
+    controls.setPanelOpen(modalOpen);
     modalOpenPrev = modalOpen;
   }
 
