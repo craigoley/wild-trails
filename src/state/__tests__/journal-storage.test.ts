@@ -222,3 +222,90 @@ describe('cross-tab journal', () => {
     expect(storage.getItem(JOURNAL_KEY)).toBe(raw);
   });
 });
+
+describe('asking the browser for lasting storage', () => {
+  /** Loads the module afresh, because "asked once" lasts for the page. */
+  async function freshModule(storage: unknown, failWrites = false) {
+    vi.resetModules();
+    vi.stubGlobal('localStorage', fakeStorage({}, failWrites));
+    vi.stubGlobal('navigator', storage === undefined ? {} : { storage });
+    return import('../Journal');
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  function spy(persisted: boolean) {
+    return { persisted: vi.fn(async () => persisted), persist: vi.fn(async () => true) };
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('WILDTRAILS-T57 the first animal in the journal asks the browser to keep it', async () => {
+    const s = spy(false);
+    const m = await freshModule(s);
+    const j = m.createJournal();
+    m.recordCatch(j, 'rabbit', 1);
+    m.saveJournal(j);
+    await flush();
+    expect(s.persist).toHaveBeenCalledTimes(1);
+  });
+
+  it('WILDTRAILS-T57 the browser is asked once per page', async () => {
+    const s = spy(false);
+    const m = await freshModule(s);
+    const j = m.createJournal();
+    m.recordCatch(j, 'rabbit', 1);
+    for (let i = 0; i < 10; i++) m.saveJournal(j);
+    await flush();
+    expect(s.persisted).toHaveBeenCalledTimes(1);
+    expect(s.persist).toHaveBeenCalledTimes(1);
+  });
+
+  it('WILDTRAILS-T57 storage that is lasting already is not asked for again', async () => {
+    const s = spy(true);
+    const m = await freshModule(s);
+    const j = m.createJournal();
+    m.recordCatch(j, 'rabbit', 1);
+    m.saveJournal(j);
+    await flush();
+    expect(s.persisted).toHaveBeenCalledTimes(1);
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('WILDTRAILS-T57 an empty journal asks for nothing', async () => {
+    const s = spy(false);
+    const m = await freshModule(s);
+    m.saveJournal(m.createJournal());
+    await flush();
+    expect(s.persisted).not.toHaveBeenCalled();
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+
+  it('WILDTRAILS-T57 a browser that cannot be asked still saves the journal', async () => {
+    const rejecting = {
+      persisted: vi.fn(async () => {
+        throw new Error('no');
+      }),
+      persist: vi.fn(async () => {
+        throw new Error('no');
+      }),
+    };
+    for (const nav of [undefined, rejecting]) {
+      const m = await freshModule(nav);
+      const j = m.createJournal();
+      m.recordCatch(j, 'rabbit', 1);
+      expect(() => m.saveJournal(j)).not.toThrow();
+      await flush();
+      expect(localStorage.getItem(JOURNAL_KEY)).toBe(JSON.stringify(j));
+    }
+  });
+
+  it('WILDTRAILS-T57 a refused save asks for nothing', async () => {
+    const s = spy(false);
+    const m = await freshModule(s, true);
+    const j = m.createJournal();
+    m.recordCatch(j, 'rabbit', 1);
+    expect(() => m.saveJournal(j)).not.toThrow();
+    await flush();
+    expect(s.persisted).not.toHaveBeenCalled();
+    expect(s.persist).not.toHaveBeenCalled();
+  });
+});

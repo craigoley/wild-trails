@@ -14,6 +14,9 @@
  *    An old player keeps every caught species and gains new fields at safe defaults.
  *  - Tabs share one journal. When another tab saves, we join its lasting progress
  *    with ours and use its credits, bait and equipped net.
+ *  - Once a save succeeds and the journal holds an animal, we ask the browser once per page
+ *    for lasting storage (navigator.storage.persist()), so a full device does not delete it.
+ *    If it is granted already we do not ask. Failures are ignored; nothing is shown.
  *
  * SCHEMA v7: species dex + missions progress + rank points + mission-granted
  * biome unlocks + durable bait counts + `won` flag + `credits` balance (§12) +
@@ -25,6 +28,7 @@ import { BAIT, BAIT_ORDER, startingBaitCount, STARTER_TOOL, TOOL_ORDER, TOOLS, t
 
 const STORAGE_KEY = 'wild-trails:journal';
 let lastJournalText: string | null = null;
+let askedForLastingStorage = false;
 
 /** Current persisted schema version. Bump + add a `migrate` step when the shape
  *  changes incompatibly, so old stores upgrade rather than reset. */
@@ -482,8 +486,28 @@ export function saveJournal(journal: Journal): void {
     const raw = JSON.stringify(journal);
     localStorage.setItem(STORAGE_KEY, raw);
     lastJournalText = raw;
+    if (foundCount(journal) > 0) askForLastingStorage();
   } catch {
     // Private-mode / quota failure: keep running with the in-memory journal.
+  }
+}
+
+/** Asks the browser once per page to keep the site's data. Nothing waits for it and no error escapes. */
+function askForLastingStorage(): void {
+  if (askedForLastingStorage) return;
+  askedForLastingStorage = true;
+  try {
+    const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+    if (!storage || typeof storage.persist !== 'function') return;
+    const ask = async (): Promise<void> => {
+      if (typeof storage.persisted === 'function' && (await storage.persisted())) return;
+      await storage.persist();
+    };
+    ask().catch(() => {
+      // Refused or unsupported: the journal is saved all the same.
+    });
+  } catch {
+    // A browser that cannot be asked: carry on.
   }
 }
 
