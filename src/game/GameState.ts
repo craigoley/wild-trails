@@ -19,7 +19,7 @@
  */
 
 import { updatePlayer, type PlayerState, createPlayer } from './Player';
-import { createWorld, currentBiome, isInCover, type BiomeId, type World } from './World';
+import { createWorld, currentBiome, isInCover, nearestHut, type BiomeId, type World } from './World';
 import { computeStealthFactor, isSneaking } from './Detection';
 import { createHideState, deployHide, isUnderHide, type HideState } from './Hide';
 import {
@@ -65,11 +65,13 @@ import { STARTER_TOOL, type ToolId } from './Tools';
 import { createRng, type Rng } from '../utils/rng';
 import {
   BAIT,
+  BAIT_HELP,
   BAIT_ORDER,
   CATCH,
   CATCH_FX,
   MISS_HINT,
   NOTICE,
+  RESEARCH_GATED_BAITS,
   SPAWN,
   TRACKING,
   TRACK_SIGNS,
@@ -77,6 +79,7 @@ import {
   type Season,
   type SpeciesId,
 } from '../utils/constants';
+import { readingSec } from '../utils/reading';
 import type { InputIntent } from './Input';
 
 /** Default seed when none is supplied (keeps no-arg callers/tests deterministic;
@@ -302,7 +305,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
     const id = BAIT_ORDER[intent.baitSelect];
     intent.baitSelect = -1;
     if (id !== undefined && !setSelectedBait(game.bait, id)) {
-      game.notice = { text: `Out of ${id}`, timer: BAIT.noticeSec };
+      game.notice = outOfBaitNotice(game, id, `Out of ${id}`);
     }
   }
   if (intent.baitCycle) {
@@ -325,7 +328,7 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
       // Out of that bait — blocked.
       game.baitDeployFailed = true;
       recordOutOfBait(game.telemetry); // diagnostics: bait-scarcity signal (cause b)
-      game.notice = { text: `Out of ${selected}!`, timer: BAIT.noticeSec };
+      game.notice = outOfBaitNotice(game, selected, `Out of ${selected}!`);
     }
   }
   tickBait(game.bait, dt);
@@ -418,6 +421,17 @@ export function update(game: GameState, intent: InputIntent, dt: number): void {
 
   // --- Targeting (computed last, from final positions) ---------------------
   updateTarget(game, dt);
+}
+
+/** The notice for an empty bait. Seeds, greens and insects say where the hut is and stay long enough to read it;
+ *  a study-gated bait keeps the plain words, as the hut may not sell it yet. */
+function outOfBaitNotice(game: GameState, bait: BaitId, plain: string): { text: string; timer: number } {
+  const hut = RESEARCH_GATED_BAITS.includes(bait)
+    ? null
+    : nearestHut(game.world, game.currentBiome, game.player.x, game.player.y);
+  if (!hut) return { text: plain, timer: BAIT.noticeSec };
+  const text = BAIT_HELP.notice(bait, hut.way);
+  return { text, timer: readingSec(text) };
 }
 
 /**

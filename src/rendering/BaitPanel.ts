@@ -22,6 +22,7 @@ import { BAIT_DISPLAY, BAIT_ORDER, type BaitId } from '../utils/constants';
 export class BaitPanel {
   private readonly root: HTMLDivElement;
   private readonly list: HTMLDivElement;
+  private readonly help: HTMLDivElement;
   private open = false;
   /** Select a bait by its BAIT_ORDER index (writes the baitSelect intent at the
    *  boundary — the same path the 1/2/3 keys use). */
@@ -51,6 +52,12 @@ export class BaitPanel {
     scroll.className = 'bait-scroll';
     panel.appendChild(scroll);
 
+    // One quiet line above the rows: where to buy more bait. Empty = no line.
+    this.help = document.createElement('div');
+    this.help.className = 'bait-help';
+    this.help.style.display = 'none';
+    scroll.appendChild(this.help);
+
     this.list = document.createElement('div');
     this.list.className = 'bait-select-list';
     scroll.appendChild(this.list);
@@ -69,8 +76,11 @@ export class BaitPanel {
   }
 
   /** Rebuild the rows from the live bait state. `isUnlocked` hides a research-gated
-   *  bait (fish) until its study completes — exactly like the old tray. Call on open. */
-  refresh(bait: BaitState, isUnlocked: (id: BaitId) => boolean): void {
+   *  bait (fish) until its study completes — exactly like the old tray. `help` is the line
+   *  about where to buy more, above the rows ('' = no line). Call on open. */
+  refresh(bait: BaitState, isUnlocked: (id: BaitId) => boolean, help = ''): void {
+    this.help.textContent = help;
+    this.help.style.display = help ? 'block' : 'none';
     this.list.replaceChildren();
     BAIT_ORDER.forEach((id, index) => {
       if (!isUnlocked(id)) return;
