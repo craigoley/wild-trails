@@ -1,0 +1,109 @@
+- id: WILDTRAILS-T55
+  title: "A game left open in an old tab never erases newer catches"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the storage rule, the live game that takes it over and the test must agree (Rule 19)
+  band_meaning: span
+  priority: 1
+  files:
+    - src/state/Journal.ts
+    - src/main.ts
+    - src/state/__tests__/journal-storage.test.ts
+  design: |
+    The journal is read once, when the page opens, and each save writes the whole of it. So when the game is open in two
+    tabs, the tab that was opened first saves its old journal over the newer one. Let a tab take over what another tab
+    has saved, before it saves and as soon as the player comes back to it.
+    1. src/state/Journal.ts: remember the stored text that this page last read or wrote, in a module variable. loadJournal
+       sets it to the text it read (null when there was none). saveJournal sets it after setItem has succeeded, and not
+       when the write failed or was skipped.
+    2. src/state/Journal.ts: add an exported `takeOtherTabsJournal(journal: Journal): boolean`. It reads the stored text.
+       It returns false and changes nothing when the text is the remembered one, is absent, does not parse, or is not a
+       journal of version 1 to JOURNAL_SCHEMA_VERSION. Otherwise it runs migrate on it, joins it into `journal` in place
+       (main.ts hands the same object to every panel), remembers the text, and returns true. It never writes and never
+       throws. Joining means:
+       - species: every animal from either side, with the higher catchCount and the earlier firstCaughtAt;
+       - missions and research: every entry from either side, with the higher progress, and done or started if either is;
+       - unlockedBiomes and ownedTools: everything from either side, and ownedTools in TOOL_ORDER; `won` if either is;
+       - rankPoints: the higher one;
+       - credits, bait and activeTool: the stored ones, because the other tab saved last and they can go down.
+    3. src/main.ts: add a function `takeOtherTab(): boolean` that calls takeOtherTabsJournal(journal) and, when it returns
+       true, brings the running game up to date with the calls that the start of the page uses: restoreBaitCounts,
+       game.tool, unlockBiome for each land in journal.unlockedBiomes (and worldRenderer.refresh when one was new),
+       worldRenderer.setThriving, and the refresh of the journal, missions, research and shop panels. It shows no banner.
+       It returns what takeOtherTabsJournal returned. The first statement of persist() is `takeOtherTab();`.
+    4. src/main.ts: add a function `catchUpWithOtherTab(): void` for the listeners. It calls takeOtherTab() inside an `if`
+       and, when something was taken over and the journal is no longer empty, calls skipOnboarding(onboarding). It never
+       saves. Keep the skipOnboarding call out of persist(), which can run at the start of the page before `onboarding`
+       exists. Three listeners use it, and are added only when the page is not frozen by ?freeze=1:
+       - visibilitychange: when the page is visible again, the statement `catchUpWithOtherTab();`;
+       - `window.addEventListener('pageshow', catchUpWithOtherTab);`, for a page that comes back from the browser's history;
+       - `window.addEventListener('storage', catchUpWithOtherTab);`, which a browser sends to the other tabs when one tab
+         writes.
+       The proofs below search for these statements, so write them as they are here.
+    5. Do not bump the schema version, and add no saved field. Say in the doc comment at the top of Journal.ts how two tabs
+       share the journal.
+    Tests: new cases in src/state/__tests__/journal-storage.test.ts, with a stubbed localStorage as in session-save.test.ts.
+    The other tab is a direct setItem on it. Add no new test file. In the pull request, say what two tabs did before and
+    after in a real browser: catch in the second tab, go back to the first, deploy a bait there, and reload.
+    INVARIANT one-tab-unchanged: with one tab, what is saved and loaded is the same as today, also after an upgrade from an older version.
+    INVARIANT newer-build-untouched: a stored journal of a newer build is neither taken over nor overwritten.
+    INVARIANT failed-save-keeps-play: when a save has failed, the older stored journal does not replace what the player has in memory.
+  acceptance:
+    - claim: "An animal caught in another tab is still in the stored journal after this tab, which was opened earlier, saves a catch of its own, and so is this tab's catch."
+      proof: "unit test: WILDTRAILS-T55 a save from an older tab keeps the other tab's catches"
+    - claim: "Missions, studies, opened lands and nets from the other tab are kept too, and a finished one never becomes unfinished."
+      proof: "unit test: WILDTRAILS-T55 missions, studies, lands and nets from both tabs are kept"
+    - claim: "Credits and bait follow the tab that saved last, so a purchase in the other tab stays paid."
+      proof: "unit test: WILDTRAILS-T55 credits and bait follow the tab that saved last"
+    - claim: "The running game joins the other tab's journal into its own."
+      proof: "grep: takeOtherTabsJournal( in src/main.ts"
+    - claim: "It does so before each save."
+      proof: "grep: takeOtherTab(); in src/main.ts"
+    - claim: "It does so when the player comes back to the page."
+      proof: "grep: catchUpWithOtherTab(); in src/main.ts"
+    - claim: "It does so when the page comes back from the browser's history."
+      proof: "grep: addEventListener(.pageshow., catchUpWithOtherTab) in src/main.ts"
+    - claim: "It does so when another tab writes."
+      proof: "grep: addEventListener(.storage., catchUpWithOtherTab) in src/main.ts"
+    - claim: "invariant:one-tab-unchanged after this page's own load or save nothing is taken over, and the stored text stays as it was written."
+      proof: "unit test: WILDTRAILS-T55 a single tab takes nothing over"
+      kind: guard
+    - claim: "invariant:newer-build-untouched a stored journal of a newer version changes nothing in memory and is still stored after a save."
+      proof: "unit test: WILDTRAILS-T55 a newer build's journal is left alone"
+      kind: guard
+    - claim: "invariant:failed-save-keeps-play after a save that storage refused, the catches in memory are all still there."
+      proof: "unit test: WILDTRAILS-T55 a refused save does not bring the old journal back"
+      kind: guard
+  rationale: |
+    Fix: with the game open in two tabs, the older tab erases what the newer one saved.
+    Roadmap goal 1 (decided), "The journal is never lost": "The player's catches, research and unlocked lands stay on the
+    device through every update, rollback and full or blocked storage."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on a phone a link often opens a new tab, and the old one stays. They play there for a week,
+    then land in the old tab by chance. Today one bait or one catch in it brings back the journal of a week ago, for good.
+    After this task the old tab shows the new animals and lands when they come back to it, and nothing is lost.
+    Settled by lookup: does it really overwrite? -> yes, read in the code and not tried in a browser in this run. main.ts
+    calls loadJournal once, persist() saves after every catch and every bait, and saveJournal looks at the stored journal
+    only to see if a newer build wrote it (src/state/Journal.ts). No code listens for `storage`.
+    Settled by lookup: does another tab hear of a write? -> yes. "The storage event fires when another document updates a
+    storage area", and not in the document that wrote
+    (https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event). A phone can stop a tab in the background, so
+    the task also looks when the page is shown and before each save.
+    Settled by lookup: is it already filed or decided? -> no. A search of plan/, docs/ and src/ for tab, storage event and
+    BroadcastChannel finds only WILDTRAILS-T1, which covers a tab with an older build. This is the same build twice.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes, it is goal 1. Its merged tasks
+    (WILDTRAILS-T1 and T17) cover a rollback and blocked storage.
+    Settled by lookup: does it touch a "Not now" item? -> no. The journal holds the same fields in the same version.
+    Settled by lookup: why join and not just load the stored one? -> after a save that failed, memory holds catches that
+    storage does not. Joining can only add.
+    Settled by lookup: which existing tests change? -> none fails. loadJournal, migrate, saveJournal and createAutosaver
+    give the same results. e2e/play/wild-trails.play.ts only reads the stored journal. The listed test file gains cases.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (no tab erases another's catches) needs the storage rule and the running game, so risk high,
+    band span.
+    Overlap: WILDTRAILS-T53 (open pull request #355) and T54 also edit src/main.ts, at the chip and the bait panel. This
+    task edits persist() and the listeners beside it, and needs neither of them.

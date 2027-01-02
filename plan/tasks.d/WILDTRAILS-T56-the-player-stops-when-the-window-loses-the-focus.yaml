@@ -1,0 +1,61 @@
+- id: WILDTRAILS-T56
+  title: "The player stops walking when the window loses the focus"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: low
+  priority: 0.5
+  files:
+    - src/input/Controls.ts
+    - src/input/__tests__/press.test.ts
+  design: |
+    Controls keeps a set of held keys. A key leaves it only on keyup. When the player switches to another window while a
+    key is down, the keyup goes to that window, so the key stays in the set and the player walks on alone.
+    1. src/input/Controls.ts: on the window's `blur` event, empty the set of held keys and call syncKeyAxes(). A stick touch
+       in progress keeps the axes, as it does today, because syncKeyAxes leaves them alone then.
+    2. src/input/Controls.ts, onKeyDown: when Ctrl, Alt or the Command / Windows key is down (e.ctrlKey, e.altKey,
+       e.metaKey), return at once. Such a press is a shortcut of the browser. It starts no walk, opens no panel, and is
+       not stopped with preventDefault. Shift stays a game key (it sneaks).
+    3. src/input/Controls.ts, onKeyUp: when the released key is Meta, empty the set of held keys too. A Mac can leave out
+       the keyup of a key that goes up while Command is down.
+    Nothing changes for touch, for the buttons or for the keys themselves.
+    Tests: new cases in the "Keys and buttons together" block of src/input/__tests__/press.test.ts. Add no new test file.
+    INVARIANT held-key-walks: a held key still walks until it is released, and Shift with it still sneaks.
+    INVARIANT stick-survives-blur: a finger on the stick still moves the player when the window loses the focus.
+  acceptance:
+    - claim: "With D held, a blur of the window sets both move axes to 0, and the next press of D walks again."
+      proof: "unit test: WILDTRAILS-T56 the player stops when the window loses the focus"
+    - claim: "Ctrl+F, Ctrl+R and Command+D start no catch, no panel and no walk, and the browser still gets them."
+      proof: "unit test: WILDTRAILS-T56 a browser shortcut is not a game key"
+    - claim: "With D held, releasing the Command key stops the walk even when no keyup for D arrives."
+      proof: "unit test: WILDTRAILS-T56 releasing Command lets go of every key"
+    - claim: "invariant:held-key-walks D walks until its keyup, and Shift with D moves at the sneak pace."
+      proof: "unit test: WILDTRAILS-T56 a held key walks and Shift sneaks"
+      kind: guard
+    - claim: "invariant:stick-survives-blur a stick drag keeps its direction after a blur."
+      proof: "unit test: WILDTRAILS-T56 a finger on the stick keeps walking after a blur"
+      kind: guard
+  rationale: |
+    Fix: a player who switches windows while walking comes back to someone who has walked off and scared the animals.
+    Roadmap goal 2 (decided), "It plays on a phone as well as on a keyboard": "Every control works by touch, by key and
+    with a screen reader". (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: they hold D, press Alt+Tab to answer a message, and the player stands still when they return.
+    Today the player walks on to the edge of the land until D is pressed again. Ctrl+F also opens the browser's search
+    again: today the game takes it as a catch and stops it. Ctrl+R no longer flashes the research panel.
+    Settled by lookup: is the fault still there? -> yes. src/input/Controls.ts listens for keydown and keyup only, and no
+    file in src/ has a blur listener or reads ctrlKey, altKey or metaKey. `f` is a catch key (ACTION_KEYS in
+    src/game/Input.ts), and onKeyDown calls preventDefault for it. It was read in the code and not tried in this run.
+    Settled by lookup: is it already filed or decided? -> no. The rationale of WILDTRAILS-T53 names it as the one keyboard
+    fault left and puts it off. No task has it.
+    Settled by lookup: is it the earliest decided goal with work left? -> goal 1 has WILDTRAILS-T55, filed beside this one.
+    Goal 2 comes next, and goal 7's remaining work is filed already (WILDTRAILS-T53 and T54).
+    Not settled: no source was found in this run for the missing keyup on a Mac. Step 3 is harmless where it does arrive:
+    a key that is still held then starts again with its next repeat.
+    Settled by lookup: which existing tests change? -> none fails. press.test.ts sends plain key events with no modifier,
+    and e2e/play/wild-trails.play.ts walks with plain keys. The listed test file gains cases.
+    Settled by lookup: does it touch a "Not now" item? -> no.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Overlap: none. No other open or queued task edits src/input/.
