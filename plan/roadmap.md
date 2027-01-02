@@ -23,6 +23,21 @@ a phone. Then go land by land, in the order of `BIOME_ORDER` in `src/utils/const
 built as the Meadow's are. The goal is reached when every land is done. Saved journals and the catching rules do not change,
 it stays smooth on a phone, and each pull request shows before and after pictures, close up and at play size.
 
+**Then the world itself is beautiful.** The owner asked for this on the same day (note-a5b29afeb8f989cb). It comes after the
+player and the animals of the Meadow, and before every goal below. A new player should want to walk into the land they see:
+bright days, golden dawns and dusks, blue nights that hide nothing, a colour for each land, scenery in groups with open places
+between them, small life in the air, and a screen like a naturalist's field journal. WILDTRAILS-T66 to T70 do the light, the
+colours, the screen, and the scenery, grass and small life of the Meadow. Three wishes of the note have no task yet, and come
+next:
+
+- The supply hut looks like a place somebody lives in, with a lit window and a bit of smoke.
+- The edge between two lands blends and is not a hard straight line.
+- Water moves and shines. No water lies in the Meadow, so do it with the Wetland.
+
+After that go land by land, in the same order as the animals, and give each land its own scenery, grass and small life. Saved
+journals and the rules of the game do not change, everything stays drawn in code and smooth on a phone, the animals stay easy
+to see, and each pull request shows before and after pictures.
+
 ## Decided
 
 1. **The journal is never lost.** The player's catches, research and unlocked lands stay on the device through every
@@ -46,8 +61,9 @@ it stays smooth on a phone, and each pull request shows before and after picture
    they move, before any name appears.
 
 These were built in December 2026. Improve them where a play shows a fault, but do not redo them: sneaking, the "!" and the
-ring that fills around a calm animal; the ground, shadows, daylight, footprints and water; the net, the sparks, the vibration
-and the card for a new animal; buttons that answer the keyboard and a screen reader.
+ring that fills around a calm animal; shadows and footprints; the net, the sparks, the vibration and the card for a new animal;
+buttons that answer the keyboard and a screen reader. On 2027-01-02 the owner opened the ground, the light, the water, the
+scenery and the look of the screen again (see "First").
 
 Always: `src/game/` never imports three, tuning values live in `src/utils/constants.ts`, and shapes and sounds are made in
 code.

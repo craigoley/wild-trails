@@ -1,0 +1,119 @@
+- id: WILDTRAILS-T66
+  title: "Days are bright, nights are blue and clear, and each land has its own colour"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the colours live in constants, the light and the ground in rendering, one backing in style.css, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T63]
+  priority: 0.94
+  files:
+    - src/utils/constants.ts
+    - src/rendering/daylight.ts
+    - src/rendering/groundTones.ts
+    - src/rendering/WorldRenderer.ts
+    - src/rendering/GroundDetail.ts
+    - src/rendering/SceneManager.ts
+    - src/style.css
+    - src/rendering/__tests__/land-light.test.ts
+    - src/rendering/__tests__/hud-contrast.test.ts
+    - e2e/visual.spec.ts-snapshots/alpine-summit-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/cave-dark-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/coast-shore-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-mudflat-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hazel-copse-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/pine-forest-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/riverbank-river-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/tidal-saltmarsh-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    The game is dark for a reason that can be measured. three divides every light by pi, and LIGHTING still has strengths
+    from before that change: 0.45 ambient, 0.5 from the sky and 0.9 from the sun make about 0.52 on open ground. So at noon
+    the ground is drawn at half of its own colour, and the colours in BIOMES are dark already.
+    1. src/utils/constants.ts, LIGHTING: raise the lights until open ground at noon has 0.9 to 1.05 of its own colour. Give
+       most of the rise to the sun (about 2.0), so that the sunny and the shaded side of a thing can be told apart. Add to
+       src/rendering/daylight.ts a pure function that works this share out from LIGHTING and KEY_LIGHT_POS, for the test.
+    2. DAYLIGHT: dawn and dusk turn golden, day stays at 1, 1, 1, and night is moonlight: clearly blue, and bright enough
+       to see every animal. The light still moves evenly and never jumps (daylight-and-prints.test.ts).
+    3. BIOMES[*].color: one clear, lively colour for each land, such as a sunny grass green for the Meadow (near 0x7fae45),
+       a deep leaf green for the Woodland, a blue-green for the Wetland, heather purple, pale shell sand for the Coast and
+       orange sand for the Desert. Lands that share an edge must differ at a glance. The Cave keeps 0x141a1e: cave.test.ts
+       pins it, and the dark is what the Cave is about. PALETTE.groundBase follows the Meadow, in a shade of its own.
+    4. src/rendering/groundTones.ts (new, pure) in place of the blurry patches: groundTones(id, x, z) gives a soft, uneven
+       share near 1, a little lighter here and darker there, and damper near water (toShore). WorldRenderer divides each
+       ground plane into a grid of about one unit and writes the share as vertex colours. The plane keeps its one material,
+       so setThriving and setSeason work as today. Remove GROUND_DETAIL.patch and the two patch layers.
+    5. Retune what was made for the dark ground: GROUND_DETAIL.tuft.shade (2.1 would bleach a bright ground), the pebbles,
+       the cover and the trees. Flowers use an unlit material that ignores the hour and would glow at night: light them.
+    6. Look at the player and the four Meadow animals in the new light. If a coat is washed out, change its colour in
+       PLAYER_MODEL or SPECIES_COAT and nothing else.
+    7. The text on the play screen lies over this ground. In hud-contrast.test.ts put the palest winter ground of the new
+       game in WINTER_MEADOW, and if a line falls below 4.5, make --hud-backing in src/style.css a little denser.
+    Tests: the new file src/rendering/__tests__/land-light.test.ts. Measure colour distance as season-contrast.test.ts does.
+    season-contrast, seasonal-grade, warmth-grade and naturalist-look read the constants and must stay green unchanged.
+    Pictures: all 17 stored pictures change. Renew them as e2e/README.md says. In the pull request show before and after at
+    390x844 in the Meadow at dawn, by day, at dusk and at night, in summer and in winter, and one of each other land by day.
+    Say that it was not tried on a real phone.
+    INVARIANT animals-stand-out: every Meadow animal still stands out from the Meadow ground, in every season and by night.
+    INVARIANT cave-stays-dark: the Cave keeps its dark ground and its own even light.
+    INVARIANT lands-as-before: the lands keep their places, their neighbours and the order in which they open.
+  acceptance:
+    - claim: "At noon open ground is drawn at 0.9 to 1.05 of its own colour. Today it is about half."
+      proof: "unit test: WILDTRAILS-T66 noon shows the ground in its own colour"
+    - claim: "On screen the Meadow ground in summer has a lightness (CIE L) of at least 55 by day and 35 at night. Today it is about 28 by day."
+      proof: "unit test: WILDTRAILS-T66 the Meadow is bright by day and clear at night"
+    - claim: "At dawn and at dusk the light is golden: blue is at most 0.65 of red, and green lies between them. At night blue is the strongest."
+      proof: "unit test: WILDTRAILS-T66 dawn and dusk are golden and the night is blue"
+    - claim: "By day in summer any two lands that share an edge are at least 20 apart in CIE76 colour distance."
+      proof: "unit test: WILDTRAILS-T66 neighbouring lands have clearly different colours"
+    - claim: "The ground of every land has several tones of its own colour, and its mean is still the colour of the land."
+      proof: "unit test: WILDTRAILS-T66 the ground has soft tones of its own colour"
+    - claim: "The world draws its ground with these tones."
+      proof: "grep: groundTones( in src/rendering/WorldRenderer.ts"
+    - claim: "invariant:animals-stand-out every Meadow animal is still at least 25 from the Meadow ground in CIE76 colour distance, in every season, by day and at night."
+      proof: "unit test: WILDTRAILS-T66 the Meadow animals still stand out"
+      kind: guard
+    - claim: "invariant:cave-stays-dark the Cave still has its dark ground and the same even light at every hour."
+      proof: "unit test: WILDTRAILS-T66 the Cave is still dark"
+      kind: guard
+    - claim: "invariant:lands-as-before the 16 lands still have their places, their neighbours and the order in which they open."
+      proof: "unit test: WILDTRAILS-T66 the lands still lie and open as before"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-a5b29afeb8f989cb (2027-01-02): "Today most lands are one dark, flat colour with blurry
+    patches". The note wants "brighter, warmer days with clear sunlight, golden light at dawn and dusk, and a blue night with
+    moonlight in which I can still see everything. Each land gets its own colours that I recognise at a glance."
+    What the player notices: the game opens on a sunny green meadow, and each new land is a new colour on the horizon.
+    The note holds several wishes, so it becomes several tasks: this one (light and colour), WILDTRAILS-T67 (what grows in the
+    Meadow), T68 (grass that moves), T69 (small life) and T70 (buttons and panels). Three wishes wait for the next planning,
+    because one run may file five tasks: the supply hut, the soft edge between two lands, and water that moves and shines.
+    plan/roadmap.md names them under "First".
+    Reading taken: light and colour are one set of numbers for the whole world, so this task does every land at once. The
+    scenery goes land by land, from the Meadow on.
+    Settled by lookup: why is the ground dark? -> LIGHTING in src/utils/constants.ts gives about 1.6 on open ground, and
+    three (0.188) divides by pi. The stored picture agrees: the Meadow is drawn at about 46, 74, 48 (sRGB) at dawn.
+    Settled by lookup: what are the blurry patches? -> GROUND_DETAIL.patch: 13 beige and 13 dark blue soft discs on each land
+    (src/rendering/GroundDetail.ts). They ignore the hour and the season.
+    Settled by lookup: do the animals stand out on a bright Meadow? -> yes, worked out by hand for 0x7fae45: the rabbit is
+    about 45 away in summer and about 41 in autumn. The test decides for the others.
+    Settled by lookup: does the roadmap say "do not redo" light and ground? -> yes, and the owner's note opens them again.
+    Settled by lookup: is it already filed? -> no. WILDTRAILS-T61 to T65 change only the player and the animals.
+    Settled by lookup: why depends_on T63? -> the owner wrote that the player and the animals come first, and their colours
+    must be judged in the new light. T63 itself waits for T61.
+    Settled by lookup: which existing tests change? -> hud-contrast only, for the palest ground it measures against.
+    cave.test.ts pins the Cave's colour, which stays. ground-layers uses toShore and the water margin, which stay.
+    Settled by lookup: does it touch saved journals, rules or a "Not now" item? -> no. Only colours and lights change.
+    Settled by lookup: does it cost a phone more? -> no. Each land loses two draws, and its ground has about 3200 triangles.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the lights, the colours made for them, the text that lies over them and the pictures change together.
