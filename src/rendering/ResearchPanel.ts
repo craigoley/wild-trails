@@ -11,7 +11,7 @@
 
 import { keepFocus, onPress } from '../utils/press';
 import { addOverlayDismiss } from './overlayDismiss';
-import { canStartResearch, isResearchReady, researchState } from '../game/Research';
+import { canStartResearch, isLandStudyWaiting, isResearchReady, researchState } from '../game/Research';
 import { completedResearchIds, groupResearchByArea, type ResearchAreaGroup } from './researchGroups';
 import type { Journal } from '../state/Journal';
 import {
@@ -233,6 +233,10 @@ export class ResearchPanel {
     info.innerHTML =
       `<div class="research-name">${p.name}</div>` +
       `<div class="research-blurb">${p.blurb}</div>` +
+      // A land study the player can start now: say what it opens and that earlier catches don't count.
+      (p.reward.kind === 'biome-access' && isLandStudyWaiting(journal, id)
+        ? `<div class="research-waiting">${PANEL_LABELS.studyWaiting(BIOMES[p.reward.biome].displayName)}</div>`
+        : '') +
       // UNIFIED progress element (while studying): the bar CARRIES its own label, so an empty
       // 0/N bar reads as "Catch in the … · 0/N — fills as you catch", not a disconnected inert
       // strip. The label sits ON the fill (the fill = progress/count, derived; NO timer/ETA).

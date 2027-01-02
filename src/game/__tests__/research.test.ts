@@ -7,6 +7,8 @@ import {
   isResearchReady,
   researchState,
   unlockedResearchLayers,
+  isLandStudyWaiting,
+  landStudyWaiting,
 } from '../Research';
 import { addCredits } from '../Economy';
 import { createJournal } from '../../state/Journal';
@@ -92,5 +94,46 @@ describe('Research engine — unlockedResearchLayers (the R0b reward derivation)
     evaluateResearch(j, dusk('hedgehog'));
     evaluateResearch(j, dusk('hedgehog')); // 3/3 -> auto-complete
     expect(unlockedResearchLayers(j).has('hedgehog')).toBe(true); // the layer is now derived
+  });
+});
+
+describe('WILDTRAILS-T52 a land study waits until it is started', () => {
+  const PINE = 'unlock-the-pineforest';
+
+  it('WILDTRAILS-T52 a land study waits from the moment its land opens until it is started', () => {
+    const j = createJournal();
+    j.unlockedBiomes.push('woodland'); // the Woodland opens: the Pine Forest study's catches can be made
+    expect(isLandStudyWaiting(j, PINE)).toBe(true);
+    expect(landStudyWaiting(j)).toBe(true);
+    expect(startResearch(j, PINE)).toBe(true);
+    expect(isLandStudyWaiting(j, PINE)).toBe(false);
+    expect(landStudyWaiting(j)).toBe(false);
+  });
+
+  it('WILDTRAILS-T52 a land study the player cannot use is not waiting', () => {
+    const locked = createJournal(); // the Woodland is still closed
+    expect(isLandStudyWaiting(locked, PINE)).toBe(false);
+    const opened = createJournal();
+    opened.unlockedBiomes.push('woodland', 'pineforest'); // the land it opens is open already
+    expect(isLandStudyWaiting(opened, PINE)).toBe(false);
+    expect(landStudyWaiting(opened)).toBe(false);
+    expect(isLandStudyWaiting(opened, 'no-such-study')).toBe(false);
+  });
+
+  it('WILDTRAILS-T52 a new journal has no study waiting', () => {
+    const j = createJournal();
+    expect(landStudyWaiting(j)).toBe(false);
+    for (const id of RESEARCH_ORDER) expect(isLandStudyWaiting(j, id), id).toBe(false);
+  });
+
+  it('WILDTRAILS-T52 a catch before the start still does not count', () => {
+    const j = createJournal();
+    j.unlockedBiomes.push('woodland');
+    evaluateResearch(j, ev('squirrel', 'woodland', 'day'));
+    expect(researchState(j, PINE).progress).toBe(0);
+    expect(isLandStudyWaiting(j, PINE)).toBe(true); // still waiting: the catch was not recorded
+    startResearch(j, PINE);
+    evaluateResearch(j, ev('squirrel', 'woodland', 'day'));
+    expect(researchState(j, PINE).progress).toBe(1);
   });
 });

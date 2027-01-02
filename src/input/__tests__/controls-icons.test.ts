@@ -42,4 +42,18 @@ describe('Controls — top-right toggles use the consistent SVG icon set', () =>
     expect(mute.classList.contains('muted')).toBe(false);
     expect(mute.querySelector('svg')).not.toBeNull();
   });
+
+  it('WILDTRAILS-T52 the Research button shows and says that a study is waiting', () => {
+    const c = new Controls(document.body);
+    const btn = document.querySelector('.action-research')!;
+    expect(btn.classList.contains('has-waiting')).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('Research');
+    c.setResearchWaiting(true);
+    expect(btn.classList.contains('has-waiting')).toBe(true);
+    expect(btn.getAttribute('aria-label')).toBe('Research, a study that opens a new land is ready to start');
+    expect(btn.querySelector('svg')).not.toBeNull();
+    c.setResearchWaiting(false);
+    expect(btn.classList.contains('has-waiting')).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('Research');
+  });
 });

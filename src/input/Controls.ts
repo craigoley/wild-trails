@@ -89,6 +89,8 @@ export class Controls {
   private lastBaitId = '';
   private lastBaitCount = -1;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly researchBtn: HTMLButtonElement;
+  private researchWaiting = false;
   private readonly baitHint: HTMLDivElement;
 
   constructor(target: HTMLElement = document.body) {
@@ -141,7 +143,7 @@ export class Controls {
       this.intent.missionToggle = true;
     });
     // Research toggle (also the 'R' key) — §4.1.4 R0b.
-    this.makeIconToggle(topRight, ICON_RESEARCH, 'Research', 'action-research', () => {
+    this.researchBtn = this.makeIconToggle(topRight, ICON_RESEARCH, 'Research', 'action-research', () => {
       this.intent.researchToggle = true;
     });
     // Bait selection sub-screen toggle (also the 'E' key) — type-selection moved off
@@ -185,6 +187,18 @@ export class Controls {
       `<span class="chip-icon icon-${disp.icon}"></span>` +
       `<span class="bait-current-count">×${count}</span>`;
     this.baitCurrent.classList.toggle('empty', !isBaitSelectable(bait, id));
+  }
+
+  /** Mark the Research button when a study that opens a new land is waiting for Start: a still gold dot
+   *  (`has-waiting`) and a spoken label. Guarded so the per-frame call only touches the DOM on a change. */
+  setResearchWaiting(waiting: boolean): void {
+    if (waiting === this.researchWaiting) return;
+    this.researchWaiting = waiting;
+    this.researchBtn.classList.toggle('has-waiting', waiting);
+    this.researchBtn.setAttribute(
+      'aria-label',
+      waiting ? 'Research, a study that opens a new land is ready to start' : 'Research',
+    );
   }
 
   /** A top-right toggle: an .action-btn whose face is an inline-SVG glyph (not text),
