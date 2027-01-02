@@ -1,0 +1,73 @@
+- id: WILDTRAILS-T60
+  title: "The arrow keys scroll an open panel"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the step sizes live in constants and the rule and its test in rendering (Rule 19)
+  band_meaning: span
+  priority: 0.5
+  files:
+    - src/rendering/overlayDismiss.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/overlay-close.test.ts
+  design: |
+    A panel that opens puts the focus on its Close button. In the journal, the missions, the research, the shop and the
+    bait panel that button sits in the header, outside the list that scrolls. A browser scrolls the list for an arrow key
+    only when the focus is in it. So the arrows do nothing until the player has pressed Tab into the list.
+    1. src/utils/constants.ts: `PANEL_SCROLL = { lineStep: 60, pageFrac: 0.9 }`, next to READING. lineStep is in px;
+       pageFrac is the part of the visible list that one page key moves.
+    2. src/rendering/overlayDismiss.ts: give the keydown listener that closes on Escape a second job. When the panel is
+       open and the key is ArrowDown, ArrowUp, PageDown or PageUp, take the panel's own list
+       (`panel.querySelector('[class$="-scroll"]')`) and add the step to its scrollTop: lineStep for an arrow, and
+       pageFrac times its clientHeight for a page key. Then call preventDefault, so that the browser does not scroll too.
+       A held key repeats, and each repeat scrolls again.
+    3. Leave the key to the browser when the focus is in the list already (the list contains the event's target), when
+       Ctrl, Alt or the Command key is down, when the event is already cancelled, or when the panel has no such list. The
+       detail sheet and the card at the end have none: there the Close button is inside the part that scrolls.
+    4. Say in the doc comment of addOverlayDismiss that it also scrolls the list by key. The focus does not move.
+    Tests: new cases in src/rendering/__tests__/overlay-close.test.ts. Add no new test file. jsdom has no layout, so give
+    the list a clientHeight in the test. In the pull request, say what the down arrow did in the journal in a real
+    browser before and after, right after J opened it and again with the focus in the list.
+    INVARIANT list-keys-stay-native: with the focus in the list, the game moves nothing and does not cancel the key.
+    INVARIANT closed-panel-ignores-keys: a closed panel does not scroll and does not cancel an arrow key.
+  acceptance:
+    - claim: "With the focus on the Close button, the down arrow scrolls the journal, the missions, the research, the shop and the bait panel down by one step, and the up arrow scrolls them back."
+      proof: "unit test: WILDTRAILS-T60 the arrow keys scroll every panel with a list"
+    - claim: "Page Down moves the list by most of what is visible, and Page Up moves it back."
+      proof: "unit test: WILDTRAILS-T60 the page keys scroll by a page"
+    - claim: "invariant:list-keys-stay-native an arrow key pressed on a button in the list changes no scrollTop and is not cancelled."
+      proof: "unit test: WILDTRAILS-T60 the browser scrolls when the focus is in the list"
+      kind: guard
+    - claim: "invariant:closed-panel-ignores-keys with the panel closed, an arrow key changes no scrollTop and is not cancelled."
+      proof: "unit test: WILDTRAILS-T60 a closed panel leaves the arrow keys alone"
+      kind: guard
+  rationale: |
+    Improvement: a keyboard player opens the journal with J, presses the down arrow to read on, and the page stays put.
+    Roadmap goal 2 (decided), "It plays on a phone as well as on a keyboard": "Every control works by touch, by key and
+    with a screen reader". (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: they press J and read down the land's animals with the down arrow, then press Escape. The
+    missions, the research, the shop and the bait panel answer the same keys. Today they first have to press Tab until a
+    button in the list has the focus. A finger scrolls each of these panels at once.
+    Settled by lookup: where is the focus in an open panel? -> on its Close button (ModalFocus.sync in
+    src/rendering/modalClass.ts, from WILDTRAILS-T11). The five panels pass their header as the place for that button,
+    and the list (.journal-scroll and its four siblings) is the header's neighbor, not its parent.
+    Settled by lookup: does the game scroll a panel by key? -> no. A search of src/ for scrollTop and scrollBy finds
+    nothing.
+    Settled by lookup: is it already filed or decided? -> no. WILDTRAILS-T2, T3, T11 and T12 cover pressing and the focus.
+    The tasks that name scrolling (T21 to T24) shorten what a panel shows.
+    Settled by lookup: is it the earliest decided goal with work left? -> goal 1's last task, WILDTRAILS-T57, is an open
+    pull request. Goal 2 comes next, with WILDTRAILS-T58 filed, WILDTRAILS-T59 filed beside this one, and this fault.
+    Settled by lookup: which existing tests change? -> none fails. The tests that send keys to an open panel send Escape,
+    Enter, Space or a letter. The listed test file gains cases.
+    Not settled: that a browser leaves the list alone while the focus is in the header was read from the page's structure.
+    It was not tried in this run, and no outside source could be opened. Where a browser does scroll the list by itself,
+    the cancelled key keeps it from scrolling twice.
+    Settled by lookup: does it touch a "Not now" item? -> no. Nothing is saved, and no text changes.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (an arrow key scrolls the open panel) needs the rule and its step sizes, which this
+    repository keeps in src/utils/constants.ts. So risk high, band span.
+    Overlap: none. WILDTRAILS-T59 stops the same arrow keys from walking the player behind the panel, in other files. Each
+    works without the other.
