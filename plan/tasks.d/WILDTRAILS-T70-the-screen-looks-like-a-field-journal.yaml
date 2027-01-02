@@ -1,0 +1,111 @@
+- id: WILDTRAILS-T70
+  title: "Buttons and panels look like one field journal and leave the view free"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the look lives in style.css, the top left lines in rendering, two colours in constants, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T66]
+  priority: 0.9
+  files:
+    - src/style.css
+    - src/rendering/HUD.ts
+    - src/rendering/TimeIndicator.ts
+    - src/rendering/StartScreen.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/hud-contrast.test.ts
+    - e2e/visual.spec.ts-snapshots/alpine-summit-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/cave-dark-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/coast-shore-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-mudflat-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hazel-copse-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/pine-forest-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/riverbank-river-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/tidal-saltmarsh-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    Today every panel is nearly black with a border in its own colour (gold, blue, green), the texts are white at ten
+    strengths, and the play screen has black circles and five loose black boxes at the top left. Nothing says "journal".
+    1. src/style.css, :root: one small set of names for the whole screen, such as --paper, --paper-edge, --ink, --ink-soft,
+       --accent, --good, --title-font (the serif of the start screen) and one corner radius. Every panel and button takes its
+       colours from there. Write plain values in :root, because the tests read them.
+    2. Panels (journal, missions, research, bait, shop, the sheet of an animal, the card for a new animal, the start card):
+       pages of warm paper with dark ink, a serif title, thin drawn lines, pressed-leaf or stitched corners made with CSS, and
+       pictures of animals like pasted-in cards. Each panel may keep a small ribbon in its own colour. Animals, found and
+       missing, locked lands, chosen bait and finished work must be as easy to tell apart as today. The backing of the
+       portraits (THUMBNAIL.background) goes with the paper.
+    3. Buttons: small paper or leather tags with an ink drawing and a thin edge. CATCH stays the largest and the clearest, and
+       plainly changes when an animal is in reach. Every button keeps its size and its place for the thumb.
+    4. The play screen: the hour, the land, the catches of this visit and the credits become one small paper tag at the top
+       left, and the path of the sun becomes part of it. The chip moves up under it, and the "no bait" line, the banner and the
+       card for a new animal on a phone follow it. The middle of the screen, where the player stands, stays empty.
+    5. Start screen: a bright morning over the meadow instead of a dark one, with the same paper card.
+    Keep the class names, the words, the order in each panel and the way panels scroll. Do not add an image or a font file.
+    Tests: add a new describe block to the existing src/rendering/__tests__/hud-contrast.test.ts, which already reads
+    style.css and measures contrast. Add no new test file. The cases that build a panel need jsdom at the head of the file.
+    hud-contrast measures the HUD boxes by their left edge, and the banner against the row of the chip. Change those cases
+    only where a box moved, and keep what they say: 4.5 for text on the palest ground, and a hint that clears the chip.
+    research-panel, target-chip, catch-target and less-motion also read style.css and must stay green unchanged.
+    Renew the 17 stored pictures, which show the buttons, as e2e/README.md says. Run npm run play. In the pull request show
+    before and after of the play screen and of every panel at 390x844, and of the play screen at 844x390 and 1280x720, over
+    the summer Meadow, over snow and at night. Say that it was not tried on a real phone.
+    INVARIANT thumb-sized: every button on the play screen still has its size and its place at the lower or upper right.
+    INVARIANT words-and-order: the panels still show the same words in the same order, and a screen reader still reads them.
+    INVARIANT readable-on-snow: the text on the play screen still reaches 4.5 on the palest winter ground.
+  acceptance:
+    - claim: "The eight panels and cards take their paper, ink, edge and title letters from one set of names in :root."
+      proof: "unit test: WILDTRAILS-T70 every panel is a page of the same journal"
+    - claim: "Every button on the play screen and in the panels takes its colours from the same set."
+      proof: "unit test: WILDTRAILS-T70 every button belongs to the same set"
+    - claim: "Every text in the panels reaches a contrast of 4.5 on its paper, and a locked or disabled one reaches 3."
+      proof: "unit test: WILDTRAILS-T70 every text in a panel is easy to read"
+    - claim: "On a 390x844 phone the chip starts at most 110 px from the top. Today it starts at 168 px."
+      proof: "unit test: WILDTRAILS-T70 the lines at the top left take less of the view"
+    - claim: "The hour, the land, the catches and the credits share one backing and not four."
+      proof: "unit test: WILDTRAILS-T70 the top left is one tag"
+    - claim: "invariant:thumb-sized CATCH, BAIT, HIDE and the five buttons at the top right still have their sizes and places."
+      proof: "unit test: WILDTRAILS-T70 the buttons are still where the thumb finds them"
+      kind: guard
+    - claim: "invariant:words-and-order the journal, the missions, the research, the bait and the shop still show the same words in the same order."
+      proof: "unit test: WILDTRAILS-T70 the panels still say the same"
+      kind: guard
+    - claim: "invariant:readable-on-snow the text on the play screen still reaches 4.5 on the palest winter ground."
+      proof: "unit test: WILDTRAILS-T70 the play screen can still be read on snow"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-a5b29afeb8f989cb (2027-01-02): "the buttons and the panels look like one set that belongs
+    to a naturalist's field journal, easy to read, with nothing in the way of the view."
+    What the player notices: they open the journal and it is a journal, with a mouse pasted on a page of warm paper. On the
+    play screen a small tag in the corner leaves the Meadow free.
+    Reading taken: this changes how the screen looks and not what it says or how it works. All panels change at once, because
+    half a set would look worse than today.
+    Settled by lookup: how do the panels look today? -> five panels in src/style.css share rgba(16, 26, 18, 0.98) and differ
+    in the colour of the border and the title. Only the start screen has a serif title.
+    Settled by lookup: what is in the way of the view? -> five boxes at the top left, down to about 212 px on a phone: the hour
+    with its arc, the land, the catches, the credits and the chip.
+    Settled by lookup: was the dark look decided? -> docs/hud-redesign-recon.md chose one set of icons, and WILDTRAILS-T8 a
+    dark backing so that text can be read on snow. The icons stay. Ink on paper brings its own contrast, and the same test
+    holds it at 4.5.
+    Settled by lookup: is it already filed? -> no. WILDTRAILS-T20 to T24 chose what each panel shows first, and all of that
+    stays.
+    Settled by lookup: why depends_on T66? -> the paper must be chosen beside the bright ground, and both tasks measure text
+    against the palest one in hud-contrast.test.ts.
+    Settled by lookup: which existing tests change? -> hud-contrast only. hud-status pins the words "Caught this visit", and
+    time-indicator the dot on its path. Both stay. The browser tests look for class names, which stay too.
+    Settled by lookup: where do the tests go? -> into hud-contrast.test.ts, which has the helpers that read style.css, as
+    WILDTRAILS-T16 did. This task adds no new module to src/.
+    Settled by lookup: does a stored picture change? -> yes, all 17. They show the buttons over the canvas.
+    Settled by lookup: does it touch saved journals, prices or a "Not now" item? -> no.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one look for the whole screen, the few elements that carry it, and the pictures that show it.

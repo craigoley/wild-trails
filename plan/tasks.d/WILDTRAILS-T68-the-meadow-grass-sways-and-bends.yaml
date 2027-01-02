@@ -1,0 +1,99 @@
+- id: WILDTRAILS-T68
+  title: "The Meadow grass sways in the wind and bends as the player walks through it"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the amounts live in constants, the rule and the grass in rendering, main hands over the moment, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T67]
+  priority: 0.92
+  files:
+    - src/rendering/grassLean.ts
+    - src/rendering/MeadowGrass.ts
+    - src/rendering/WorldRenderer.ts
+    - src/rendering/GroundDetail.ts
+    - src/main.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/meadow-grass.test.ts
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    Today a spot of tall grass is ten separate cones, which look like thorns, and no grass in the game moves.
+    1. src/rendering/grassLean.ts (new, no three, no DOM): grassLean(x, z, timeSec, playerX, playerZ, out) writes how far a
+       tussock leans and to which side. Two things add up:
+       - Wind: a slow sway that travels over the land in waves, so that neighbours follow one another and do not nod as one.
+       - The player: within about 1.2 units a tussock leans away, most of all under the feet, and beyond 2 units not at all.
+         The amount changes smoothly with the distance, so the grass rises again behind the player with no jump.
+    2. src/rendering/MeadowGrass.ts (new): the tall grass and the tufts of the Meadow as InstancedMeshes of tussocks.
+       - A tussock is several flat, curved blades of different height, darker at the foot and lighter at the tip, some with a
+         seed head, joined into one shape.
+       - Each of the three spots of tall grass is full of them right up to its edge, and no tall grass stands outside. So the
+         player sees exactly where they can hide.
+       - moveGrass(timeSec, x, z) lays all copies again, as moveWater does for the glints. No frame allocates. At most 700
+         copies move. Further tufts stand still.
+       - It takes the season and the light as the tufts do today. In winter fewer show.
+    3. src/rendering/WorldRenderer.ts: in the Meadow this replaces the ten cones, and GroundDetail leaves the tufts of the
+       Meadow to it. The other lands keep today's grass until their turn comes.
+    4. src/main.ts, frame loop, beside moveWater: worldRenderer.moveGrass(game.timeSec, x, y) with the drawn place of the
+       player, between the last two steps as the camera takes it. game.timeSec stands still under ?freeze=1, so a stored
+       picture is always the same.
+    5. src/utils/constants.ts: a MEADOW_GRASS block with every amount.
+    Tests: the new file src/rendering/__tests__/meadow-grass.test.ts, on the pure rule and on the copies in a three Scene.
+    season-flora builds the Meadow and compares its colours by season. It must stay green unchanged.
+    Renew the seven stored pictures that show the Meadow, as e2e/README.md says. In the pull request show before and after: a
+    spot of tall grass alone, with the player in it, and two pictures one second apart. Say that it was not tried on a real
+    phone.
+    INVARIANT hiding-as-before: the three spots keep their places and their size, and hide the player as before.
+    INVARIANT frozen-grass: a frozen game still draws the same grass in every frame.
+    INVARIANT state-only-read: moving the grass still changes nothing in the game state.
+  acceptance:
+    - claim: "With nobody near, a tussock leans to and fro, and two tussocks 5 units apart are not at the same point of the sway."
+      proof: "unit test: WILDTRAILS-T68 the grass sways in waves"
+    - claim: "Within 1 unit of the player a tussock leans away from them by at least 0.4 radians, and 2 units away it feels only the wind."
+      proof: "unit test: WILDTRAILS-T68 the grass bends away from the player"
+    - claim: "Each of the three spots holds at least 30 tussocks of tall grass, some within a tenth of its edge, and none stands outside."
+      proof: "unit test: WILDTRAILS-T68 the tall grass fills the place that hides the player"
+    - claim: "All the grass that moves takes at most 4 draws and at most 700 copies, and moving it makes no new objects."
+      proof: "unit test: WILDTRAILS-T68 the moving grass stays cheap"
+    - claim: "The frame loop moves the grass."
+      proof: "grep: moveGrass(game.timeSec in src/main.ts"
+    - claim: "invariant:hiding-as-before the three spots still have their places and their size, and still hide the player."
+      proof: "unit test: WILDTRAILS-T68 the tall grass still hides the player as before"
+      kind: guard
+    - claim: "invariant:frozen-grass at one and the same moment the grass is still drawn the same every time."
+      proof: "unit test: WILDTRAILS-T68 frozen grass still stands still"
+      kind: guard
+    - claim: "invariant:state-only-read moving the grass for ten seconds still changes no position and no random number of the game."
+      proof: "unit test: WILDTRAILS-T68 moving the grass still changes nothing in the game"
+      kind: guard
+    - claim: "In winter the Meadow still shows fewer tussocks than in summer."
+      proof: "unit test: WILDTRAILS-T68 winter still thins the grass"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-a5b29afeb8f989cb (2027-01-02): "tall grass that sways and bends as I walk through it".
+    What the player notices: wind runs over the Meadow in waves, and the tall grass parts around them as they creep in to
+    hide. It also shows at last where the hiding place begins and ends.
+    Settled by lookup: how is the tall grass drawn today? -> addGrassCluster in src/rendering/WorldRenderer.ts: ten cones of
+    1.2 units height in a circle of about 2 units (HIDING_RENDER). Nothing moves them.
+    Settled by lookup: can the other lands share it at once? -> the Coast, the Heath, the Saltmarsh, the Estuary, the Hedgerow
+    and the Savanna use the same cones. The note says "Start with the Meadow" and "go on land by land", so they follow later.
+    Settled by lookup: is the rule on the processor fast enough for a phone? -> at most 700 copies of 16 numbers a frame. That
+    is small beside the game itself, and the rule can then be tested without a canvas. The build may use a shader instead if
+    the same tests hold.
+    Settled by lookup: would grass hide an animal? -> no. The animals and the player are drawn over everything that stands.
+    Settled by lookup: was it planned before? -> docs/tl2-ambient-life-recon.md planned swaying grass as a design only, and it
+    was never built: WorldRenderer has no code that moves a blade.
+    Settled by lookup: is it already filed? -> no. WILDTRAILS-T67 leaves the grass to this task, and depends_on names it,
+    because both change what WorldRenderer builds in the Meadow.
+    Settled by lookup: which existing tests change? -> none. No test names HIDING_RENDER or addGrassCluster.
+    Settled by lookup: does it touch the sneaking rule, saved journals or a "Not now" item? -> no. src/game/ does not change.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the rule, the grass, the frame loop that moves it and the pictures land together.

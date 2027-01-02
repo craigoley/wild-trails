@@ -1,0 +1,113 @@
+- id: WILDTRAILS-T69
+  title: "Butterflies, falling leaves, fireflies and far birds bring the Meadow to life"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the amounts live in constants, the rule and the shapes in rendering, main calls them, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T67]
+  priority: 0.91
+  files:
+    - src/rendering/smallLife.ts
+    - src/rendering/SmallLifeRenderer.ts
+    - src/rendering/AmbientRenderer.ts
+    - src/main.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/small-life.test.ts
+    - src/rendering/__tests__/season-ambient.test.ts
+    - e2e/visual.spec.ts-snapshots/alpine-summit-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/coast-shore-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-mudflat-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hazel-copse-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/pine-forest-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/riverbank-river-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/tidal-saltmarsh-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    The game has leaves, pollen and snow in the air already, and nobody can see them: AmbientRenderer draws Points with a size
+    of 0.12 to 0.34, meant as world units. Under this camera three reads the size as pixels, so each is a single dot.
+    1. src/rendering/AmbientRenderer.ts: draw the same pool as small flat shapes that face the camera (one InstancedMesh), in
+       world units: a leaf that turns as it falls, a round flake, a fine mote. Keep the positions, their one buffer and the
+       rule that a frozen game does not move them. In ambientConfigFor the Meadow now has leaves in autumn, as WILDTRAILS-T67
+       gave it trees. Choose sizes and counts again, as they can be seen now: a few leaves, a light snowfall, no storm.
+    2. src/rendering/smallLife.ts (new, no three, no DOM): smallLifeFor(biome, season, phase) says how many of each are out,
+       and the pure paths they follow in time:
+       - Butterflies by day from spring to autumn: a fluttering, uneven flight from flower to flower in the flower beds of
+         sceneryPlan.ts, with a rest on a flower. Three or four colours, such as brimstone yellow, blue and orange.
+       - Fireflies at night in spring and summer: small warm lights low over the grass and under the trees, each slowly
+         glowing up and fading at its own time.
+       - Far birds by day: three to five dark birds in a loose line, high up and small, that cross the upper part of the view
+         with slow wing beats about twice a minute.
+       The land is the Meadow for now. Other lands give 0 until their turn comes.
+    3. src/rendering/SmallLifeRenderer.ts (new): one fixed pool for each kind, one InstancedMesh each, no new objects in a
+       frame. Numbers of its own from the boot seed, never game.rng, which decides catches. Let each kind fade in and out as
+       the hour changes. Glows use the blending of groundLayers.ts, so that they stay under the player and the animals.
+    4. None of this may look like an animal to catch: no shadow on the ground, no ring, no "!", and much smaller than a mouse.
+    5. src/main.ts: call smallLife.update(game, alpha, dt, l2Frozen) beside the seasonal layer. A SMALL_LIFE block in
+       src/utils/constants.ts holds the amounts.
+    Tests: the new file src/rendering/__tests__/small-life.test.ts. In season-ambient.test.ts change only the case that says
+    the Meadow has no leaves, and how the test finds the cloud. Keep what it says about the buffer, the freeze and the seed.
+    Renew the stored pictures in the list above, as e2e/README.md says: leaves, motes and snow are in all of them. In the pull
+    request show before and after at 390x844 with ?season=: a summer day with butterflies, a summer night with fireflies,
+    autumn leaves, snow, and the birds. Say that it was not tried on a real phone.
+    INVARIANT not-an-animal: small life is never in the list of animals, and it changes no catch and no random number.
+    INVARIANT frozen-air: under ?freeze=1 nothing in the air moves.
+    INVARIANT under-the-cast: what flies in the air is still drawn under the player and the animals.
+    INVARIANT still-cave: the Cave still has no weather and no small life.
+  acceptance:
+    - claim: "On a day from spring to autumn at least 6 butterflies fly in the Meadow, each within 3 units of a flower bed, and none at night or in winter."
+      proof: "unit test: WILDTRAILS-T69 butterflies visit the flowers by day"
+    - claim: "On a spring or summer night at least 12 fireflies glow in the Meadow, each at its own time, and none by day."
+      proof: "unit test: WILDTRAILS-T69 fireflies glow on warm nights"
+    - claim: "In autumn leaves fall in the Meadow, and a leaf is at least 0.12 world units wide on the screen."
+      proof: "unit test: WILDTRAILS-T69 leaves fall in the Meadow and can be seen"
+    - claim: "By day three to five far birds cross the view at least once in 45 seconds."
+      proof: "unit test: WILDTRAILS-T69 far birds cross the sky"
+    - claim: "All of it takes at most 5 draws, and no frame makes new objects."
+      proof: "unit test: WILDTRAILS-T69 small life stays cheap to draw"
+    - claim: "The frame loop moves the small life."
+      proof: "grep: smallLife.update( in src/main.ts"
+    - claim: "invariant:not-an-animal after a minute of small life the animals, the catches and the random numbers of the game are still the same as without it."
+      proof: "unit test: WILDTRAILS-T69 small life still changes nothing in the game"
+      kind: guard
+    - claim: "invariant:frozen-air under ?freeze=1 nothing in the air moves, as before."
+      proof: "unit test: WILDTRAILS-T69 the air still stands still when frozen"
+      kind: guard
+    - claim: "invariant:under-the-cast what flies in the air is still drawn under the player and the animals."
+      proof: "unit test: WILDTRAILS-T69 the air is still drawn under the cast"
+      kind: guard
+    - claim: "invariant:still-cave the Cave still has nothing in the air in any season."
+      proof: "unit test: WILDTRAILS-T69 the Cave still has still air"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-a5b29afeb8f989cb (2027-01-02): "Life: butterflies, falling leaves, fireflies at night, a
+    few birds far off."
+    What the player notices: a yellow butterfly leaves a poppy as they pass, and at night the edge of the wood glimmers.
+    Reading taken: the facts of this game are true (plan/roadmap.md, goal 3), so butterflies and fireflies keep to their
+    seasons. The game follows the real date, so until spring the owner sees birds and snow, and the others with ?season=summer.
+    Reading taken: "Start with the Meadow", so the new creatures live there first. The leaves, motes and snow that exist
+    already become visible in every land, because they share one piece of code.
+    Settled by lookup: why does nobody see the leaves today? -> PointsMaterial takes its size in pixels when the camera has no
+    perspective, and CAMERA is orthographic (src/rendering/SceneManager.ts). SEASONAL_AMBIENT has sizes from 0.12 to 0.34. In
+    the stored pictures the motes are dots of one pixel.
+    Settled by lookup: is it already filed or decided? -> docs/tl2-ambient-life-recon.md planned swaying grass and
+    drifting motes, and no butterfly, firefly or bird. No task in plan/tasks.d/ does it.
+    Settled by lookup: why depends_on T67? -> the butterflies fly between its flower beds, and the leaves fall from its trees.
+    Settled by lookup: which existing tests change? -> season-ambient only. It finds the cloud as Points and says that no leaf
+    falls in the Meadow.
+    Settled by lookup: does a stored picture change? -> yes, where pollen, motes, leaves or snow hang in the air. They are
+    taken at dawn, before any butterfly, firefly or far bird is out. The Cave has nothing in the air and keeps its picture.
+    Settled by lookup: does it touch saved journals, catching or a "Not now" item? -> no. src/game/ does not change.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the rule, its amounts, the shapes, the frame loop and the pictures land together.

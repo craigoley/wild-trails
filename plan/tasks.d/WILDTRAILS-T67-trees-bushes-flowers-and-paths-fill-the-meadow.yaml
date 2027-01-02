@@ -1,0 +1,110 @@
+- id: WILDTRAILS-T67
+  title: "Trees, bushes, flowers, logs, rocks and paths make the Meadow a place to explore"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the sizes and colours live in constants, the plan, the shapes and the tests in rendering, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T66]
+  priority: 0.93
+  files:
+    - src/rendering/sceneryPlan.ts
+    - src/rendering/MeadowScenery.ts
+    - src/rendering/WorldRenderer.ts
+    - src/rendering/GroundDetail.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/meadow-scenery.test.ts
+    - src/rendering/__tests__/season-flora.test.ts
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    Today the Meadow has three spots with ten thin blades each, small tufts, 36 pebbles and a hut, and flowers in spring only.
+    1. src/rendering/sceneryPlan.ts (new, pure): says where everything stands in the Meadow, always the same (a hash, as in
+       GroundDetail.ts, no random numbers). Think in groups with open places between them:
+       - Small woods: a few trees of different kinds and sizes, with bushes at their foot.
+       - Flower beds: drifts of one or two kinds of flower, many together, thinning out to the edge.
+       - A fallen log with a few rocks beside it, and single big rocks with small ones around them.
+       - Trodden paths that wind from the start to the hut and to the gates of the Woodland, the Wetland and the Hedgerow.
+       Keep the start, the hut, the three spots of tall grass and the gates free. Frame the first view: a player who starts
+       on an upright phone must see a path, flowers, and a bush or a tree.
+    2. src/rendering/MeadowScenery.ts (new): draws the plan. Join the parts of each kind into one painted shape with
+       mergeGeometries and vertex colours, and draw each kind as one InstancedMesh. Use at least three trees (a broad oak, a
+       slim birch, a small blossom tree), two bushes, three flowers, a log with a cut end and moss, and rocks of several
+       sizes. Crowns are made of several lumps, not of one ball. Turn and size every copy differently.
+       Paths are flat, soft-edged ribbons of pale earth (softLayer in groundLayers.ts) that follow the hour.
+       Each standing thing gets its soft shadow.
+    3. Seasons: spring has blossom and fresh leaves. Summer has full green crowns and all the flowers. Autumn has golden
+       crowns, seed heads and red berries. Winter has bare or snowy crowns, snow on the log and the rocks, and berries.
+       Today only spring has flowers. Winter must look good too: it is the season of the owner's note.
+    4. src/rendering/WorldRenderer.ts: build it once, hand it the season in setSeason and the light in setDaylight.
+       In GroundDetail the Meadow leaves its flowers to the new file. So do the small flower dots that addGrassCluster puts
+       into the tall grass of the Meadow: WILDTRAILS-T68 replaces that grass.
+    5. src/utils/constants.ts: a MEADOW_SCENERY block with every size, count and colour. Later lands follow this pattern.
+    Nothing of this is solid and nothing of it hides the player: only the tall grass does, as today. People walk through the
+    trees of the other lands today as well. So keep trees and bushes off the paths and out of the open places.
+    Tests: the new file src/rendering/__tests__/meadow-scenery.test.ts, on the plan and on the meshes in a three Scene, which
+    needs no canvas. For the first view use the directions of the 45-degree camera and half a width of 3.7 units.
+    season-flora.test.ts says that flowers show in spring only, to keep the stored pictures still, and it finds them as
+    spheres. Change that one case to spring and summer, let it find the flowers by the name of their mesh, and keep the rest.
+    Renew the seven stored pictures that show the Meadow, as e2e/README.md says. In the pull request show before and after at
+    390x844 and at 1280x720 in all four seasons, by day and at night, at the start, in a small wood and on a path. Look at
+    the pictures and go on until the Meadow is a place you want to walk into. Say that it was not tried on a real phone.
+    INVARIANT hiding-as-before: only the three spots of tall grass in the Meadow hide the player, and nothing stops a walk.
+    INVARIANT cast-over-scenery: the player and the animals are still drawn over everything that stands in the Meadow.
+    INVARIANT same-every-time: the Meadow still looks the same on every visit in the same season.
+  acceptance:
+    - claim: "The Meadow has at least three kinds of tree, two of bush and three of flower, and logs, rocks and paths, and the trees differ in height by half or more."
+      proof: "unit test: WILDTRAILS-T67 the Meadow has trees, bushes, flowers, logs, rocks and paths"
+    - claim: "At least three quarters of the trees and bushes have another one within 4 units, and at least 40% of the land has none within 3 units."
+      proof: "unit test: WILDTRAILS-T67 the scenery stands in groups with open places between them"
+    - claim: "A player who starts on a 390x844 phone sees a path, flowers, and a bush or a tree."
+      proof: "unit test: WILDTRAILS-T67 the first view of the Meadow is not empty"
+    - claim: "No tree, bush, log or rock stands on a path, at the start, in the hut, in the tall grass or in a gate."
+      proof: "unit test: WILDTRAILS-T67 the scenery leaves the ways free"
+    - claim: "Flowers stand in spring and in summer, and each of the four seasons gives the trees another look."
+      proof: "unit test: WILDTRAILS-T67 the Meadow changes with the season"
+    - claim: "All the scenery of the Meadow takes at most 16 draws and at most 40000 triangles."
+      proof: "unit test: WILDTRAILS-T67 the scenery stays cheap to draw"
+    - claim: "The world builds the scenery of the Meadow."
+      proof: "grep: new MeadowScenery( in src/rendering/WorldRenderer.ts"
+    - claim: "invariant:hiding-as-before only the three spots of tall grass in the Meadow still hide the player, and a walk across it is still never stopped."
+      proof: "unit test: WILDTRAILS-T67 the Meadow still hides and lets through as before"
+      kind: guard
+    - claim: "invariant:cast-over-scenery the player and the animals are still drawn over everything that stands in the Meadow."
+      proof: "unit test: WILDTRAILS-T67 the cast is still drawn over the scenery"
+      kind: guard
+    - claim: "invariant:same-every-time two worlds built one after the other still look the same."
+      proof: "unit test: WILDTRAILS-T67 the Meadow still looks the same every time"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-a5b29afeb8f989cb (2027-01-02): "half of the screen is empty. A new player should want to
+    walk into it." The note wants "groups of flowers, tall grass that sways", "bushes, fallen logs, rocks, paths and trees of
+    different shapes and sizes, in groups with open places between them", and says "Start with the Meadow".
+    What the player notices: a path leads from where they stand, past poppies and a fallen log, to a small wood.
+    Reading taken: this task does what stands still in the Meadow. The tall grass and its movement are WILDTRAILS-T68. The hut
+    is a wish of its own and waits for the next planning. Later lands follow one by one, and plan/roadmap.md says so.
+    Reading taken: "game rules do not change", so a bush looks like cover but does not hide the player. The tall grass stays
+    the one thing in the Meadow that hides, and the "Hidden" badge tells the player.
+    Settled by lookup: what stands in the Meadow today? -> HIDING_SPOTS (3), GROUND_DETAIL.land.meadow (420 tufts, 36 pebbles,
+    26 flower groups in spring) and one hut in SUPPLY_POSTS. Trees grow only in the Pine Forest, the Copse, the Desert and the
+    Savanna, and the Hedgerow has bushes.
+    Settled by lookup: do trees stop or hide the player in those lands? -> no. WorldRenderer calls them "ATMOSPHERE ONLY".
+    Settled by lookup: how wide is the first view? -> 3.7 units to each side at 390x844 (camera-follow.test.ts).
+    Settled by lookup: is it already filed or decided? -> docs/alpine-biome-recon.md and others plan the look of single lands.
+    No task and no document adds scenery to the Meadow.
+    Settled by lookup: why depends_on T66? -> the colours of leaves and flowers must be chosen in the new light.
+    Settled by lookup: which existing tests change? -> season-flora only, for flowers in summer. ground-layers checks that
+    every see-through layer lies under the cast, and the paths keep to that.
+    Settled by lookup: which stored pictures show the Meadow? -> the five of the Meadow, the pond of the Wetland and the
+    Hedgerow, where a corner of it can be seen.
+    Settled by lookup: does it touch saved journals or a "Not now" item? -> no. src/game/ does not change.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the plan, the shapes, their sizes and the pictures land together.
