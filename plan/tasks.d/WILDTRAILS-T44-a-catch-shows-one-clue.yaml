@@ -1,0 +1,92 @@
+- id: WILDTRAILS-T44
+  title: "A catch shows one clue, and no older clue comes up after it"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the message rule, the banner's queue and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/rendering/missionBanners.ts
+    - src/rendering/Banner.ts
+    - src/rendering/__tests__/mission-banners.test.ts
+    - src/rendering/__tests__/find-card.test.ts
+  design: |
+    A catch of the right animal under the wrong condition gives a clue for each open research challenge about that animal
+    (evaluateCatch in src/game/Missions.ts fills `hints`). Three challenges are about the field mouse:
+    research-mouse-night, research-mouse-dusk and research-mouse-night-seeds. So one field mouse caught by day puts three
+    clues in the banner's queue, and each stays up for its reading time (readingSec: 7.25s + 5.5s + 5.75s = 18.5s). The
+    next catch adds three more. Banner.dismissHint shortens only the clue on screen when a new try starts, and the next
+    clue in the queue then takes its place. So clues from old catches keep coming, long after the hour they were about.
+    1. src/rendering/missionBanners.ts: missionBannerMessages puts out at most one 'hint' message per event: the first of
+       result.hints, which is the first open challenge in MISSION_ORDER. The mission and unlock messages before it do not
+       change. Update the comment there, which says "one per event" but means one per different text.
+    2. src/rendering/Banner.ts: when a 'hint' is enqueued, first take every 'hint' that still waits in the queue out of it,
+       then add the new one at the end. So at most one clue waits, and it belongs to the latest catch. The banner on
+       screen is not touched, and waiting 'mission', 'unlock' and 'research' banners are never dropped.
+    3. Change nothing else: evaluateCatch still returns every hint (src/game/__tests__/research-challenge.test.ts and
+       multi-condition-challenges.test.ts read them), and the clue texts, the reading time, dismissHint, `waits` and
+       `holds` stay as they are. Nothing that counts a catch, opens a land or is saved changes.
+    4. Tests: the message rule in a new describe block in src/rendering/__tests__/mission-banners.test.ts (get the hints
+       from evaluateCatch on a new journal with a field mouse caught in the Meadow by day), and the queue in the existing
+       describe block 'A banner that has to wait' in src/rendering/__tests__/find-card.test.ts. Add no new test file. The
+       banner is HTML, so none of the 17 stored canvas pictures moves.
+    INVARIANT good-news-kept: every waiting mission, unlock and research banner still shows, in the order it was queued, when clues are queued around it.
+    INVARIANT single-clue-kept: a catch that misses one open challenge still shows that challenge's clue.
+  acceptance:
+    - claim: "One field mouse caught in the Meadow by day on a new journal gives one clue message, the first open challenge's, although three challenges were missed."
+      proof: "unit test: WILDTRAILS-T44 a catch that misses three challenges shows one clue"
+    - claim: "A clue from a newer catch takes the place of a clue that still waits in the queue, so the older one never shows."
+      proof: "unit test: WILDTRAILS-T44 a newer clue takes the place of a waiting one"
+    - claim: "invariant:good-news-kept waiting mission, unlock and research banners all still show, in order, when clues are queued around them."
+      proof: "unit test: WILDTRAILS-T44 good news is never dropped for a clue"
+      kind: guard
+    - claim: "invariant:single-clue-kept a catch that misses one open challenge still shows that challenge's clue."
+      proof: "unit test: WILDTRAILS-T44 a catch that misses one challenge still shows its clue"
+      kind: guard
+  rationale: |
+    note-ccafe81a05da9e89. Roadmap goal 3 (decided): the player becomes a naturalist by learning how animals live
+    (plan/roadmap.md). The clue is how the game teaches it, so a clue has to fit the moment it is shown in.
+    Seen: in play-18226349503/computer-keyboard-runs-up-5-after-a-minute.jpg the clock reads DUSK, the chip reads "Any
+    animal 0/2", three field mice with a "!" stand around the player, and the banner in mid-screen reads "Not the one —
+    seek a meadow forager at DUSK, as the light fades." Above it stands the notice of a failed try, "It was running. Sneak
+    up more slowly." In computer-keyboard-runs-up-7-the-missions.jpg Dusk Watch (catch 2 at dusk) is at 0 / 2. In
+    computer-keyboard-runs-up-6-the-field-journal.jpg Field Mouse is "Caught ×5" and no other animal is recorded. In
+    report.json the computer session tries a catch every 3 to 4 seconds from second 12 to second 69.
+    Concluded: Dusk Watch at 0 / 2 means that nothing was caught at dusk yet, so the clue on screen came from a mouse
+    caught earlier, at dawn or by day. A new player sees it at dusk, among field mice, right after a failed try, and reads
+    that the mouse in front of them is "not the one", when a field mouse at dusk is exactly what the clue asks for. Five
+    mice queue up to fifteen clues, more than 90 seconds of reading, and dusk lasts 18 seconds (TIME, 0.15 of a 120-second
+    day).
+    Cause read at df72765ee: missionBannerMessages (src/rendering/missionBanners.ts) puts out every different hint of one
+    catch, Banner.enqueue (src/rendering/Banner.ts) only adds to the queue, and Banner.dismissHint cuts only the one on
+    screen.
+    Earlier looks, each checked at the same moment in this play:
+    - WILDTRAILS-T43: both found animals in phone-touch-sneaks-up-6-the-field-journal.jpg read "Active day and night". Gone.
+    - WILDTRAILS-T40: the chip in computer-keyboard-runs-up-5-after-a-minute.jpg and phone-touch-sneaks-up-5-after-a-minute.jpg
+      reads "Any animal". Gone.
+    - WILDTRAILS-T31: in phone-touch-sneaks-up-3-about-to-catch-a-fieldmouse.jpg the mouse and its full ring are whole on
+      screen at x about 35-127. Gone.
+    - WILDTRAILS-T32: the clue of phone-touch-sneaks-up-5-after-a-minute.jpg is still up behind the panel in
+      phone-touch-sneaks-up-9-the-bait.jpg, after three other panels were opened. Gone. This task keeps that behavior.
+    - WILDTRAILS-T15: in phone-touch-sneaks-up-8-the-research.jpg both cards and Start buttons are inside the border. Gone.
+    - WILDTRAILS-T16: in computer-keyboard-runs-up-5-after-a-minute.jpg the banner starts at x about 177, clear of "Caught
+      this visit: 5", which ends at about 153. Gone.
+    Settled by lookup: is this already filed or decided? -> no; WILDTRAILS-T16 moved the banner and WILDTRAILS-T32 holds its
+    clock under a panel, and no shard limits how many clues wait (plan/tasks.d/). docs/challenge-hint-recon.md saw that one
+    catch can give one hint per challenge, and chose to show hints only for the same animal. It did not rule out a limit:
+    it left "still chatty" to a later play, and this play shows it.
+    Settled by lookup: does a player lose a fact? -> no; the missions panel still lists each challenge with its hour and its
+    bait (MISSIONS descriptions in src/utils/constants.ts), and once the first challenge is done the next one's clue shows.
+    Settled by lookup: is this something only a program would trip over? -> no; the clues come from catches, and a person who
+    catches one mouse by day gets three clues in a row.
+    Settled by lookup: which existing tests change? -> none fails; the two listed files only gain cases. The case 'a hint
+    makes room for the next try, and good news stays' keeps a single waiting hint after dismissHint, and still holds.
+    Settled by lookup: does it touch prices, unlocks or the saved journal (roadmap Not now)? -> no; display only.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md and
+    plan/tasks.d/ hold what is decided.
+    Span (Rule 19): one claim (the clue on screen belongs to the latest catch) needs the message rule and the queue
+    together, so risk high, band span.
