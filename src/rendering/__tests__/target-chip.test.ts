@@ -2,9 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { TargetChip } from '../TargetChip';
 import { MissionPanel } from '../MissionPanel';
-import { createJournal } from '../../state/Journal';
-import { MISSIONS, MISSION_ORDER, SPECIES, TARGET_CHIP } from '../../utils/constants';
-import { targetForMission, type CatchTarget } from '../../game/catchTarget';
+import { createJournal, recordCatch } from '../../state/Journal';
+import { MISSIONS, MISSION_ORDER, SPECIES, SPECIES_ORDER, TARGET_CHIP } from '../../utils/constants';
+import { signatureSpecies, targetForMission, type CatchTarget } from '../../game/catchTarget';
+import { newAnimalTarget } from '../../game/trackedTarget';
+import { createWorld, unlockBiome, wayToLand } from '../../game/World';
+import css from '../../style.css?raw';
 
 /**
  * §HUD catch-target (ii) — the play-screen chip + tap-to-track (DOM). ⚠️ Contextual: hidden with no
@@ -274,6 +277,38 @@ describe('WILDTRAILS-T53 the chip has an arrow to the land it names', () => {
     expect(words()).toEqual(without);
     expect(without).toEqual([TARGET_CHIP.anyAnimal, '0/4', 'Woodland · out at night']);
     expect(el.getAttribute('aria-label')).toBe('Any animal, 0 of 4, Woodland · out at night. Go down and right. Show target details');
+    document.body.innerHTML = '';
+  });
+
+  it('keeps the arrow out of the count layout when the Highlands journal count sets the width', () => {
+    const journal = createJournal();
+    for (const id of MISSION_ORDER) {
+      const mission = MISSIONS[id];
+      if (!mission.standalone) journal.missions[id] = { progress: mission.requirement.count, completed: true };
+    }
+    for (const id of SPECIES_ORDER) if (id !== 'dotterel') recordCatch(journal, id, 0);
+    const world = createWorld();
+    for (const land of world.order) {
+      if (unlockBiome(world, land)) journal.unlockedBiomes.push(land);
+    }
+    const gap = newAnimalTarget(null, journal, 'meadow', 'day', { land: 'meadow', found: 0, total: 0, where: null, when: null })!;
+    expect(gap).toMatchObject({ where: 'highlands', when: null, found: 2, total: 3 });
+    const way = wayToLand(world, 'meadow', 0, 0, gap.land);
+    expect(way).not.toBeNull();
+
+    const { chip, el } = fresh();
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.body.append(style);
+    chip.update(target({ species: signatureSpecies(gap.land), newAnimal: true, progress: gap.found, count: gap.total }), null, false, gap, way);
+
+    expect(el.querySelector('.hud-target-name')!.textContent).toBe('New animal');
+    expect(el.querySelector('.hud-target-count')!.textContent).toBe('2/3 recorded');
+    expect(el.querySelector('.hud-target-where')!.textContent).toBe('Highlands');
+    // jsdom has no layout engine, but an out-of-flow arrow cannot add to the count row's intrinsic width.
+    const arrow = el.querySelector('.hud-target-way')!;
+    expect(getComputedStyle(arrow).position).toBe('absolute');
+    expect(getComputedStyle(arrow.parentElement!).position).toBe('relative');
     document.body.innerHTML = '';
   });
 });

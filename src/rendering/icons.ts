@@ -42,4 +42,4 @@ export const ICON_SPEAKER_MUTED = SVG(
 );
 
 /** Which way to go — an arrow that points up (the target chip turns it). Lines, not a text arrow that some phones paint as a colored picture. */
-export const ICON_WAY = SVG('<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>');
+export const ICON_WAY = SVG('<path d="M12 18V6"/><path d="M7 11l5-5 5 5"/>');

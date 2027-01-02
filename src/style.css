@@ -2006,15 +2006,20 @@ body.find-card-open .hud-bait-notice {
 }
 .hud-target-row {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
 }
-/* T53 — the arrow to the land the chip names. Turned by an inline rotate, never animated, so it stands still. */
+/* Keep the count in charge of the row's width. The centered glyph fits in the chip's
+   right padding even when the count fills the text column. */
 .hud-target-way {
+  position: absolute;
+  inset-inline-start: calc(100% - 2px);
+  inset-block: 0;
+  margin-block: auto;
   display: inline-flex;
   width: 15px;
   height: 15px;
-  flex-shrink: 0;
   color: #ffd166;
 }
 .hud-target-way svg {
