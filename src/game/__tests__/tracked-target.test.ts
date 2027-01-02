@@ -232,7 +232,7 @@ describe('WILDTRAILS-T51 with no mission set the chip points to animals missing 
     }
   });
 
-  it('WILDTRAILS-T51 the next land’s mission keeps the chip', () => {
+  it("WILDTRAILS-T51 the next land's mission keeps the chip", () => {
     const journal = createJournal();
     for (const id of ['meadow-survey', 'meadow-dawn', 'meadow-dusk']) {
       const phase = id === 'meadow-dawn' ? 'dawn' : id === 'meadow-dusk' ? 'dusk' : 'day';
