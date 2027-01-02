@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onPress } from '../../utils/press';
 import { Controls } from '../Controls';
 
@@ -17,8 +17,21 @@ const button = (run: () => void): HTMLButtonElement => {
   return el;
 };
 
+/** Each Controls listens on the window for good; take its listeners off after a test so an earlier one cannot answer a later key. */
+const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
+const addWindowListener = window.addEventListener.bind(window);
+
 beforeEach(() => {
   document.body.innerHTML = '';
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    windowListeners.push([type, listener as EventListenerOrEventListenerObject]);
+    addWindowListener(type, listener, options);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const [type, listener] of windowListeners.splice(0)) window.removeEventListener(type, listener);
 });
 
 describe('onPress', () => {
@@ -125,5 +138,95 @@ describe('Keys and buttons together', () => {
     const beforeBlur = controls.intent.moveX;
     window.dispatchEvent(new Event('blur'));
     expect(controls.intent.moveX).toBe(beforeBlur);
+  });
+
+  describe('a panel is open', () => {
+    const key = (type: string, name: string) => {
+      const event = new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    };
+
+    it('WILDTRAILS-T59 a key does not walk the player behind a panel', () => {
+      const controls = new Controls(document.body);
+      key('keydown', 'd');
+      expect(controls.intent.moveX).toBe(1);
+      controls.setPanelOpen(true);
+      expect(controls.intent.moveX).toBe(0);
+      expect(controls.intent.moveY).toBe(0);
+      key('keydown', 'ArrowDown');
+      expect(controls.intent.moveX).toBe(0);
+      expect(controls.intent.moveY).toBe(0);
+    });
+
+    it('WILDTRAILS-T59 a key starts nothing behind a panel', () => {
+      const controls = new Controls(document.body);
+      controls.setPanelOpen(true);
+      const space = key('keydown', ' ');
+      for (const name of ['f', 'b', 'h']) key('keydown', name);
+      expect(controls.intent.catchPressed).toBe(false);
+      expect(controls.intent.baitDeploy).toBe(false);
+      expect(controls.intent.hideDeploy).toBe(false);
+      expect(space.defaultPrevented).toBe(false);
+    });
+
+    it('WILDTRAILS-T59 a held key walks again when the panel closes', () => {
+      const controls = new Controls(document.body);
+      controls.setPanelOpen(true);
+      key('keydown', 'd');
+      key('keydown', 'w');
+      key('keyup', 'w');
+      controls.setPanelOpen(false);
+      expect(controls.intent.moveX).toBe(1);
+      expect(controls.intent.moveY).toBe(0);
+    });
+
+    it('WILDTRAILS-T59 the stick rests while a panel is open', () => {
+      const controls = new Controls(document.body);
+      const canvas = document.createElement('canvas');
+      document.body.append(canvas);
+      const touchEvent = (type: string, x: number) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'changedTouches', {
+          value: [{ identifier: 1, clientX: x, clientY: 0 }],
+        });
+        return event;
+      };
+      canvas.dispatchEvent(touchEvent('touchstart', 0));
+      document.body.dispatchEvent(touchEvent('touchmove', 80));
+      expect(controls.intent.moveX).toBeGreaterThan(0);
+      controls.setPanelOpen(true);
+      expect(controls.intent.moveX).toBe(0);
+      document.body.dispatchEvent(touchEvent('touchmove', 90));
+      expect(controls.intent.moveX).toBe(0);
+      controls.setPanelOpen(false);
+      document.body.dispatchEvent(touchEvent('touchmove', 90));
+      expect(controls.intent.moveX).toBeGreaterThan(0);
+    });
+
+    it('WILDTRAILS-T59 the panel keys work while a panel is open', () => {
+      const controls = new Controls(document.body);
+      controls.setPanelOpen(true);
+      for (const name of ['j', 'm', 'r', 'e', 'k', '2']) key('keydown', name);
+      expect(controls.intent.journalToggle).toBe(true);
+      expect(controls.intent.missionToggle).toBe(true);
+      expect(controls.intent.researchToggle).toBe(true);
+      expect(controls.intent.baitPanelToggle).toBe(true);
+      expect(controls.intent.muteToggle).toBe(true);
+      expect(controls.intent.baitSelect).toBe(1);
+    });
+
+    it('WILDTRAILS-T59 the play keys work with no panel open', () => {
+      const controls = new Controls(document.body);
+      key('keydown', 'd');
+      expect(controls.intent.moveX).toBe(1);
+      const space = key('keydown', ' ');
+      key('keydown', 'b');
+      key('keydown', 'h');
+      expect(controls.intent.catchPressed).toBe(true);
+      expect(space.defaultPrevented).toBe(true);
+      expect(controls.intent.baitDeploy).toBe(true);
+      expect(controls.intent.hideDeploy).toBe(true);
+    });
   });
 });
