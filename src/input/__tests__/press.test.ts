@@ -60,4 +60,70 @@ describe('Keys and buttons together', () => {
     key(window, 'keydown');
     expect(intent.catchPressed).toBe(true);
   });
+
+  it('WILDTRAILS-T56 the player stops when the window loses the focus', () => {
+    const controls = new Controls(document.body);
+    const key = (type: string, name = 'd') =>
+      window.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true }));
+    key('keydown');
+    expect(controls.intent.moveX).toBe(1);
+    window.dispatchEvent(new Event('blur'));
+    expect(controls.intent.moveX).toBe(0);
+    expect(controls.intent.moveY).toBe(0);
+    key('keydown');
+    expect(controls.intent.moveX).toBe(1);
+  });
+
+  it('WILDTRAILS-T56 a browser shortcut is not a game key', () => {
+    const controls = new Controls(document.body);
+    for (const [key, modifier] of [['f', 'ctrlKey'], ['r', 'ctrlKey'], ['d', 'metaKey']] as const) {
+      const event = new KeyboardEvent('keydown', { key, [modifier]: true, cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(controls.intent.catchPressed).toBe(false);
+    expect(controls.intent.researchToggle).toBe(false);
+    expect(controls.intent.moveX).toBe(0);
+    expect(controls.intent.moveY).toBe(0);
+  });
+
+  it('WILDTRAILS-T56 releasing Command lets go of every key', () => {
+    const controls = new Controls(document.body);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+    expect(controls.intent.moveX).toBe(1);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Meta' }));
+    expect(controls.intent.moveX).toBe(0);
+  });
+
+  it('WILDTRAILS-T56 a held key walks and Shift sneaks', () => {
+    const controls = new Controls(document.body);
+    const key = (type: string, name: string) => window.dispatchEvent(new KeyboardEvent(type, { key: name }));
+    key('keydown', 'd');
+    expect(controls.intent.moveX).toBe(1);
+    key('keydown', 'Shift');
+    expect(controls.intent.moveX).toBeCloseTo(0.42);
+    key('keyup', 'Shift');
+    expect(controls.intent.moveX).toBe(1);
+    key('keyup', 'd');
+    expect(controls.intent.moveX).toBe(0);
+  });
+
+  it('WILDTRAILS-T56 a finger on the stick keeps walking after a blur', () => {
+    const controls = new Controls(document.body);
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    const touchEvent = (type: string, x: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'changedTouches', {
+        value: [{ identifier: 1, clientX: x, clientY: 0 }],
+      });
+      return event;
+    };
+    canvas.dispatchEvent(touchEvent('touchstart', 0));
+    document.body.dispatchEvent(touchEvent('touchmove', 80));
+    expect(controls.intent.moveX).toBeGreaterThan(0);
+    const beforeBlur = controls.intent.moveX;
+    window.dispatchEvent(new Event('blur'));
+    expect(controls.intent.moveX).toBe(beforeBlur);
+  });
 });
