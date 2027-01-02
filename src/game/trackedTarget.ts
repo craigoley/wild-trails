@@ -5,10 +5,11 @@
  * `three` here — the chip render is src/rendering; this is the data half (reuses slice (i)'s targetFor).
  */
 
-import { MISSIONS, MISSION_ORDER, SPECIES, type BiomeId, type DayPhase, type SpeciesId } from '../utils/constants';
-import type { Journal } from '../state/Journal';
+import { BIOME_ORDER, MISSIONS, MISSION_ORDER, SPECIES, SPECIES_ORDER, type BiomeId, type DayPhase, type SpeciesId } from '../utils/constants';
+import { isFound, type Journal } from '../state/Journal';
 import type { Animal } from './Animal';
 import { speciesForChallenge, targetWhereWhen, type TargetWhereWhen } from './catchTarget';
+import { isActiveAt } from './Species';
 
 const DAY_PHASES: readonly DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
 const whereWhenScratch: TargetWhereWhen = { where: null, when: null };
@@ -59,6 +60,90 @@ export function defaultTrackedMission(journal: Journal, biome: BiomeId, phase?: 
 export function resolveTracked(override: string | null, journal: Journal, biome: BiomeId, phase?: DayPhase): string | null {
   if (override && MISSIONS[override] && !journal.missions[override]?.completed) return override;
   return defaultTrackedMission(journal, biome, phase);
+}
+
+/** Where to look for an animal missing from the journal, when no mission is on the chip. */
+export interface NewAnimalTarget extends TargetWhereWhen {
+  /** The land to look in. */
+  land: BiomeId;
+  /** Animals of `land` already recorded, and all of its animals. */
+  found: number;
+  total: number;
+}
+
+/** Does `land` have a set (non-standalone) mission, done or not? */
+function hasSetMission(land: BiomeId): boolean {
+  for (const id of MISSION_ORDER) {
+    const def = MISSIONS[id];
+    if (!def.standalone && SPECIES[speciesForChallenge(def.requirement)].biome === land) return true;
+  }
+  return false;
+}
+
+/** Does `land` have an animal not yet recorded in the journal? */
+function hasMissingAnimal(journal: Journal, land: BiomeId): boolean {
+  for (const id of SPECIES_ORDER) if (SPECIES[id].biome === land && !isFound(journal, id)) return true;
+  return false;
+}
+
+/**
+ * With no mission to show, the land whose missing animals the chip points to (display-only, pure, alloc-free —
+ * fills and returns the reused `out`), or null when the chip keeps what it shows today:
+ *  - a mission the player chose with Track and has not finished always wins (null);
+ *  - the current land, when it has a missing animal and either no set mission of its own or none left anywhere;
+ *  - else, once no set mission is left and this land is recorded, the first open land with a missing animal.
+ * `when` is null while a missing animal of the land is out at `phase`, else the hour of the soonest one.
+ */
+export function newAnimalTarget(
+  override: string | null,
+  journal: Journal,
+  biome: BiomeId,
+  phase: DayPhase,
+  out: NewAnimalTarget,
+): NewAnimalTarget | null {
+  if (override && MISSIONS[override] && !journal.missions[override]?.completed) return null;
+  let land: BiomeId | null = null;
+  if (hasMissingAnimal(journal, biome)) {
+    if (!hasSetMission(biome) || defaultTrackedMission(journal, biome, phase) === null) land = biome;
+  } else if (defaultTrackedMission(journal, biome, phase) === null) {
+    for (const b of BIOME_ORDER) {
+      if ((b === 'meadow' || journal.unlockedBiomes.includes(b)) && hasMissingAnimal(journal, b)) {
+        land = b;
+        break;
+      }
+    }
+  }
+  if (land === null) return null;
+  let found = 0;
+  let total = 0;
+  let outNow = false;
+  let soonest: DayPhase | null = null;
+  let shortestWait = DAY_PHASES.length;
+  const here = DAY_PHASES.indexOf(phase);
+  for (const id of SPECIES_ORDER) {
+    const def = SPECIES[id];
+    if (def.biome !== land) continue;
+    total++;
+    if (isFound(journal, id)) {
+      found++;
+      continue;
+    }
+    if (isActiveAt(def.activityWindow, phase)) {
+      outNow = true;
+    } else if (def.activityWindow !== 'any') {
+      const wait = (DAY_PHASES.indexOf(def.activityWindow) - here + DAY_PHASES.length) % DAY_PHASES.length;
+      if (wait < shortestWait) {
+        shortestWait = wait;
+        soonest = def.activityWindow;
+      }
+    }
+  }
+  out.land = land;
+  out.found = found;
+  out.total = total;
+  out.where = land === biome ? null : land;
+  out.when = outNow ? null : soonest;
+  return out;
 }
 
 /**

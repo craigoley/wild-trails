@@ -9,6 +9,7 @@
 
 import { onPress } from '../utils/press';
 import { speciesThumbHtml } from './speciesPortrait';
+import { TARGET_CHIP } from '../utils/constants';
 import { chipName, whereWhenLine, type CatchTarget, type TargetWhereWhen } from '../game/catchTarget';
 
 export class TargetChip {
@@ -48,23 +49,27 @@ export class TargetChip {
       }
       return;
     }
-    const sig = `${target.species}|${target.anyAnimal ? 1 : 0}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
+    const sig = `${target.species}|${target.anyAnimal ? 1 : 0}|${target.newAnimal ? 1 : 0}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
     if (sig !== this.sig) {
       this.sig = sig;
       const name = chipName(target);
       const line = whereWhenLine(ww);
-      // Any animal counts → no one animal's picture (the stand-in would contradict "Any animal").
-      this.el.classList.toggle('is-any', !!target.anyAnimal);
+      // Any animal counts, or a missing animal is wanted → no one animal's picture (the stand-in would contradict the name).
+      const noPortrait = !!target.anyAnimal || !!target.newAnimal;
+      this.el.classList.toggle('is-any', noPortrait);
+      const recorded = target.newAnimal ? ` ${TARGET_CHIP.recorded}` : '';
       this.el.innerHTML =
-        (target.anyAnimal ? '' : speciesThumbHtml(target.species, thumbUrl)) +
+        (noPortrait ? '' : speciesThumbHtml(target.species, thumbUrl)) +
         `<span class="hud-target-text">` +
         `<span class="hud-target-name">${name}</span>` +
-        `<span class="hud-target-count">${target.progress}/${target.count}</span>` +
+        `<span class="hud-target-count">${target.progress}/${target.count}${recorded}</span>` +
         (line ? `<span class="hud-target-where">${line}</span>` : '') +
         `</span>`;
       this.el.setAttribute(
         'aria-label',
-        `${name}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
+        target.newAnimal
+          ? `${name}, ${target.progress} of ${target.count} ${TARGET_CHIP.recorded}, ${line ? line + '. ' : ''}Open the field journal`
+          : `${name}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
       );
       this.el.style.display = '';
     }

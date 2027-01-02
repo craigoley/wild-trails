@@ -4212,6 +4212,10 @@ export const TARGET_CHIP = {
   separator: ' · ',
   /** The chip's name for a mission any animal counts for (a land or a time-of-day mission). */
   anyAnimal: 'Any animal',
+  /** The chip's name when no mission is set and an animal is missing from the journal (never the animal's name). */
+  newAnimal: 'New animal',
+  /** Follows the count on that chip ("1/3 recorded"). */
+  recorded: 'recorded',
 } as const;
 
 /**

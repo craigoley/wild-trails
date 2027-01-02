@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { defaultTrackedMission, resolveTracked, isTargetNear } from '../trackedTarget';
+import { defaultTrackedMission, resolveTracked, isTargetNear, newAnimalTarget, type NewAnimalTarget } from '../trackedTarget';
 import { speciesForChallenge } from '../catchTarget';
 import { evaluateCatch } from '../Missions';
-import { createJournal } from '../../state/Journal';
-import { MISSIONS, MISSION_ORDER, SPECIES } from '../../utils/constants';
+import { createJournal, type Journal } from '../../state/Journal';
+import { BIOME_ORDER, MISSIONS, MISSION_ORDER, SPECIES, SPECIES_ORDER, type BiomeId, type SpeciesId } from '../../utils/constants';
 import type { Animal } from '../Animal';
 
 /**
@@ -130,6 +130,120 @@ describe('WILDTRAILS-T45 the automatic pick follows the clock', () => {
     evaluateCatch(journal, { species: 'yellowhammer', biome: 'hedgerow', phase: 'day' });
     for (const phase of phases) {
       expect(resolveTracked(null, journal, 'meadow', phase)).toBe('hedgerow-survey');
+    }
+  });
+});
+
+describe('WILDTRAILS-T51 with no mission set the chip points to animals missing from the journal', () => {
+  const phases = ['dawn', 'day', 'dusk', 'night'] as const;
+  const scratch = (): NewAnimalTarget => ({ land: 'meadow', found: 0, total: 0, where: null, when: null });
+  const speciesOf = (land: BiomeId): SpeciesId[] => SPECIES_ORDER.filter((id) => SPECIES[id].biome === land);
+  const record = (journal: Journal, id: SpeciesId): void => {
+    journal.species[id] = { caught: true, catchCount: 1, firstCaughtAt: 0 };
+  };
+  const recordAllBut = (journal: Journal, land: BiomeId, missing: SpeciesId[]): void => {
+    for (const id of speciesOf(land)) if (!missing.includes(id)) record(journal, id);
+  };
+  const finishSetMissions = (journal: Journal): void => {
+    for (const id of MISSION_ORDER) if (!MISSIONS[id].standalone) journal.missions[id] = { progress: 0, completed: true };
+  };
+
+  it('WILDTRAILS-T51 with the set missions done the chip points to an animal missing here', () => {
+    const journal = createJournal();
+    finishSetMissions(journal);
+    record(journal, 'ptarmigan');
+    const gap = newAnimalTarget(null, journal, 'highlands', 'day', scratch());
+    expect(gap).not.toBeNull();
+    expect(gap!.land).toBe('highlands');
+    expect(gap!.found).toBe(1);
+    expect(gap!.total).toBe(3);
+    expect(gap!.where).toBeNull(); // no other land is named
+  });
+
+  it('WILDTRAILS-T51 a land with no set of its own shows its own missing animals', () => {
+    const journal = createJournal(); // the Wetland set is still open
+    expect(defaultTrackedMission(journal, 'pineforest', 'day')).not.toBeNull();
+    const gap = newAnimalTarget(null, journal, 'pineforest', 'day', scratch());
+    expect(gap).not.toBeNull();
+    expect(gap!.land).toBe('pineforest');
+    expect(gap!.found).toBe(0);
+    expect(gap!.total).toBe(speciesOf('pineforest').length);
+    expect(gap!.where).toBeNull();
+  });
+
+  it('WILDTRAILS-T51 the target says when a missing animal is out', () => {
+    const journal = createJournal();
+    finishSetMissions(journal);
+    recordAllBut(journal, 'highlands', ['mountainhare']); // a dusk animal
+    for (const phase of phases) {
+      const gap = newAnimalTarget(null, journal, 'highlands', phase, scratch());
+      expect(gap!.when, phase).toBe(phase === 'dusk' ? null : 'dusk'); // going round: night waits the longest
+    }
+    const both = createJournal();
+    finishSetMissions(both);
+    recordAllBut(both, 'highlands', ['mountainhare', 'ptarmigan']); // a dusk animal and a day animal
+    expect(newAnimalTarget(null, both, 'highlands', 'day', scratch())!.when).toBeNull(); // one is out now
+    expect(newAnimalTarget(null, both, 'highlands', 'dusk', scratch())!.when).toBeNull();
+    expect(newAnimalTarget(null, both, 'highlands', 'dawn', scratch())!.when).toBe('day'); // day comes before dusk
+    expect(newAnimalTarget(null, both, 'highlands', 'night', scratch())!.when).toBe('day');
+  });
+
+  it('WILDTRAILS-T51 a recorded land sends the player to an open land with a gap', () => {
+    const journal = createJournal();
+    finishSetMissions(journal);
+    for (const id of speciesOf('meadow')) record(journal, id);
+    // Only the Meadow is open and it is recorded: nothing to point to.
+    expect(newAnimalTarget(null, journal, 'meadow', 'day', scratch())).toBeNull();
+    // A locked land never shows, however early it comes in BIOME_ORDER.
+    journal.unlockedBiomes = ['highlands'];
+    const gap = newAnimalTarget(null, journal, 'meadow', 'day', scratch());
+    expect(gap!.land).toBe('highlands');
+    expect(gap!.where).toBe('highlands');
+    // The first open land in BIOME_ORDER wins.
+    journal.unlockedBiomes = ['highlands', 'wetland'];
+    expect(newAnimalTarget(null, journal, 'meadow', 'day', scratch())!.land).toBe('wetland');
+    // Every open land recorded: null again.
+    for (const id of [...speciesOf('wetland'), ...speciesOf('highlands')]) record(journal, id);
+    expect(newAnimalTarget(null, journal, 'meadow', 'day', scratch())).toBeNull();
+    expect(BIOME_ORDER.indexOf('wetland')).toBeLessThan(BIOME_ORDER.indexOf('highlands'));
+  });
+
+  it('WILDTRAILS-T51 a tapped mission keeps the chip', () => {
+    const tapped = MISSION_ORDER.find((id) => MISSIONS[id].standalone)!;
+    const journal = createJournal();
+    finishSetMissions(journal);
+    for (const land of BIOME_ORDER) {
+      for (const phase of phases) {
+        expect(newAnimalTarget(tapped, journal, land, phase, scratch()), `${land} ${phase}`).toBeNull();
+      }
+    }
+    // Without the tap the same land does have a target, so the override is what holds it back.
+    expect(newAnimalTarget(null, journal, 'pineforest', 'day', scratch())).not.toBeNull();
+    // A finished mission no longer holds the chip.
+    journal.missions[tapped] = { progress: 0, completed: true };
+    expect(newAnimalTarget(tapped, journal, 'pineforest', 'day', scratch())).not.toBeNull();
+  });
+
+  it('WILDTRAILS-T51 an unfinished set mission keeps the chip', () => {
+    const journal = createJournal();
+    for (const phase of phases) {
+      expect(newAnimalTarget(null, journal, 'meadow', phase, scratch()), phase).toBeNull();
+      expect(resolveTracked(null, journal, 'meadow', phase), phase).toBe('meadow-survey');
+    }
+  });
+
+  it('WILDTRAILS-T51 the next land’s mission keeps the chip', () => {
+    const journal = createJournal();
+    for (const id of ['meadow-survey', 'meadow-dawn', 'meadow-dusk']) {
+      const phase = id === 'meadow-dawn' ? 'dawn' : id === 'meadow-dusk' ? 'dusk' : 'day';
+      for (let i = 0; i < MISSIONS[id].requirement.count; i++) {
+        evaluateCatch(journal, { species: 'fieldmouse', biome: 'meadow', phase });
+      }
+    }
+    evaluateCatch(journal, { species: 'yellowhammer', biome: 'hedgerow', phase: 'day' });
+    for (const phase of phases) {
+      expect(newAnimalTarget(null, journal, 'meadow', phase, scratch()), phase).toBeNull();
+      expect(resolveTracked(null, journal, 'meadow', phase), phase).toBe('hedgerow-survey');
     }
   });
 });

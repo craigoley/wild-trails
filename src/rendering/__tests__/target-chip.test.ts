@@ -185,3 +185,39 @@ describe('WILDTRAILS-T42 the chip draws no one animal for an any-animal mission'
     document.body.innerHTML = '';
   });
 });
+
+describe('WILDTRAILS-T51 the chip points to animals missing from the journal', () => {
+  it('WILDTRAILS-T51 the new animal chip keeps the name a surprise', () => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    const el = document.querySelector('.hud-target') as HTMLElement;
+    const missing = target({ species: 'mountainhare', progress: 1, count: 3, newAnimal: true });
+    chip.update(missing, null, false, { where: null, when: 'dusk' });
+
+    expect(el.style.display).not.toBe('none');
+    expect(el.querySelector('.hud-target-name')!.textContent).toBe(TARGET_CHIP.newAnimal);
+    expect(el.querySelector('.hud-target-count')!.textContent).toBe('1/3 recorded');
+    expect(el.querySelector('.hud-target-where')!.textContent).toBe('out at dusk');
+    expect(el.querySelector('.species-thumb')).toBeNull(); // no picture of one animal
+    expect(el.classList.contains('is-any')).toBe(true);
+    expect(el.getAttribute('aria-label')).toBe('New animal, 1 of 3 recorded, out at dusk. Open the field journal');
+    for (const id of Object.keys(SPECIES) as (keyof typeof SPECIES)[]) {
+      const name = SPECIES[id].displayName;
+      expect(el.innerHTML, id).not.toContain(name);
+      expect(el.getAttribute('aria-label')!, id).not.toContain(name);
+    }
+
+    // Out now and in this land: no third line, and the label says so.
+    chip.update(missing, null, false, { where: null, when: null });
+    expect(el.querySelector('.hud-target-where')).toBeNull();
+    expect(el.getAttribute('aria-label')).toBe('New animal, 1 of 3 recorded, Open the field journal');
+
+    // Going back to a mission restores its words (the stand-in alone did not change).
+    chip.update(target({ progress: 1 }), null, false);
+    expect(el.querySelector('.hud-target-name')!.textContent).toBe(SPECIES.hedgehog.displayName);
+    expect(el.querySelector('.hud-target-count')!.textContent).toBe('1/3');
+    expect(el.getAttribute('aria-label')).toContain('Show target details');
+    expect(el.querySelector('.species-thumb')).not.toBeNull();
+    document.body.innerHTML = '';
+  });
+});
