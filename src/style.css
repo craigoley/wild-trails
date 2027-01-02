@@ -2004,6 +2004,23 @@ body.find-card-open .hud-bait-notice {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.hud-target-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* T53 — the arrow to the land the chip names. Turned by an inline rotate, never animated, so it stands still. */
+.hud-target-way {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: #ffd166;
+}
+.hud-target-way svg {
+  width: 100%;
+  height: 100%;
+}
 .hud-target-count {
   font-size: 11px;
   font-weight: 700;

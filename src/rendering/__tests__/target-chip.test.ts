@@ -221,3 +221,59 @@ describe('WILDTRAILS-T51 the chip points to animals missing from the journal', (
     document.body.innerHTML = '';
   });
 });
+
+describe('WILDTRAILS-T53 the chip has an arrow to the land it names', () => {
+  const woodland = { where: 'woodland', when: 'night' } as const;
+  const fresh = (): { chip: TargetChip; el: HTMLElement } => {
+    document.body.innerHTML = '';
+    const chip = new TargetChip(document.body);
+    return { chip, el: document.querySelector('.hud-target') as HTMLElement };
+  };
+
+  it('WILDTRAILS-T53 the chip shows and says which way to go', () => {
+    const { chip, el } = fresh();
+    chip.update(target({ anyAnimal: true }), null, false, woodland, 5);
+    const arrows = el.querySelectorAll('.hud-target-way');
+    expect(arrows.length).toBe(1);
+    expect(arrows[0].querySelectorAll('svg').length).toBe(1);
+    expect((arrows[0] as HTMLElement).style.transform).toBe('rotate(225deg)');
+    expect(TARGET_CHIP.ways[5]).toBe('down and left');
+    expect(el.getAttribute('aria-label')).toContain('Go down and left. ');
+    // On the count's own line.
+    expect(el.querySelector('.hud-target-count')!.parentElement).toBe(arrows[0].parentElement);
+  });
+
+  it('WILDTRAILS-T53 the arrow turns as the player walks', () => {
+    const { chip, el } = fresh();
+    chip.update(target({ anyAnimal: true }), null, false, woodland, 5);
+    chip.update(target({ anyAnimal: true }), null, false, woodland, 6);
+    expect(el.querySelectorAll('.hud-target-way').length).toBe(1);
+    expect((el.querySelector('.hud-target-way') as HTMLElement).style.transform).toBe('rotate(270deg)');
+    expect(el.getAttribute('aria-label')).toContain('Go left. ');
+  });
+
+  it('WILDTRAILS-T53 a target in this land has no arrow', () => {
+    const { chip, el } = fresh();
+    chip.update(target({ anyAnimal: true }), null, false, { where: null, when: 'night' }, null);
+    expect(el.querySelector('.hud-target-way')).toBeNull();
+    expect(el.getAttribute('aria-label')).not.toContain('Go ');
+    chip.update(target({ anyAnimal: true }), null, false, woodland, 2);
+    chip.update(target({ anyAnimal: true }), null, false, woodland, null); // the way is gone: so is the arrow
+    expect(el.querySelector('.hud-target-way')).toBeNull();
+    expect(el.getAttribute('aria-label')).not.toContain('Go ');
+  });
+
+  it('WILDTRAILS-T53 the chip keeps its words beside the arrow', () => {
+    const { chip, el } = fresh();
+    const any = target({ anyAnimal: true, progress: 0, count: 4 });
+    chip.update(any, null, false, woodland, null);
+    const words = (): (string | null)[] =>
+      ['.hud-target-name', '.hud-target-count', '.hud-target-where'].map((q) => el.querySelector(q)!.textContent);
+    const without = words();
+    chip.update(any, null, false, woodland, 3);
+    expect(words()).toEqual(without);
+    expect(without).toEqual([TARGET_CHIP.anyAnimal, '0/4', 'Woodland · out at night']);
+    expect(el.getAttribute('aria-label')).toBe('Any animal, 0 of 4, Woodland · out at night. Go down and right. Show target details');
+    document.body.innerHTML = '';
+  });
+});

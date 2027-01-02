@@ -9,6 +9,7 @@
 
 import { onPress } from '../utils/press';
 import { speciesThumbHtml } from './speciesPortrait';
+import { ICON_WAY } from './icons';
 import { TARGET_CHIP } from '../utils/constants';
 import { chipName, whereWhenLine, type CatchTarget, type TargetWhereWhen } from '../game/catchTarget';
 
@@ -39,7 +40,7 @@ export class TargetChip {
   }
 
   /** Show the tracked target (portrait + name · p/c), or hide when null. `near` toggles the pulse. */
-  update(target: CatchTarget | null, thumbUrl: string | null, near: boolean, ww: TargetWhereWhen | null = null): void {
+  update(target: CatchTarget | null, thumbUrl: string | null, near: boolean, ww: TargetWhereWhen | null = null, way: number | null = null): void {
     if (!target) {
       if (this.sig !== '') {
         this.el.style.display = 'none';
@@ -49,7 +50,7 @@ export class TargetChip {
       }
       return;
     }
-    const sig = `${target.species}|${target.anyAnimal ? 1 : 0}|${target.newAnimal ? 1 : 0}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}`;
+    const sig = `${target.species}|${target.anyAnimal ? 1 : 0}|${target.newAnimal ? 1 : 0}|${target.progress}/${target.count}|${thumbUrl ? 1 : 0}|${ww?.where ?? ''}|${ww?.when ?? ''}|${way ?? ''}`;
     if (sig !== this.sig) {
       this.sig = sig;
       const name = chipName(target);
@@ -57,19 +58,27 @@ export class TargetChip {
       // Any animal counts, or a missing animal is wanted → no one animal's picture (the stand-in would contradict the name).
       const noPortrait = !!target.anyAnimal || !!target.newAnimal;
       this.el.classList.toggle('is-any', noPortrait);
+      const wayIndex = way === null ? null : ((Math.round(way) % 8) + 8) % 8;
+      const wayLabel = wayIndex === null ? '' : TARGET_CHIP.ways[wayIndex];
+      const goWords = wayIndex === null ? '' : `Go ${wayLabel}. `;
       const recorded = target.newAnimal ? ` ${TARGET_CHIP.recorded}` : '';
       this.el.innerHTML =
         (noPortrait ? '' : speciesThumbHtml(target.species, thumbUrl)) +
         `<span class="hud-target-text">` +
         `<span class="hud-target-name">${name}</span>` +
+        `<span class="hud-target-row">` +
         `<span class="hud-target-count">${target.progress}/${target.count}${recorded}</span>` +
+        (wayIndex !== null
+          ? `<span class="hud-target-way" style="transform: rotate(${wayIndex * 45}deg)">${ICON_WAY}</span>`
+          : '') +
+        `</span>` +
         (line ? `<span class="hud-target-where">${line}</span>` : '') +
         `</span>`;
       this.el.setAttribute(
         'aria-label',
         target.newAnimal
-          ? `${name}, ${target.progress} of ${target.count} ${TARGET_CHIP.recorded}, ${line ? line + '. ' : ''}Open the field journal`
-          : `${name}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}Show target details`,
+          ? `${name}, ${target.progress} of ${target.count} ${TARGET_CHIP.recorded}, ${line ? line + '. ' : ''}${goWords}Open the field journal`
+          : `${name}, ${target.progress} of ${target.count}, ${line ? line + '. ' : ''}${goWords}Show target details`,
       );
       this.el.style.display = '';
     }
