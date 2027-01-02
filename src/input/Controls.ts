@@ -96,6 +96,7 @@ export class Controls {
   constructor(target: HTMLElement = document.body) {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
     target.addEventListener('touchstart', this.onTouchStart, { passive: false });
     target.addEventListener('touchmove', this.onTouchMove, { passive: false });
     target.addEventListener('touchend', this.onTouchEnd);
@@ -273,6 +274,7 @@ export class Controls {
 
   // --- Keyboard -------------------------------------------------------------
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     const fresh = !this.pressed.has(k); // ignore auto-repeat for edge actions
     this.pressed.add(k);
@@ -297,7 +299,13 @@ export class Controls {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    this.pressed.delete(e.key.toLowerCase());
+    if (e.key === 'Meta') this.pressed.clear();
+    else this.pressed.delete(e.key.toLowerCase());
+    this.syncKeyAxes();
+  };
+
+  private onBlur = (): void => {
+    this.pressed.clear();
     this.syncKeyAxes();
   };
 
