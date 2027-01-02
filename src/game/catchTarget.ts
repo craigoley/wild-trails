@@ -68,6 +68,9 @@ export interface CatchTarget {
   /** True when ANY animal counts for the mission (a land or a time-of-day mission): `species` is then only a
    *  stand-in to draw, and the chip must not name it. Absent/false for a mission that needs one species. */
   anyAnimal?: boolean;
+  /** True for the "New animal" chip (no mission set; an animal is missing from the journal): `progress`/`count` are
+   *  then the land's recorded/total animals, and `species` is only a stand-in that must never be shown. */
+  newAnimal?: boolean;
 }
 
 /** Whether a requirement counts any animal (rather than one species) — the land and time-of-day kinds. */
@@ -77,6 +80,7 @@ function countsAnyAnimal(req: CatchChallenge): boolean {
 
 /** The chip's name for a target: "Any animal" when any animal counts, else the species' display name. */
 export function chipName(target: CatchTarget): string {
+  if (target.newAnimal) return TARGET_CHIP.newAnimal;
   return target.anyAnimal ? TARGET_CHIP.anyAnimal : SPECIES[target.species].displayName;
 }
 
@@ -113,6 +117,7 @@ export function targetForMission(missionId: string, journal: Journal, out?: Catc
     out.progress = progress;
     out.count = count;
     out.anyAnimal = anyAnimal;
+    out.newAnimal = false;
     return out;
   }
   return { species, progress, count, anyAnimal };

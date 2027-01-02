@@ -35,8 +35,15 @@ import { TrackPrints } from './rendering/TrackPrints';
 import { createThumbnailRenderer } from './rendering/thumbnailRenderer';
 import { TargetChip } from './rendering/TargetChip';
 import { DetailSheet } from './rendering/DetailSheet';
-import { catchCountsNow, targetForMission, targetWhereWhen, type CatchTarget, type TargetWhereWhen } from './game/catchTarget';
-import { resolveTracked } from './game/trackedTarget';
+import {
+  catchCountsNow,
+  signatureSpecies,
+  targetForMission,
+  targetWhereWhen,
+  type CatchTarget,
+  type TargetWhereWhen,
+} from './game/catchTarget';
+import { newAnimalTarget, resolveTracked, type NewAnimalTarget } from './game/trackedTarget';
 import { HUD, isDebugEnabled } from './rendering/HUD';
 import { TimeIndicator } from './rendering/TimeIndicator';
 import { JournalPanel } from './rendering/JournalPanel';
@@ -250,6 +257,9 @@ let trackedOverride: string | null = null;
 // ⚠️ A single reused target object — targetForMission fills it each frame (no per-frame allocation).
 const targetScratch: CatchTarget = { species: 'fieldmouse', progress: 0, count: 0 };
 const whereWhenScratch: TargetWhereWhen = { where: null, when: null }; // T20 — reused per frame, no alloc
+// T51 — the "New animal" rule's reused result (frame loop and tap each fill their own; no per-frame alloc).
+const frameGapScratch: NewAnimalTarget = { land: 'meadow', found: 0, total: 0, where: null, when: null };
+const tapGapScratch: NewAnimalTarget = { land: 'meadow', found: 0, total: 0, where: null, when: null };
 missionPanel.setOnTrack((id) => {
   trackedOverride = id; // the chip picks it up next frame; the panel toggled its own button in place
 });
@@ -258,6 +268,14 @@ missionPanel.setOnTrack((id) => {
 const detailSheet = new DetailSheet(app);
 detailSheet.setThumbnails(thumbUrl);
 targetChip.setOnTap(() => {
+  // The same rule the frame loop uses, so the chip and the tap agree: a "New animal" chip opens the journal.
+  const tapGap = newAnimalTarget(trackedOverride, journal, game.currentBiome, game.dayPhase, tapGapScratch);
+  if (tapGap) {
+    journalPanel.setOpen(true);
+    journalPanel.refresh(journal);
+    journalPanel.showLand(tapGap.land);
+    return;
+  }
   const id = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase);
   if (id) detailSheet.openFor(id, journal);
 });
@@ -563,7 +581,8 @@ function frame(nowMs: number): void {
 
   // The missions panel can refresh as it opens below. Give it the same pick the chip will draw.
   const trackedId = resolveTracked(trackedOverride, journal, game.currentBiome, game.dayPhase);
-  missionPanel.setTracked(trackedId);
+  const frameGap = newAnimalTarget(trackedOverride, journal, game.currentBiome, game.dayPhase, frameGapScratch);
+  missionPanel.setTracked(frameGap ? null : trackedId); // no mission is on the chip while it points to a missing animal
 
   // The panel transitions run inside sharpnessFrame, BEFORE it reads the panel guard: a phone that cannot keep
   // up draws fewer pixels, but not while a panel is open (those frames are not play), not on the frame that
@@ -591,24 +610,37 @@ function frame(nowMs: number): void {
   // read its {species, progress, count}, and pulse if a target instance is near. ⚠️ Frozen → pulse OFF
   // (deterministic L2). All reads — no spawn/catch touch. ⚠️ No per-frame alloc: the resolvers are
   // alloc-free and targetForMission fills the reused `targetScratch` (the near-scan allocates nothing).
-  const target = trackedId ? targetForMission(trackedId, journal, targetScratch) : null;
-  // The pulse lights near any animal whose catch would count (catchCountsNow), not just the portrayed stand-in.
+  // T51 — with no mission to show, the chip points to an animal missing from the journal (frameGap, above).
+  const chipId = frameGap ? null : trackedId;
+  let target: CatchTarget | null = null;
+  if (frameGap) {
+    targetScratch.species = signatureSpecies(frameGap.land); // a stand-in only — the chip never shows it
+    targetScratch.progress = frameGap.found;
+    targetScratch.count = frameGap.total;
+    targetScratch.anyAnimal = false;
+    targetScratch.newAnimal = true;
+    target = targetScratch;
+  } else if (chipId) {
+    target = targetForMission(chipId, journal, targetScratch);
+  }
+  // The pulse lights near any animal whose catch would count (catchCountsNow), not just the portrayed stand-in;
+  // on the "New animal" chip, near any animal not yet recorded.
   let near = false;
-  if (!l2Frozen && trackedId !== null && target !== null) {
+  if (!l2Frozen && target !== null) {
     const r2 = TARGET_CHIP.nearRadius * TARGET_CHIP.nearRadius;
     for (const a of game.animals) {
       if (!a.active) continue;
       const dx = a.x - game.player.x;
       const dy = a.y - game.player.y;
       if (dx * dx + dy * dy > r2) continue;
-      if (catchCountsNow(trackedId, a.species, game.currentBiome, game.dayPhase)) {
+      if (frameGap ? !isFound(journal, a.species) : chipId !== null && catchCountsNow(chipId, a.species, game.currentBiome, game.dayPhase)) {
         near = true;
         break;
       }
     }
   }
-  const whereWhen = trackedId ? targetWhereWhen(trackedId, game.currentBiome, game.dayPhase, whereWhenScratch) : null;
-  targetChip.update(target, target ? thumbUrl(target.species) : null, near, whereWhen);
+  const whereWhen = frameGap ?? (chipId ? targetWhereWhen(chipId, game.currentBiome, game.dayPhase, whereWhenScratch) : null);
+  targetChip.update(target, target && !frameGap ? thumbUrl(target.species) : null, near, whereWhen);
   hud.setCredits(journal.credits); // §12 1a — the persistent balance (cheap text set)
   timeIndicator.update(game.dayPhase, game.timeSec);
   // Atmosphere A1: feed the live biome + phase to the ambient soundscape (a no-op until the
