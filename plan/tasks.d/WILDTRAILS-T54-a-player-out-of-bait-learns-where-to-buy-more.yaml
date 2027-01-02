@@ -1,0 +1,101 @@
+- id: WILDTRAILS-T54
+  title: "A player who runs out of bait learns where to buy more"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  depends_on: [WILDTRAILS-T53]
+  risk: high # the pure rule, the notice, the bait panel and their tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/game/World.ts
+    - src/game/GameState.ts
+    - src/utils/constants.ts
+    - src/rendering/BaitPanel.ts
+    - src/main.ts
+    - src/style.css
+    - src/game/__tests__/supply-zone.test.ts
+    - src/game/__tests__/bait-tray.test.ts
+    - src/rendering/__tests__/bait-panel.test.ts
+  design: |
+    Bait is bought only in the Field Supply, a small wooden hut that opens when the player walks into it. When a bait is
+    used up the screen says "Out of seeds!" for 1.4 seconds and nothing more. Neither that notice nor the bait panel
+    mentions the hut. Say where it is, in both places.
+    1. src/game/World.ts: add a pure, exported `nearestHut(world, from, x, y): { land: BiomeId; way: number } | null`.
+       `land` is `from` when that open land has a post in SUPPLY_POSTS, else the open land whose post is nearest to (x, y)
+       in a straight line. `way` is screenWay to the post when it is in this land, else wayToLand to its land (both come
+       from WILDTRAILS-T53). It is called on a press and not in every frame, so it may allocate.
+    2. src/utils/constants.ts, beside BAIT: `BAIT_HELP` with two short texts, which use TARGET_CHIP.ways for the words:
+       - `notice: (bait, way) => "Out of seeds. Bait hut: down and right."`
+       - `panel: (land, way) => "Buy more at the Field Supply, the wooden hut in the Meadow. Go down and right."`
+       The notice stays on one line on a phone (.hud-bait-notice does not wrap), so keep it at most 45 characters for
+       every bait it is used for and every way.
+    3. src/game/GameState.ts, in update(): the two notices about an empty bait (choosing one, and deploying one) use
+       BAIT_HELP.notice, and stay for readingSec(text) from src/utils/reading.ts, which is pure, instead of
+       BAIT.noticeSec. Only seeds, greens and insects get this text. A bait in RESEARCH_GATED_BAITS keeps today's words,
+       because the hut may not sell it yet and the sim cannot see the journal.
+    4. src/rendering/BaitPanel.ts: refresh() gains a last, optional parameter `help = ''`. With a text, one line
+       `.bait-help` stands above the rows, inside `.bait-scroll`, so the player reads it without scrolling. An empty text
+       shows no line. The rows, the order and the press stay as they are.
+    5. src/main.ts, where the bait panel opens (applyPanelTransitions): pass BAIT_HELP.panel with the answer of
+       `nearestHut(game.world, game.currentBiome, game.player.x, game.player.y)`.
+    6. src/style.css: `.bait-help` is quiet, about 13px, at most the panel's width, and wraps.
+    7. Change no price, count, sale, hut place or saved field. Nothing is bought from the panel.
+    Tests: the rule in src/game/__tests__/supply-zone.test.ts, the notice in src/game/__tests__/bait-tray.test.ts, the
+    line in src/rendering/__tests__/bait-panel.test.ts. Add no new test file. All of it is HTML, so none of the 17 stored
+    canvas pictures moves. Put phone pictures of the notice and of the panel, before and after, in the pull request.
+    INVARIANT studied-bait-words-kept: an empty fish, shellfish or meat bait still says only that it is out.
+    INVARIANT wrong-bait-notice-kept: a deployed bait that no near animal eats still says "Wrong bait — ignored".
+    INVARIANT only-the-hut-sells: running out, and opening the bait panel, still add no bait.
+  acceptance:
+    - claim: "In the Meadow at the start, the nearest hut is the Meadow's and lies to the right; in the Hedgerow, which has no hut, it is a hut in an open land, and a hut in a locked land is never named."
+      proof: "unit test: WILDTRAILS-T54 the nearest hut is in this land or in an open one"
+    - claim: "Deploying seeds with none left says that the seeds are out and which way the hut is, and stays long enough to be read."
+      proof: "unit test: WILDTRAILS-T54 an empty bait names the hut and the way"
+    - claim: "The notice is at most 45 characters long for seeds, greens and insects and for every way."
+      proof: "unit test: WILDTRAILS-T54 the notice fits one line on a phone"
+    - claim: "The bait panel shows the line about the hut above its rows."
+      proof: "unit test: WILDTRAILS-T54 the bait panel says where to buy more"
+    - claim: "The bait panel gets the nearest hut when it opens."
+      proof: "grep: nearestHut( in src/main.ts"
+    - claim: "invariant:studied-bait-words-kept an empty fish bait still says only that it is out, with no hut."
+      proof: "unit test: WILDTRAILS-T54 a bait that needs a study keeps its words"
+      kind: guard
+    - claim: "invariant:wrong-bait-notice-kept a bait that the near animal does not eat still brings the wrong-bait notice."
+      proof: "unit test: WILDTRAILS-T54 the wrong bait notice is unchanged"
+      kind: guard
+    - claim: "invariant:only-the-hut-sells after a deploy with none left every bait count is as it was."
+      proof: "unit test: WILDTRAILS-T54 running out adds no bait"
+      kind: guard
+  rationale: |
+    Improvement: a player who has used up a bait is told that it is gone, and not that it can be bought or where.
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: on the sixth press of BAIT the screen says "Out of seeds. Bait hut: right." instead of "Out
+    of seeds!". The bait panel says it too: "Buy more at the Field Supply, the wooden hut in the Meadow. Go right." They
+    walk there, and the credits at the top left turn out to buy something.
+    Why it matters: a player starts with 5 of each bait (BAIT.startingCount), and a catch gives none back
+    (src/game/GameState.ts, resolveOutcome). Six of the studies that open a land need a catch over bait: the Pine Forest
+    (seeds), the Moor and the Alpine (greens), the Cave and the Saltmarsh (insects) and the Estuary (shellfish)
+    (RESEARCH_PROJECTS and MISSIONS in src/utils/constants.ts). So a player without bait and without the hut is stuck.
+    Settled by lookup: does anything lead to the hut today? -> no. The only messages that name the Field Supply come after
+    a study that earns a net or a new bait (applyResearchReward in src/main.ts) and in the texts of such studies. Neither
+    says that it is a building. The shop has no button and no key (src/game/__tests__/supply-zone.test.ts asks for that).
+    The Meadow's hut is at (14, -14), about 20 units from the start, and the screen shows 8 units up and down.
+    Settled by lookup: is it already filed or decided? -> no. A search of plan/ for Field Supply, hut, shop and "Out of"
+    finds no task about it. The rule that only walking in opens the shop is decided and stays.
+    Settled by lookup: is this the earliest decided goal with work left? -> the same goal as WILDTRAILS-T53. T53 shows the
+    way to a land; this task shows the way to the bait.
+    Settled by lookup: does every land have a hut? -> no. SUPPLY_POSTS has 12. The Hedgerow, the Hazel Copse, the Desert
+    and the Savanna have none, so the line names the land of the hut. The Meadow is always open, so there is always one.
+    Settled by lookup: does it touch a "Not now" item? -> no. Prices, sales and the saved journal stay as they are.
+    Settled by lookup: which existing tests change? -> none fails. tracking-puzzle.test.ts asks that the notice contains
+    "Out of", and bait-tray.test.ts that there is one. The three listed files only gain cases.
+    Settled by lookup: does src/game/ stay free of three? -> yes; src/utils/reading.ts imports constants only.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (a player out of bait is told where to buy more) needs the rule, the notice and the panel, so
+    risk high, band span.
+    Overlap: it waits for WILDTRAILS-T53, which adds screenWay, wayToLand and the words for the eight ways.
