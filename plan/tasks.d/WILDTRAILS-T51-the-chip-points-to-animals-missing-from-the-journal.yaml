@@ -1,0 +1,118 @@
+- id: WILDTRAILS-T51
+  title: "With no mission set here, the chip points to animals missing from the journal"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, the chip, the frame loop and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/game/trackedTarget.ts
+    - src/game/catchTarget.ts
+    - src/utils/constants.ts
+    - src/rendering/TargetChip.ts
+    - src/main.ts
+    - src/game/__tests__/tracked-target.test.ts
+    - src/rendering/__tests__/target-chip.test.ts
+  design: |
+    The chip picks only set missions (the ones without `standalone`). There are 12, and they belong to four lands: the
+    Meadow, the Woodland, the Wetland and the Hedgerow. In the other 12 lands the chip points back to one of those four,
+    and once the 12 missions are done it is gone for the rest of the game, unless the player taps Track.
+    1. src/game/trackedTarget.ts: add a pure, exported
+       `newAnimalTarget(override, journal, biome, phase, out): NewAnimalTarget | null`. It fills and returns the reused
+       `out` (the same pattern as targetForMission), with no allocation, because the frame loop calls it:
+       - `land`: the land to look in; `found` and `total`: its recorded animals and all its animals;
+       - `where`: null when `land` is `biome`, else `land`;
+       - `when`: null when at least one animal of `land` that is not recorded is out at `phase` (isActiveAt), else the hour
+         of such an animal that comes soonest, going round dawn, day, dusk, night.
+       The land is chosen like this:
+       a. `override` is a known, unfinished mission (the player tapped Track): return null.
+       b. `biome` has an animal that is not recorded, and either `biome` has no set mission at all, or
+          defaultTrackedMission(journal, biome, phase) is null: `land` is `biome`.
+       c. defaultTrackedMission is null, and `biome` is fully recorded: `land` is the first land in BIOME_ORDER that is open
+          (the Meadow, or in journal.unlockedBiomes) and has an animal that is not recorded.
+       d. Otherwise return null, and the chip does what it does today.
+       Leave defaultTrackedMission and resolveTracked as they are. src/game/ still never imports three.
+    2. src/game/catchTarget.ts: CatchTarget gains `newAnimal?: boolean`. chipName returns TARGET_CHIP.newAnimal when it is
+       set. The `species` field is then only a stand-in and must not be shown.
+    3. src/utils/constants.ts, in TARGET_CHIP: `newAnimal: 'New animal'` and `recorded: 'recorded'`.
+    4. src/rendering/TargetChip.ts: with `newAnimal` the chip reads "New animal", "1/3 recorded", and the line from
+       whereWhenLine ("out at dusk", "Woodland · out at night") when there is one. It draws no portrait and uses the
+       `is-any` class. Its aria-label is "New animal, 1 of 3 recorded, out at dusk. Open the field journal". No name of an
+       animal is anywhere in it: the name stays a surprise (roadmap goal 6). Add `newAnimal` to the signature that guards
+       the rebuild. Every other chip keeps its words and its aria-label.
+    5. src/main.ts, frame loop: after `trackedId`, write `const frameGap = newAnimalTarget(...)` with a second reused
+       scratch object (keep this name and keep the call on one line: a proof looks for it). When it returns a target, feed the chip from it with a null picture (do not call thumbUrl for the stand-in), and light the
+       near pulse for any active animal within TARGET_CHIP.nearRadius that isFound says is not recorded. Call
+       missionPanel.setTracked(null) in that case, because no mission is on the chip then.
+    6. src/main.ts, targetChip.setOnTap: write `const tapGap = newAnimalTarget(...)` first, with the same arguments, so the
+       chip and the tap always agree (keep this name too: a proof looks for it). When it returns a target, open the field journal on that land (setOpen(true), refresh, showLand(land)), where each missing animal
+       already gives one clue (WILDTRAILS-T19). Otherwise open the detail sheet as today.
+    7. Change no mission, price, unlock rule, spawn, catch or saved field.
+    Tests: the rule in a new describe block in src/game/__tests__/tracked-target.test.ts, the chip in
+    src/rendering/__tests__/target-chip.test.ts. Add no new test file. The chip is HTML, so none of the 17 stored canvas
+    pictures moves. Put a phone picture of the chip in the Highlands, before and after, in the pull request.
+    INVARIANT track-wins: a mission the player chose with Track stays on the chip until it is done, in every land.
+    INVARIANT set-mission-first: in a land with an unfinished set mission the chip still shows that mission, however many animals are missing.
+    INVARIANT other-lands-goal-kept: in a land whose own set is done while another land's set is not, the chip still points to the other land's mission.
+  acceptance:
+    - claim: "With every set mission done, in the Highlands with one of its three animals recorded, the target is the Highlands with 1 of 3, and no other land is named."
+      proof: "unit test: WILDTRAILS-T51 with the set missions done the chip points to an animal missing here"
+    - claim: "In the Pine Forest, which has no set mission, the target is a missing Pine Forest animal even while a Wetland mission is open."
+      proof: "unit test: WILDTRAILS-T51 a land with no set of its own shows its own missing animals"
+    - claim: "When no missing animal is out at this hour the target says the soonest hour, and it says no hour when one of them is out now."
+      proof: "unit test: WILDTRAILS-T51 the target says when a missing animal is out"
+    - claim: "When the land is fully recorded and no set mission is left, the target names the first open land with a missing animal and never a locked one, and it is null when every open land is recorded."
+      proof: "unit test: WILDTRAILS-T51 a recorded land sends the player to an open land with a gap"
+    - claim: "The chip reads \"New animal\" with the recorded count and the hour, draws no portrait, and neither its text nor its aria-label holds the name of an animal."
+      proof: "unit test: WILDTRAILS-T51 the new animal chip keeps the name a surprise"
+    - claim: "The frame loop asks the rule which animals are missing before it draws the chip."
+      proof: "grep: const frameGap = newAnimalTarget( in src/main.ts"
+    - claim: "A tap on the chip asks the same rule, so the chip and the tap agree."
+      proof: "grep: const tapGap = newAnimalTarget( in src/main.ts"
+    - claim: "invariant:track-wins with a mission chosen by Track and not done, there is no new-animal target in any land."
+      proof: "unit test: WILDTRAILS-T51 a tapped mission keeps the chip"
+      kind: guard
+    - claim: "invariant:set-mission-first on a new journal in the Meadow there is no new-animal target at any hour, and the pick is still Meadow Survey."
+      proof: "unit test: WILDTRAILS-T51 an unfinished set mission keeps the chip"
+      kind: guard
+    - claim: "invariant:other-lands-goal-kept with the Meadow's set done and the Hedgerow's started, there is no new-animal target in the Meadow, and the pick is still the Hedgerow mission."
+      proof: "unit test: WILDTRAILS-T51 the next land's mission keeps the chip"
+      kind: guard
+  rationale: |
+    Improvement: from the Highlands on, the play screen gives the player no next step.
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where. If that animal is not out at this hour, the screen says when it is."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: in the Highlands, the Coast, the Cave and every other late land the corner now reads, for
+    example, "New animal / 1/3 recorded / out at dusk". It lights up when an animal they have not recorded is near, and a
+    tap opens the journal at that land's clues. Today that corner is empty, or it names a land far behind them.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes. Goals 1 to 6 have their tasks merged
+    (WILDTRAILS-T1 to T19, T43, T44), and goal 7's own tasks (T20, T40, T41, T42, T45) changed what the chip says for a
+    set mission and not what happens when there is none.
+    Settled by lookup: does the chip really go away? -> yes. isTrackable in src/game/trackedTarget.ts skips every
+    `standalone` mission. In MISSIONS (src/utils/constants.ts) only meadow (3), woodland (4), wetland (3) and hedgerow (2)
+    have missions without that mark. src/game/__tests__/missions.test.ts says it too: "Even with every progression mission
+    done, the chip falls to null".
+    Settled by lookup: is it already filed or decided? -> no shard in plan/tasks.d/ covers a chip with no set mission.
+    WILDTRAILS-T18 decided that the chip never picks a land's side mission by itself; this task keeps that, and its test
+    still passes, because defaultTrackedMission and resolveTracked do not change. Ids T46 to T50 are in no file of this
+    repository's main. Open pull requests could not be read in this run.
+    Settled by lookup: did a decision want the chip hidden? -> docs/catch-target-hud-recon.md hides it "when all done".
+    While animals are missing not all is done. docs/ux-bugfix-recon.md (P4) wants the goal for the land the player is in,
+    and this task does that for the lands that had none.
+    Settled by lookup: why not show the land's research riddle on the chip? -> the chip would name the animal, and the
+    riddle asks the player to identify it ("Identify it from your field guide", MISSIONS in src/utils/constants.ts).
+    Settled by lookup: does the journal have something to open? -> yes; JournalPanel.showLand opens one land, and a
+    missing animal in an open land gives its hour or its diet (src/rendering/JournalPanel.ts, missingClue).
+    Settled by lookup: which existing tests change? -> none fails; the two listed test files only gain cases.
+    e2e/validation.spec.ts taps the chip on a new journal in the Meadow, which still shows a mission.
+    Settled by lookup: does it touch a "Not now" item? -> no; display only.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository; plan/roadmap.md,
+    docs/ and plan/tasks.d/ hold what is decided.
+    Span (Rule 19): one claim (the chip always has a next step while an animal is missing) needs the rule, the chip and the
+    frame loop together, so risk high, band span.
+    Overlap: WILDTRAILS-T52 also edits src/main.ts (one line) and src/utils/constants.ts (one label), in other places.

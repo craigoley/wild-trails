@@ -1,0 +1,105 @@
+- id: WILDTRAILS-T52
+  title: "The Research button shows when a study that opens a new land can start"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, the button, the panel's card, the style and their tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.8
+  files:
+    - src/game/Research.ts
+    - src/input/Controls.ts
+    - src/rendering/ResearchPanel.ts
+    - src/utils/constants.ts
+    - src/main.ts
+    - src/style.css
+    - src/game/__tests__/research.test.ts
+    - src/input/__tests__/controls-icons.test.ts
+    - src/rendering/__tests__/research-panel.test.ts
+  design: |
+    Eleven lands open only through a research study such as "Highlands Access". Each of those studies costs 0 credits, and
+    it counts a catch only after the player has pressed Start in the research panel (evaluateResearch in
+    src/game/Research.ts skips a study that is not started). The play screen never says that such a study is waiting.
+    1. src/game/Research.ts: add two pure, exported functions that allocate nothing:
+       - `isLandStudyWaiting(journal, id): boolean`: true when the study's reward is `biome-access`, its land is not in
+         journal.unlockedBiomes, the land where its catches are made is open (BIOMES[land].unlocked, or in
+         journal.unlockedBiomes), and canStartResearch(journal, id) is true.
+       - `landStudyWaiting(journal): boolean`: true when that holds for any id in RESEARCH_ORDER.
+    2. src/input/Controls.ts: keep a handle on the Research button and add `setResearchWaiting(waiting: boolean)`. It
+       toggles the class `has-waiting` and sets the aria-label to "Research, a study that opens a new land is ready to
+       start" or back to "Research". Return early when nothing changed, as setCurrentBait does, because the frame loop
+       calls it. The glyph, the key (R) and the press stay as they are.
+    3. src/style.css: `.hud-topright .action-btn.has-waiting` gets `position: relative` and a small, still, solid dot
+       (::after, about 10px, sun gold #ffd166 with a dark edge) at its top right corner. It does not move the button or
+       catch a press (pointer-events: none), and it does not blink.
+    4. src/rendering/ResearchPanel.ts, row(): a card whose study is waiting gets one short line under its blurb, in a
+       `.research-waiting` element with the same gold dot: PANEL_LABELS.studyWaiting(land name). So the player who follows
+       the dot sees which card it meant. The line goes away when the study is started.
+    5. src/utils/constants.ts, in PANEL_LABELS:
+       `studyWaiting: (land) => "Opens the <land>. Only catches after you start it count."`
+    6. src/main.ts: in the frame loop, beside the other controls.set… calls, add
+       `controls.setResearchWaiting(landStudyWaiting(journal));`
+    7. Change no study, cost, count, unlock rule or saved field. A study is never started for the player.
+    Tests: the rule in a new describe block in src/game/__tests__/research.test.ts, the button in
+    src/input/__tests__/controls-icons.test.ts, the card in src/rendering/__tests__/research-panel.test.ts. Add no new test
+    file. All of it is HTML, so none of the 17 stored canvas pictures moves. Put a phone picture of the button and of the
+    card, before and after, in the pull request.
+    INVARIANT new-player-sees-no-dot: on a new journal no study is waiting, so the first screen looks as it does today.
+    INVARIANT other-studies-unmarked: a study that opens no land, such as the hedgehog study, never gets the line.
+    INVARIANT study-rules-kept: a catch made before a study is started still does not count for it.
+  acceptance:
+    - claim: "When the Woodland opens, the Pine Forest study is waiting; when it is started, nothing is waiting."
+      proof: "unit test: WILDTRAILS-T52 a land study waits from the moment its land opens until it is started"
+    - claim: "A study is not waiting when the land where its catches are made is locked, and not when the land it opens is open already."
+      proof: "unit test: WILDTRAILS-T52 a land study the player cannot use is not waiting"
+    - claim: "While a study waits the Research button carries the dot's class and says so in its aria-label, and both go away afterwards."
+      proof: "unit test: WILDTRAILS-T52 the Research button shows and says that a study is waiting"
+    - claim: "In the research panel the waiting card says which land it opens and that only later catches count, and the line is gone once the study is started."
+      proof: "unit test: WILDTRAILS-T52 the waiting card says what it opens"
+    - claim: "The frame loop keeps the button up to date."
+      proof: "grep: controls.setResearchWaiting(landStudyWaiting(journal)) in src/main.ts"
+    - claim: "The dot has its own style."
+      proof: "grep: has-waiting::after in src/style.css"
+    - claim: "invariant:new-player-sees-no-dot on a new journal no study is waiting."
+      proof: "unit test: WILDTRAILS-T52 a new journal has no study waiting"
+      kind: guard
+    - claim: "invariant:other-studies-unmarked the hedgehog study's card has no such line, whether the player can pay for it or not."
+      proof: "unit test: WILDTRAILS-T52 a study that opens no land has no waiting line"
+      kind: guard
+    - claim: "invariant:study-rules-kept a Woodland catch made before the Pine Forest study is started does not count for it."
+      proof: "unit test: WILDTRAILS-T52 a catch before the start still does not count"
+      kind: guard
+  rationale: |
+    Improvement: a player catches animals for a study that was never started, and nothing on the play screen says so.
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: when a land opens whose neighbor needs a study, a small gold dot sits on the Research button.
+    The panel then shows the card it meant: "Opens the Pine Forest. Only catches after you start it count." One tap on
+    Start, and every catch from then on brings the next land closer.
+    Settled by lookup: is this the earliest decided goal with work left? -> yes, the same goal as WILDTRAILS-T51. T51 tells
+    the player which animal to look for; this task tells them how the next land opens once the animals here are recorded.
+    Settled by lookup: how many lands need such a study? -> 11 of the 15 that start locked: every `biome-access` reward in
+    RESEARCH_PROJECTS (src/utils/constants.ts). Only the Woodland, the Hedgerow, the Wetland and the Hazel Copse open by
+    missions alone, and the Meadow is open from the start.
+    Settled by lookup: do earlier catches count? -> no; evaluateResearch skips a study that is not started
+    (`if (!s?.started || s.completed) continue;` in src/game/Research.ts), and each of these studies needs 4 catches.
+    Settled by lookup: is the step shown anywhere today? -> only inside panels: the missions panel writes "+ start the
+    "Highlands Access" research" (UNLOCK_COPY.andResearchProject) and the research panel shows the card with a Start
+    button, among others. Neither says that catches before the start are lost. missionBannerMessages says nothing either
+    when a set is done whose next land needs a study.
+    Settled by lookup: is it already filed or decided? -> no. A search of plan/ for a badge, a dot or a nudge on a button
+    finds nothing. docs/research-grouping-recon.md asks that there is never a "silent wall", which this follows. Open pull
+    requests could not be read in this run.
+    Settled by lookup: why not start the study for the player, or count earlier catches? -> that would change the unlock
+    rules, which the roadmap lists under "Not now".
+    Settled by lookup: does the dot add motion or hide from some players? -> no; it stands still (WILDTRAILS-T13), and the
+    aria-label says the same to a screen reader (roadmap goal 2).
+    Settled by lookup: which existing tests change? -> none fails. controls-icons.test.ts asks only that the button has a
+    label and an svg, and research-panel.test.ts counts cards, which stay the same. The three listed files gain cases.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): one claim (the player is shown the study that opens the next land) needs the rule, the button and the
+    card it points to, so risk high, band span.
+    Overlap: WILDTRAILS-T51 also edits src/main.ts and src/utils/constants.ts, in other places.
