@@ -56,6 +56,25 @@ describe('MissionPanel — tap-to-track (the chip’s override)', () => {
     expect(btn.classList.contains('is-tracked')).toBe(true); // reflected in place (no full refresh)
     document.body.innerHTML = '';
   });
+
+  it('WILDTRAILS-T45 the missions panel marks the mission on the chip', () => {
+    const container = document.createElement('div');
+    const panel = new MissionPanel(container);
+    const journal = createJournal();
+    const telemetry = { offered: 0, started: 0, progressed: 0, completed: 0, rewardsClaimed: 0 };
+
+    panel.setTracked('meadow-dawn');
+    panel.refresh(journal, telemetry, false);
+    expect(container.querySelector('.mission-track.is-tracked')?.getAttribute('data-mid')).toBe('meadow-dawn');
+
+    panel.setTracked('meadow-dusk');
+    panel.refresh(journal, telemetry, false);
+    const tracked = container.querySelectorAll<HTMLButtonElement>('.mission-track.is-tracked');
+    expect(Array.from(tracked, (button) => [button.dataset.mid, button.textContent])).toEqual([
+      ['meadow-dusk', '◉ Tracking'],
+    ]);
+    expect(container.querySelector('.mission-track[data-mid="meadow-dawn"]')?.textContent).toBe('◎ Track');
+  });
 });
 
 describe('WILDTRAILS-T40 the chip names what the mission counts', () => {
