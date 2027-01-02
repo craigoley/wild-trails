@@ -1,0 +1,76 @@
+- id: WILDTRAILS-T57
+  title: "The game asks the browser to keep a journal that holds an animal"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: low
+  priority: 0.6
+  files:
+    - src/state/Journal.ts
+    - src/state/__tests__/journal-storage.test.ts
+  design: |
+    A browser may delete a site's data without a word when the device runs out of space. It spares a site that has asked
+    for lasting storage with navigator.storage.persist(). The game never asks. Let it ask once there is something to lose.
+    1. src/state/Journal.ts: add a small function, not exported, that asks for lasting storage. It runs at most once per
+       page (a module variable, set before the first await). It does nothing when navigator, navigator.storage or its
+       persist method is missing. It calls navigator.storage.persisted() first and stops when that is true. Otherwise it
+       calls navigator.storage.persist(). It swallows every error and every rejection, and nothing waits for it.
+    2. src/state/Journal.ts, saveJournal: call it after setItem has succeeded, and only when foundCount(journal) is above
+       0. It is not called when the write failed or was skipped. saveJournal stays synchronous.
+    3. Say in the doc comment at the top of the file what is asked for and when. Show no text in the game, keep no new
+       field, and leave the schema version alone.
+    Tests: new cases in src/state/__tests__/journal-storage.test.ts, with a stubbed navigator and localStorage. The
+    module variable lasts for the page, so load the module again for each case (vi.resetModules and a dynamic import).
+    Add no new test file. In the pull request, say what navigator.storage.persisted() gave in a real browser before and
+    after a catch. Firefox shows its own question; say when it came up.
+    INVARIANT save-without-the-request: where the browser cannot be asked, or refuses, the journal is saved as today.
+    INVARIANT failed-save-asks-nothing: a save that storage refuses still throws nothing, and it asks for nothing.
+  acceptance:
+    - claim: "The first save of a journal that holds an animal asks the browser for lasting storage."
+      proof: "unit test: WILDTRAILS-T57 the first animal in the journal asks the browser to keep it"
+    - claim: "With lasting storage not yet granted, ten saves on one page look it up once and ask once."
+      proof: "unit test: WILDTRAILS-T57 the browser is asked once per page"
+    - claim: "When the browser says the storage is lasting already, the game looks that up and does not ask."
+      proof: "unit test: WILDTRAILS-T57 storage that is lasting already is not asked for again"
+    - claim: "A save of a journal without an animal asks for nothing."
+      proof: "unit test: WILDTRAILS-T57 an empty journal asks for nothing"
+      kind: guard
+    - claim: "invariant:save-without-the-request with no navigator.storage, or with one that rejects, the stored journal is the same text as today and nothing is thrown."
+      proof: "unit test: WILDTRAILS-T57 a browser that cannot be asked still saves the journal"
+      kind: guard
+    - claim: "invariant:failed-save-asks-nothing when setItem throws, saveJournal throws nothing and the browser is not asked."
+      proof: "unit test: WILDTRAILS-T57 a refused save asks for nothing"
+      kind: guard
+  rationale: |
+    Fix: a phone that runs out of space may delete the whole journal, and the game never asked it not to.
+    Roadmap goal 1 (decided), "The journal is never lost": "The player's catches, research and unlocked lands stay on the
+    device through every update, rollback and full or blocked storage."
+    (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player can rely on: they fill the journal, leave the game for some weeks while the phone fills up with
+    photos, and find their animals and lands when they come back. They see nothing new, except in Firefox, which asks
+    them whether the site may keep its data. It asks at the first catch, when there is something to keep, and it may ask
+    again on a later visit when the player gave no answer.
+    Settled by lookup: does a browser delete the data? -> yes. Under storage pressure "the data from the least recently
+    used origin is deleted", all of it at once. This "skips over origins that have been granted data persistence by using
+    navigator.storage.persist()"
+    (https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria).
+    Settled by lookup: does the player get a question? -> only in Firefox. Safari and most Chromium browsers "automatically
+    approve or deny the request based on the user's history of interaction with the site" (the same page). So a refusal on
+    the first visit is normal, and each later visit asks again.
+    Settled by lookup: does the game ask today? -> no. A search of src/, plan/ and docs/ for navigator finds only the
+    vibration in src/input/haptics.ts.
+    Settled by lookup: is it already filed or decided? -> no. Goal 1's tasks cover a rollback (WILDTRAILS-T1), blocked
+    storage (T17) and two tabs (T55).
+    Settled by lookup: does it touch a "Not now" item? -> no. It sends nothing over the network, and the journal holds the
+    same fields in the same version.
+    Settled by lookup: which existing tests change? -> none fails. Their navigator has no storage, so nothing is asked.
+    The listed test file gains cases.
+    Not settled: Safari also deletes a site's data after seven days of use without a visit, when tracking prevention is on
+    (the same page). The page does not say whether lasting storage stops that, so this task does not claim it.
+    Not settled: no source read in this run names localStorage in the rule on storage pressure. The rule is written for
+    the data of an origin.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Overlap: none. WILDTRAILS-T56 (open) edits src/input/, and WILDTRAILS-T58 edits src/audio/ and src/main.ts.
