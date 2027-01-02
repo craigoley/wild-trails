@@ -67,6 +67,7 @@ import {
   loadJournal,
   recordCatch,
   setBaitCounts,
+  takeOtherTabsJournal,
   type JournalStorageState,
 } from './state/Journal';
 import { addCredits, creditsForCatch } from './game/Economy';
@@ -118,7 +119,7 @@ const bootSeed = testSeed !== null ? testSeed : (Date.now() & 0xffffffff) >>> 0;
 const l2Frozen = isFrozen(); // L2 visual scenes pause the sim for a deterministic capture
 const game = createGameState(bootSeed);
 // The persistent Field Journal — the fleet's first real localStorage collection.
-// Loaded once at boot (safe no-op in private mode); the journal lives HERE at the
+// Loaded at boot and joined with saves from other tabs, the journal lives HERE at the
 // boundary (cross-session meta-progress), not in the per-run GameState. A catch
 // records into it + persists (the impure save stays out of the deterministic sim).
 const journal = loadJournal();
@@ -149,6 +150,7 @@ game.season = readTestSeason() ?? seasonOf(new Date());
 // (catch / mission) + bait deploy + tab blur — never per-frame.
 const autosave = createAutosaver();
 const persist = (): void => {
+  takeOtherTab();
   setBaitCounts(journal, game.bait.counts);
   autosave(journal);
 };
@@ -307,6 +309,24 @@ const shopPanel = new ShopPanel(app, persist, (toolId) => {
   game.tool = toolId;
   persist();
 });
+
+function takeOtherTab(): boolean {
+  if (!takeOtherTabsJournal(journal)) return false;
+  restoreBaitCounts(game.bait, journal.bait);
+  game.tool = journal.activeTool;
+  let openedLand = false;
+  for (const id of journal.unlockedBiomes) {
+    if (Object.hasOwn(game.world.biomes, id) && unlockBiome(game.world, id as BiomeId)) openedLand = true;
+  }
+  worldRenderer.setThriving(thrivingByBiome(journal));
+  if (openedLand) worldRenderer.refresh(game.world);
+  journalPanel.refresh(journal);
+  refreshMissionPanel();
+  researchPanel.refresh(journal);
+  shopPanel.refresh(journal, game.bait);
+  return true;
+}
+
 // Walk-in state for the supply post — fires the panel open on the entry edge only.
 // Walk-in tracking: detect the close EDGE (open→closed) to step the player out.
 let shopWasOpen = false;
@@ -331,6 +351,19 @@ maybeFireWin(); // boot check (a pre-#10 completed save earns its celebration no
 // never re-onboarded. The contextual prompts flow through the game.notice channel.
 const firstRun = foundCount(journal) === 0;
 const onboarding = createOnboarding(firstRun);
+
+function catchUpWithOtherTab(): void {
+  if (takeOtherTab() && foundCount(journal) > 0) skipOnboarding(onboarding);
+}
+
+if (!l2Frozen) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') catchUpWithOtherTab();
+  });
+  window.addEventListener('pageshow', catchUpWithOtherTab);
+  window.addEventListener('storage', catchUpWithOtherTab);
+}
+
 let hasMoved = false;
 const onboardSit = { moved: false, animalNearby: false, calmInReach: false, caughtAny: false };
 const showOnboardPrompt = (step: PromptStep): void => {

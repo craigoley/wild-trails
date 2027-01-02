@@ -12,6 +12,8 @@
  *  - The schema is VERSIONED; load routes through `migrate`, which UPGRADES old
  *    stores step by step (v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7) rather than resetting them.
  *    An old player keeps every caught species and gains new fields at safe defaults.
+ *  - Tabs share one journal. When another tab saves, we join its lasting progress
+ *    with ours and use its credits, bait and equipped net.
  *
  * SCHEMA v7: species dex + missions progress + rank points + mission-granted
  * biome unlocks + durable bait counts + `won` flag + `credits` balance (§12) +
@@ -22,6 +24,7 @@
 import { BAIT, BAIT_ORDER, startingBaitCount, STARTER_TOOL, TOOL_ORDER, TOOLS, type BaitId, type BiomeId, type ToolId } from '../utils/constants';
 
 const STORAGE_KEY = 'wild-trails:journal';
+let lastJournalText: string | null = null;
 
 /** Current persisted schema version. Bump + add a `migrate` step when the shape
  *  changes incompatibly, so old stores upgrade rather than reset. */
@@ -361,11 +364,69 @@ export function migrate(parsed: unknown): Journal {
 export function loadJournal(): Journal {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    lastJournalText = raw;
     if (!raw) return createJournal();
     return migrate(JSON.parse(raw));
   } catch {
     return createJournal();
   }
+}
+
+/** Join another tab's saved progress into the live journal without writing to storage. */
+export function takeOtherTabsJournal(journal: Journal): boolean {
+  let raw: string;
+  let other: Journal;
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === null || stored === lastJournalText) return false;
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed !== 'object' || parsed === null) return false;
+    const version = (parsed as Record<string, unknown>).schemaVersion;
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > JOURNAL_SCHEMA_VERSION) {
+      return false;
+    }
+    raw = stored;
+    other = migrate(parsed);
+  } catch {
+    // An inaccessible store or corrupt payload leaves the live journal intact.
+    return false;
+  }
+
+  for (const [id, record] of Object.entries(other.species)) {
+    const current = Object.hasOwn(journal.species, id) ? journal.species[id] : undefined;
+    journal.species[id] = current
+      ? {
+          caught: true,
+          catchCount: Math.max(current.catchCount, record.catchCount),
+          firstCaughtAt: Math.min(current.firstCaughtAt, record.firstCaughtAt),
+        }
+      : record;
+  }
+  for (const [id, record] of Object.entries(other.missions)) {
+    const current = Object.hasOwn(journal.missions, id) ? journal.missions[id] : undefined;
+    journal.missions[id] = current
+      ? { progress: Math.max(current.progress, record.progress), completed: current.completed || record.completed }
+      : record;
+  }
+  for (const [id, record] of Object.entries(other.research)) {
+    const current = Object.hasOwn(journal.research, id) ? journal.research[id] : undefined;
+    journal.research[id] = current
+      ? {
+          started: current.started || record.started,
+          progress: Math.max(current.progress, record.progress),
+          completed: current.completed || record.completed,
+        }
+      : record;
+  }
+  journal.unlockedBiomes = [...new Set([...journal.unlockedBiomes, ...other.unlockedBiomes])];
+  journal.ownedTools = TOOL_ORDER.filter((id) => journal.ownedTools.includes(id) || other.ownedTools.includes(id));
+  journal.rankPoints = Math.max(journal.rankPoints, other.rankPoints);
+  journal.won ||= other.won;
+  journal.credits = other.credits;
+  journal.bait = other.bait;
+  journal.activeTool = other.activeTool;
+  lastJournalText = raw;
+  return true;
 }
 
 /** True when the stored text is a journal that a NEWER build wrote. Text that does not parse is not one. */
@@ -418,7 +479,9 @@ export function journalStorageState(
 export function saveJournal(journal: Journal): void {
   try {
     if (isFromNewerBuild(localStorage.getItem(STORAGE_KEY))) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(journal));
+    const raw = JSON.stringify(journal);
+    localStorage.setItem(STORAGE_KEY, raw);
+    lastJournalText = raw;
   } catch {
     // Private-mode / quota failure: keep running with the in-memory journal.
   }
