@@ -1,0 +1,128 @@
+- id: WILDTRAILS-T61
+  title: "The player looks like a friendly young naturalist who stands out on every ground"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the sizes and colours live in constants, the model and its tests in rendering, the stored pictures in e2e (Rule 19)
+  band_meaning: span
+  priority: 1
+  files:
+    - src/utils/constants.ts
+    - src/rendering/models/castParts.ts
+    - src/rendering/models/builders.ts
+    - src/rendering/EntityRenderer.ts
+    - src/rendering/__tests__/naturalist-look.test.ts
+    - src/rendering/__tests__/player-kit.test.ts
+    - src/rendering/__tests__/cj3-legs.test.ts
+    - src/rendering/__tests__/cj3b-arms.test.ts
+    - e2e/visual.spec.ts-snapshots/alpine-summit-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/cave-dark-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/coast-shore-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-mudflat-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/estuary-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hazel-copse-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/hedgerow-corridor-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-autumn-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-cover-hide-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-day-start-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-spring-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/meadow-winter-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/moor-heather-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/pine-forest-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/riverbank-river-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/tidal-saltmarsh-visual-linux.png
+    - e2e/visual.spec.ts-snapshots/wetland-water-pond-visual-linux.png
+  design: |
+    Today buildPlayerModel (src/rendering/models/builders.ts) makes a figure 1.23 units tall from plain cylinders in six
+    browns, with no face. Its material has depthTest false, so that no tree hides the player. That also means the parts
+    of the figure do not hide one another: whatever is drawn last shows, so the pack can show through the chest. A face
+    would show through the back of the head in the same way. Fix this first, or no detail can be read.
+    1. src/rendering/models/castParts.ts (new), shared by the player and later by the animals:
+       - castMaterial(): one flat-shaded MeshStandardMaterial with vertexColors, opaque, depthTest and depthWrite on. Its
+         vertex shader moves the depth of the figure in front of the whole world, so that its parts hide one another and
+         still no tree hides it. With onBeforeCompile, after `#include <project_vertex>`, squeeze gl_Position.z into the
+         nearest 5 hundredths of the depth range (a constant in CAST_DEPTH). The camera is orthographic, near 0.1 and far
+         200, and no ground or tree on screen comes nearer to it than about 20 units, so that slice is free.
+       - bakeParts(parts): paints each primitive in its colour and joins all of them into one geometry with
+         mergeGeometries, as src/rendering/GroundDetail.ts does. Each piece that moves on its own is one mesh.
+       Every mesh keeps ENTITY_RENDER_ORDER. The animals keep their own material until their land is redrawn.
+    2. src/rendering/models/builders.ts, buildPlayerModel: a young naturalist, drawn in code.
+       - Bigger and friendlier: at least 1.6 units tall, with a large round head (at least 0.5 units across), a short
+         sturdy body, and hands and boots that can be seen.
+       - A face at the front (+z): two dark eyes with a light glint, a small nose, a smile, cheeks, and hair under the hat.
+       - A brimmed hat with a band, set back so that the camera, which looks down at about 35 degrees, sees the face. A
+         scarf with a loose end, a backpack with a pocket and a bedroll, a jacket with a collar and a belt, and boots
+         with pale soles.
+       - Return the parts that move, each a Group at its joint: group, upper (the body above the hips, with arms, pack
+         and head), head, eyes, armL, armR, legL, legR, kneeL, kneeR. WILDTRAILS-T62 moves them.
+    3. src/utils/constants.ts, PLAYER_MODEL: the new sizes and colours. Choose a warm bright jacket (a coral red such as
+       0xd9483b is far from every ground colour in the game), a light hat, and a scarf in a third clear colour. Delete
+       the comments that ask for earthy browns, no face and unchanged proportions: the owner has now decided otherwise.
+    4. src/rendering/EntityRenderer.ts: take the limbs from the new PlayerModel. The legs, the arms, the lean and the
+       crouch move as they do today. WILDTRAILS-T62 improves them.
+    Tests: the new file src/rendering/__tests__/naturalist-look.test.ts. Measure colour distance as
+    season-contrast.test.ts does, with gradedGround and the snow blend, and multiply the jacket and the ground by the
+    DAYLIGHT entry for the hour. player-kit, cj3-legs and cj3b-arms pin the old sizes, the old brown palette and one
+    mesh for each limb. Change only those pins, and keep what they say about the swing of the arms and the legs.
+    Pictures: the player stands in the middle of all 17 stored pictures. Renew them as e2e/README.md says under "Seeding /
+    updating the visual baselines". In the pull request show before and after, close up (front, side and back) and at play
+    size at 390x844, by day and at night, in the Meadow and on the snow. Look at the close-ups and go on until the figure
+    is charming, not only correct. Say that it was not tried on a real phone.
+    INVARIANT over-the-world: every mesh of the player still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT feet-on-the-ground: the player model still has its lowest point at y = 0 and faces +z.
+    INVARIANT limbs-at-rest: the arm and leg pivots are still straight when the model is built.
+  acceptance:
+    - claim: "The player stands at least 1.6 units tall, and the head is at least 0.5 units across."
+      proof: "unit test: WILDTRAILS-T61 the player is bigger and has a clear head"
+    - claim: "The player has two eyes at the front of the head, and a hat, a scarf, a backpack and boots, each in its own colour."
+      proof: "unit test: WILDTRAILS-T61 the player has a face, a hat, a scarf, a pack and boots"
+    - claim: "On the ground of every land, in every season, by day and at night, the jacket is at least 30 away from the ground in CIE76 colour distance."
+      proof: "unit test: WILDTRAILS-T61 the jacket stands out on every ground by day and by night"
+    - claim: "The parts of the player hide one another: the material tests depth, and its shader moves the whole figure in front of the world."
+      proof: "unit test: WILDTRAILS-T61 the near side of the player hides the far side"
+    - claim: "The player takes at most 12 draws, as many as before, and at most 4000 triangles."
+      proof: "unit test: WILDTRAILS-T61 the player costs a phone no more draws"
+    - claim: "The player that the game draws is made of the joined, painted parts."
+      proof: "grep: bakeParts( in src/rendering/models/builders.ts"
+    - claim: "invariant:over-the-world every mesh of the player still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T61 the player still draws over the world"
+      kind: guard
+    - claim: "invariant:feet-on-the-ground the player model still has its lowest point at y = 0 and faces +z."
+      proof: "unit test: WILDTRAILS-T61 the player still stands on the ground"
+      kind: guard
+    - claim: "invariant:limbs-at-rest the arm and leg pivots are still straight when the model is built."
+      proof: "unit test: WILDTRAILS-T61 the limbs are still straight at rest"
+      kind: guard
+  rationale: |
+    The owner asked for this in note-eb78539480fdbe21 (2027-01-02), before every other roadmap goal: "Today the player is
+    a tiny brown block in the middle of a dark field: I can hardly see a person, and the browns blend into the ground."
+    The note wants "a charming young naturalist I would want to play as", with "a clear head, face, hat, scarf, backpack
+    and boots, in colours that stand out on every ground, by day and by night".
+    What the player notices: on the first screen a young explorer in a bright jacket looks back at them.
+    The note holds several wishes, so it became five tasks: this one (how the player looks), WILDTRAILS-T62 (how the
+    player moves), WILDTRAILS-T63 and T64 (how the Meadow animals look and move) and WILDTRAILS-T65 (the size on a phone).
+    Settled by lookup: why does the player not read as a person? -> three causes. PLAYER_MODEL in src/utils/constants.ts
+    has a brown shirt, trousers, hat, pack and straps and a tan head "no facial features". The figure is 1.23 units tall
+    at about 53 px for a unit on a 390x844 screen. And flatMat in src/rendering/models/builders.ts sets depthTest false,
+    so parts do not hide one another. src/rendering/thumbnailRenderer.ts turns it back on "so the model self-occludes".
+    Settled by lookup: was a faceless brown figure decided? -> yes, by docs/naturalist-character-recon.md ("no
+    faces/fingers", kit only, no change of proportion). The owner's note replaces that.
+    Settled by lookup: is it already filed? -> no. No task in plan/tasks.d/ changes the player's model.
+    Settled by lookup: can the depth change for the player alone? -> yes. Five land tests (alpine, estuary, highlands,
+    moor, tidal) pin depthTest false for animals of those lands, and those keep flatMat. The net and the "!" draw later
+    with depthTest false, so they still lie on top.
+    Settled by lookup: does a coral jacket meet the limit? -> worked out by hand for three cases: 52 on the desert sand by
+    day, 44 there at night, 68 on the heather. The test decides for the other lands and seasons.
+    Settled by lookup: how many draws today? -> 12 meshes: torso, head, hat (3), pack, straps (2), arms (2), legs (2).
+    Settled by lookup: which existing tests change? -> player-kit, cj3-legs and cj3b-arms. season-contrast also builds the
+    player, but asks only for opaque meshes in the right order, and still passes.
+    Settled by lookup: does it move stored pictures? -> yes, all 17, by less than the 2% that the nightly check allows.
+    They are renewed so that they show the real game.
+    Settled by lookup: does it touch a "Not now" item? -> no. Nothing saved, priced or unlocked changes.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Not settled: the shader step was reasoned from the camera's numbers and not run. Another way is fine if the parts hide
+    one another and no tree hides the player.
+    Span (Rule 19): the look, its sizes and colours, and the tests and pictures that pin the old look land together.

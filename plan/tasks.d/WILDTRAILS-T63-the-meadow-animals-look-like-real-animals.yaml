@@ -1,0 +1,107 @@
+- id: WILDTRAILS-T63
+  title: "The four Meadow animals look like real animals, in the field and in the journal"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the coats live in constants, the models and their tests in rendering (Rule 19)
+  band_meaning: span
+  depends_on: [WILDTRAILS-T61]
+  priority: 0.96
+  files:
+    - src/rendering/models/meadow.ts
+    - src/rendering/models/castParts.ts
+    - src/rendering/models/builders.ts
+    - src/utils/constants.ts
+    - src/rendering/__tests__/meadow-looks.test.ts
+    - src/rendering/__tests__/deer-outlines.test.ts
+  design: |
+    Today the field mouse, the rabbit, the quail and the hedgehog are spheres, cones and cylinders in one body colour and
+    one accent, with no eyes. Draw each as its own animal, and give later lands a pattern to follow.
+    1. src/rendering/models/meadow.ts (new): one builder for each animal, made with castMaterial and bakeParts from
+       src/rendering/models/castParts.ts (WILDTRAILS-T61). Shape bodies from several blended, stretched primitives, so that
+       chest, belly and rump can be told apart. Every animal has a shaped head with a muzzle or a beak, two dark eyes with a
+       light glint, legs with feet, and a tail. Its own marks:
+       - Field mouse: sandy brown back, white belly and feet, large round ears with pink insides, big eyes, a pink nose,
+         whiskers, a long thin tail.
+       - Rabbit: grey-brown coat, paler belly, a rusty patch on the neck, long ears with pink insides, strong hind legs
+         with long feet, a tail that is white below.
+       - Quail: a round streaked brown bird with a buff breast, a dark crown with a pale stripe over the eye, pale streaks on
+         the sides, folded wings, a short beak, and the small plume it has today.
+       - Hedgehog: a coat of brown spines with cream tips, a soft pale face, a long snout with a black nose, small round
+         ears, short legs.
+    2. Put each part that moves in its own Group at its joint and name it: head, eyes, earL, earR, tail, and legs by their
+       place (legFL, legFR, legBL, legBR, or legL and legR for the quail). Leave out a part that the animal does not have.
+       WILDTRAILS-T64 moves them. buildAnimalModel still returns one Group that stands at y = 0 and faces +z.
+    3. src/rendering/models/builders.ts, buildAnimalModel: these four species go to buildMeadowAnimal(def), the one export of
+       meadow.ts, which picks the builder for the animal. All others go to today's builders. Delete no builder: the jackrabbit, the tortoise and many birds still use them.
+    4. src/utils/constants.ts: a SPECIES_COAT table, filled for the Meadow only, with a name for each colour, and the sizes of
+       the new shapes. Keep `kind` in SPECIES_MODEL (cave-outlines.test.ts pins it). Do not change SPECIES.
+    The journal portrait, the card for a new animal and the chip draw through buildAnimalModel
+    (src/rendering/thumbnailRenderer.ts), so they show the new animals at once. The portrait frees the geometry of the
+    model it built, so do not share geometry between it and the field.
+    Tests: the new file src/rendering/__tests__/meadow-looks.test.ts. The portrait needs WebGL to draw, so check its use of
+    buildAnimalModel in its source, as thumbnail-srgb.test.ts does. In deer-outlines.test.ts the case for hares looks for
+    four cylinders as the rabbit's legs: take only the rabbit out of that list, as it has its own legs now.
+    In the pull request show each animal before and after: close up from the front and the side, at play size at 390x844, and
+    its portrait in the journal. Look at the close-ups and go on until each is an appealing animal, not only a correct one.
+    Say that it was not tried on a real phone.
+    INVARIANT four-outlines: any two Meadow animals still differ by a fifth or more in height, length or height to length.
+    INVARIANT on-the-ground: each of the four models still has its lowest point at y = 0.
+    INVARIANT over-the-world: every mesh of the four still draws at ENTITY_RENDER_ORDER with an opaque material.
+    INVARIANT catch-unchanged: the four keep their size, catch rate, flee speed, detection radius, bait and activity window.
+    INVARIANT portrait-shares-model: the journal portrait still draws the animal with buildAnimalModel.
+  acceptance:
+    - claim: "Each of the four Meadow animals has a head with two eyes, legs and a tail, and ears or a beak, and each of these that moves is a named part."
+      proof: "unit test: WILDTRAILS-T63 each Meadow animal has a face, legs and a tail"
+    - claim: "Each of the four wears at least three coat colours besides its eyes, and its belly or face is lighter than its back."
+      proof: "unit test: WILDTRAILS-T63 each Meadow animal has natural colours and markings"
+    - claim: "The near side of each of the four hides its far side, so no eye shows through the head."
+      proof: "unit test: WILDTRAILS-T63 the near side of a Meadow animal hides the far side"
+    - claim: "Each of the four takes at most 12 draws and at most 3000 triangles."
+      proof: "unit test: WILDTRAILS-T63 a Meadow animal stays cheap to draw"
+    - claim: "invariant:four-outlines any two Meadow animals still differ by a fifth or more in height, length or height to length."
+      proof: "unit test: WILDTRAILS-T63 the four Meadow animals still have four outlines"
+      kind: guard
+    - claim: "invariant:on-the-ground each of the four models still has its lowest point at y = 0."
+      proof: "unit test: WILDTRAILS-T63 the Meadow animals still stand on the ground"
+      kind: guard
+    - claim: "invariant:over-the-world every mesh of the four still draws at ENTITY_RENDER_ORDER with an opaque material."
+      proof: "unit test: WILDTRAILS-T63 the Meadow animals still draw over the world"
+      kind: guard
+    - claim: "invariant:catch-unchanged the four keep their size, catch rate, flee speed, detection radius, bait and activity window."
+      proof: "unit test: WILDTRAILS-T63 the Meadow animals catch as before"
+      kind: guard
+    - claim: "invariant:portrait-shares-model the journal portrait still draws the animal with buildAnimalModel, so it shows the same animal as the field."
+      proof: "unit test: WILDTRAILS-T63 the journal portrait still draws the same model as the field"
+      kind: guard
+    - claim: "The field and the journal get the four Meadow animals from the new builders."
+      proof: "grep: buildMeadowAnimal( in src/rendering/models/builders.ts"
+  rationale: |
+    The owner asked for this in note-eb78539480fdbe21 (2027-01-02): "The animals are simple shapes in one flat colour." Each
+    "should look like a real, appealing animal, not a few shapes", with "a proper head, eyes, ears or beak, legs and tail,
+    and two or three natural colours with markings". "Keep the different outlines they already have." "The pictures in the
+    journal should show the same new animals." "Start with the player and the animals of the Meadow, then go land by land."
+    What the player notices: the first animal they creep up to has bright eyes, a white belly and round pink ears, and the
+    journal shows that same mouse.
+    Reading taken: this task redraws the Meadow only. The fox and the badger of the note are examples from other lands.
+    Each later land gets its own task, and plan/roadmap.md now says so under "First".
+    Settled by lookup: who lives in the Meadow? -> fieldmouse, rabbit, quail and hedgehog (SPECIES, biome 'meadow', in
+    src/utils/constants.ts). The field mouse and the rabbit are out at every hour, the quail at dawn, the hedgehog at dusk.
+    Settled by lookup: how are they drawn? -> buildQuadruped, buildBird and buildHedgehog in
+    src/rendering/models/builders.ts: two colours each, no eyes, and depthTest false, so an eye would show through the head.
+    Settled by lookup: does the cost rise? -> no. Today a quadruped takes 10 draws and the hedgehog 22, because each spine
+    is its own mesh. Joined parts keep the new ones at 12 or fewer.
+    Settled by lookup: do the four differ by a fifth today? -> yes, worked out by hand from the builders. The closest two are
+    the quail and the hedgehog, about 0.27 apart in height to length.
+    Settled by lookup: is it already filed or decided? -> no. WILDTRAILS-T25 to T39 gave animals of other lands their
+    outlines with one body colour. None touches the Meadow, and none adds a face or markings.
+    Settled by lookup: which existing tests change? -> deer-outlines only (HARES holds the rabbit and wants
+    CylinderGeometry legs). cave-outlines pins `kind` and the draw order, ground-layers the draw order, and season-contrast
+    reads SPECIES colours and builds the robin. All three still pass.
+    Settled by lookup: does it move a stored picture? -> no. ?freeze=1 never runs the game, so no animal has appeared yet.
+    Settled by lookup: does it touch saved journals, catching or a "Not now" item? -> no. SPECIES is not edited.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Span (Rule 19): the coats, the shapes and the tests that measure them land together.
