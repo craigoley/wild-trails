@@ -504,3 +504,22 @@ export function wayToLand(world: World, from: BiomeId, x: number, y: number, to:
   const ax = x < r.lo ? r.lo : x > r.hi ? r.hi : x;
   return screenWay(ax - x, r.fixed - y);
 }
+
+/**
+ * Where to buy bait: the open land whose Field Supply hut the player should head for, and the way (0..7, see
+ * `screenWay`) to push the stick. The land is `from` when it has a hut, else the open land whose hut is nearest to
+ * (x, y) in a straight line and that an open route leads to. A hut in a locked land is never named. Null when no
+ * open land has a reachable hut. Called on a press, not every frame, so it may allocate.
+ */
+export function nearestHut(world: World, from: BiomeId, x: number, y: number): { land: BiomeId; way: number } | null {
+  const own = SUPPLY_POSTS.find((p) => p.biome === from && world.biomes[from].unlocked);
+  if (own) return { land: from, way: screenWay(own.x - x, own.y - y) };
+  const others = SUPPLY_POSTS.filter((p) => p.biome !== from && world.biomes[p.biome].unlocked).sort(
+    (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
+  );
+  for (const p of others) {
+    const way = wayToLand(world, from, x, y, p.biome);
+    if (way !== null) return { land: p.biome, way };
+  }
+  return null;
+}

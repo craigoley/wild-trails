@@ -3850,6 +3850,16 @@ export const BAIT = {
   noticeSec: 1.4,
 } as const;
 
+/** Where to buy more bait. Only the Field Supply hut sells it, so an empty bait says so, with the way in the words
+ *  of `TARGET_CHIP.ways`. The notice is one line on a phone: keep it at most 45 characters for every way. */
+export const BAIT_HELP = {
+  notice: (bait: BaitId, way: number): string => `Out of ${bait}. Bait hut: ${TARGET_CHIP.ways[way]}.`,
+  panel: (land: string, way: number): string =>
+    `Buy more at the Field Supply, the wooden hut in the ${land}. Go ${TARGET_CHIP.ways[way]}.`,
+  /** Longest notice text allowed, in characters. */
+  noticeMaxChars: 45,
+} as const;
+
 // ===========================================================================
 // Catch
 // ===========================================================================

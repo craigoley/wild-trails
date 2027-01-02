@@ -1602,6 +1602,15 @@ body.find-card-open .hud-bait-notice {
   text-align: center;
   color: #ffe2a6;
 }
+.bait-help {
+  max-width: 100%;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #b9c2a8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .bait-scroll {
   flex: 1 1 auto;
   min-height: 0;
