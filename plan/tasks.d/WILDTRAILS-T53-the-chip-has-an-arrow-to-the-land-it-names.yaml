@@ -1,0 +1,122 @@
+- id: WILDTRAILS-T53
+  title: "The chip has an arrow to the land it names"
+  repo: wild-trails
+  type: implement
+  status: queued
+  attempts: 0
+  origin: architect
+  verify: auto
+  risk: high # the pure rule, the chip, the frame loop, the style and their two tests must agree (Rule 19)
+  band_meaning: span
+  priority: 0.9
+  files:
+    - src/game/World.ts
+    - src/utils/constants.ts
+    - src/rendering/icons.ts
+    - src/rendering/TargetChip.ts
+    - src/main.ts
+    - src/style.css
+    - src/game/__tests__/world.test.ts
+    - src/rendering/__tests__/target-chip.test.ts
+  design: |
+    When the chip's mission is in another land, the chip names that land ("Any animal 0/4 / Woodland"). Nothing on the
+    screen says which way the land lies. The player sees about 8 world units up and down, a land is 40 units across, and
+    the game has no map. Add a small arrow to the chip that points the way the player has to push the stick.
+    1. src/game/World.ts, two pure, exported functions. src/game/ still never imports three.
+       - `screenWay(dx, dy): number`: turns a direction on the ground into one of eight ways on the screen, 0 to 7,
+         clockwise from "up" (0 up, 1 up and right, 2 right, ... 7 up and left). It is the reverse of the turn in
+         src/game/Player.ts: screenX = dx * cos(ISO_YAW) - dy * sin(ISO_YAW), screenY = dx * sin(ISO_YAW) +
+         dy * cos(ISO_YAW), with screenY growing downward. Do not flatten it for the camera's tilt: the arrow must be the
+         direction of the stick and the keys.
+       - `wayToLand(world, from, x, y, to): number | null`: the way from (x, y) in the land `from` toward the land `to`.
+         The route crosses open lands only and as few of them as possible (ties go by world.order). Two lands are joined
+         when both are open and sharedBorder gives them an edge, which is the same rule the player's own limits follow.
+         The arrow points to the nearest point of the first border on the route, kept about 2 units away from the
+         border's ends and about 2 units past it, so it still has a direction when the player stands on the border.
+         Return null when `to` is `from`, when `to` is locked, or when no open route leads there.
+       The frame loop calls wayToLand, so it must not allocate on every frame: keep the last route, and look it up again
+       only when `from`, `to` or the array world.unlockedRects (a new array after each unlock) is a different one.
+       Water is not part of the rule. A player walks round a river that they can see.
+    2. src/utils/constants.ts, in TARGET_CHIP: `ways`, the eight labels in the same order: 'up', 'up and right', 'right',
+       'down and right', 'down', 'down and left', 'left', 'up and left'.
+    3. src/rendering/icons.ts: ICON_WAY, an arrow that points up, drawn like the other icons. A text arrow is no good
+       here, because some phones draw it as a colored picture.
+    4. src/rendering/TargetChip.ts: update() gains a last, optional parameter `way: number | null = null`. With a way, put
+       `<span class="hud-target-way">` with ICON_WAY, turned by way * 45 degrees, to the right of the count, on the
+       count's own line. That space is empty today, so the chip gets no wider and the lines under it wrap as they do now.
+       The texts of `.hud-target-count` and `.hud-target-where` do not change. The aria-label gains "Go <label>. " after
+       the line about the land. Add `way` to the signature that guards the rebuild.
+    5. src/style.css: `.hud-target-way` is about 15px, in sun gold (#ffd166), and stands still.
+    6. src/main.ts, frame loop: when the where/when object that the chip is about to draw has a `where`, pass
+       `wayToLand(game.world, game.currentBiome, game.player.x, game.player.y, where)` to targetChip.update, else null.
+       Use the same object the chip draws. If a second kind of target feeds the chip by then (WILDTRAILS-T51 adds one),
+       its land gets the arrow too. This task works with or without T51.
+    7. Change no mission, pick, price, unlock rule, spawn or saved field.
+    Tests: the rule in a new describe block in src/game/__tests__/world.test.ts, the chip in
+    src/rendering/__tests__/target-chip.test.ts. Add no new test file. The chip is HTML, so none of the 17 stored canvas
+    pictures moves. Put a phone picture of the chip before and after in the pull request, taken just after the Woodland
+    opens.
+    INVARIANT no-arrow-here: when the chip names no land, it has no arrow and its aria-label tells the player to go nowhere.
+    INVARIANT locked-land-no-arrow: a mission chosen with Track in a land that is still locked gets no arrow.
+    INVARIANT chip-words-kept: with an arrow the chip still shows the same name, count and "Woodland · out at night" line.
+  acceptance:
+    - claim: "With the Woodland open, a player in the middle of the Meadow who pushes the stick the way the arrow points reaches the Woodland, and the same works for the Hedgerow and the Wetland."
+      proof: "unit test: WILDTRAILS-T53 a player who follows the arrow arrives in the land"
+    - claim: "From the Wetland to the Woodland, with the Highlands locked, the arrow points back to the Meadow and not straight across the closed land."
+      proof: "unit test: WILDTRAILS-T53 the arrow leads through open lands only"
+    - claim: "The chip draws one arrow, turned to the given way, and its aria-label says the same way in words."
+      proof: "unit test: WILDTRAILS-T53 the chip shows and says which way to go"
+    - claim: "When the way changes and nothing else does, the arrow turns."
+      proof: "unit test: WILDTRAILS-T53 the arrow turns as the player walks"
+    - claim: "The frame loop asks for the way to the land that the chip names."
+      proof: "grep: wayToLand( in src/main.ts"
+    - claim: "The arrow has its own style."
+      proof: "grep: hud-target-way in src/style.css"
+    - claim: "invariant:no-arrow-here a chip with no land to go to has no arrow and no \"Go\" in its aria-label."
+      proof: "unit test: WILDTRAILS-T53 a target in this land has no arrow"
+      kind: guard
+    - claim: "invariant:locked-land-no-arrow on a new world there is no way to any locked land."
+      proof: "unit test: WILDTRAILS-T53 a locked land has no arrow"
+      kind: guard
+    - claim: "invariant:chip-words-kept with an arrow the name, the count and the where-and-when line read as they do without one."
+      proof: "unit test: WILDTRAILS-T53 the chip keeps its words beside the arrow"
+      kind: guard
+  rationale: |
+    Improvement: the chip says "Woodland", and the player has no way to know where the Woodland is.
+    Roadmap goal 7 (decided), "Always a next step": "Without opening a panel, the player sees what to look for now and
+    where." (https://github.com/craigoley/wild-trails/blob/HEAD/plan/roadmap.md)
+    What the player notices: after the Meadow's missions, "New area unlocked: Woodland!" comes up, and the chip in the
+    corner now has a small gold arrow beside "0/4" that points down and left. They push the stick that way and arrive.
+    The same arrow helps with each later land, and on the long way back to the Meadow for a night or dawn mission.
+    Why it is needed: a land is 40 units across (WORLD.halfSize 20) and the camera shows 8 units up and down from its
+    center (CAMERA.viewSize, src/utils/constants.ts). So from the middle of the Meadow no other land is in view. The
+    amber wall that marks a closed border goes away when the land opens, and nothing takes its place.
+    The game's own words also point the wrong way on the screen. "A hedge-line runs south from the meadow" (the mission
+    Follow the Hedge), but the Hedgerow is at y -28 to -20, and the 45 degree camera draws that up and to the right.
+    Settled by lookup: is this the earliest decided goal with work left? -> it is the earliest with a gap that a phone
+    player meets in every round. Goal 7's other tasks are merged (WILDTRAILS-T20, T40, T41, T42, T45, T52) or open (T51).
+    Goal 2 has one small keyboard fault left: a key held while the window loses the focus stays down, because
+    src/input/Controls.ts listens for no blur. It is not filed now, because the roadmap asks for one or two tasks at a
+    time, the ones a player gains most from.
+    Settled by lookup: is it already filed or decided? -> no. A search of plan/, docs/ and src/ for arrow, compass, map,
+    signpost and waypoint finds no task, no ruling and no code. docs/worldwide-content-recon.md turns down a map screen
+    one must switch to, because it breaks the calm walk; an arrow on the chip keeps the walk.
+    Settled by lookup: does the chip name the next land once it opens? -> yes. With the Meadow's set done,
+    defaultTrackedMission (src/game/trackedTarget.ts) falls back to the first unfinished set mission, Into the Trees, and
+    targetWhereWhen (src/game/catchTarget.ts) gives its land, the Woodland.
+    Settled by lookup: why a route and not a straight line? -> the open lands form an L. clampToUnlocked
+    (src/game/World.ts) keeps the player out of the closed corner, so a straight arrow would lead into a wall.
+    Settled by lookup: can the chip name a locked land? -> yes, after Track on a mission of a later land. Then there is no
+    arrow, because there is no way in yet.
+    Settled by lookup: is an arrow too wide for the chip? -> no. It stands beside the count, and the chip's width is
+    limited already (WILDTRAILS-T16). Tests in catch-target.test.ts and hud-contrast.test.ts measure the name and the
+    where line, which do not move.
+    Settled by lookup: which existing tests change? -> none fails. They call targetChip.update without the new parameter.
+    The two listed test files only gain cases. e2e/validation.spec.ts taps the chip and reads nothing that changes.
+    Settled by lookup: does it touch a "Not now" item? -> no. It is display only, and nothing new is saved.
+    Settled by lookup: MASTER-PLAN.md, LEARNINGS.md and DECISIONS.md -> not present in this repository.
+    Not read in this run: open pull request #353 (WILDTRAILS-T51) itself. Its task record was read instead.
+    Span (Rule 19): one claim (the chip shows the way to the land it names) needs the rule, the chip and the frame loop
+    together, so risk high, band span.
+    Overlap: WILDTRAILS-T51 edits TargetChip.ts, main.ts, constants.ts and target-chip.test.ts too. Neither needs the
+    other, and both add to the same calls, so whichever lands second keeps both parts.
