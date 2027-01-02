@@ -84,10 +84,11 @@ import { StartScreen } from './rendering/StartScreen';
 import { restoreBaitCounts } from './game/Bait';
 import { evaluateCatch, reconcileResearchUnlocks, shouldCelebrateWin } from './game/Missions';
 import { WinScreen } from './rendering/WinScreen';
-import { unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked, wayToLand } from './game/World';
+import { unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked, wayToLand, nearestHut } from './game/World';
 import {
   SPECIES_ORDER,
   BAIT_DISPLAY,
+  BAIT_HELP,
   BIOMES,
   MAX_FRAME_DT,
   MISSION_ORDER,
@@ -687,7 +688,14 @@ function applyPanelTransitions(): void {
   if (controls.intent.baitPanelToggle) {
     controls.intent.baitPanelToggle = false;
     baitPanel.setOpen(!baitPanel.isOpen());
-    if (baitPanel.isOpen()) baitPanel.refresh(game.bait, baitUnlocked);
+    if (baitPanel.isOpen()) {
+      const hut = nearestHut(game.world, game.currentBiome, game.player.x, game.player.y);
+      baitPanel.refresh(
+        game.bait,
+        baitUnlocked,
+        hut ? BAIT_HELP.panel(game.world.biomes[hut.land].def.displayName, hut.way) : '',
+      );
+    }
   }
   // Mute toggle (K) — Atmosphere A1. Flips the master bus + remembers it (device setting,
   // separate from the save). Always available; instant.

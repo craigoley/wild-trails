@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld, unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked } from '../World';
+import { createWorld, unlockBiome, supplyPostAt, supplyExitPosition, clampToUnlocked, nearestHut } from '../World';
 import { createGameState, update } from '../GameState';
 import { ACTION_KEYS, createIntent } from '../Input';
 import { JOURNAL_SCHEMA_VERSION } from '../../state/Journal';
-import { SUPPLY_POSTS, BIOMES, HIDING_SPOTS, PLAYER, TRACKING } from '../../utils/constants';
+import { SUPPLY_POSTS, BIOMES, HIDING_SPOTS, PLAYER, TRACKING, TARGET_CHIP } from '../../utils/constants';
 
 const post = (biome: string) => SUPPLY_POSTS.find((p) => p.biome === biome)!;
 
@@ -101,5 +101,44 @@ describe('the #41 HUD shop entry is removed; no schema change', () => {
 
   it('no schema bump from THIS feature — the post + freeze are runtime state (the v7 bump is the research PR)', () => {
     expect(JOURNAL_SCHEMA_VERSION).toBe(7);
+  });
+});
+
+describe('WILDTRAILS-T54 the nearest hut is in this land or in an open one', () => {
+  it('in the Meadow at the start it is the Meadow hut, to the right', () => {
+    const w = createWorld();
+    const hut = nearestHut(w, 'meadow', 0, 0)!;
+    expect(hut.land).toBe('meadow');
+    expect(TARGET_CHIP.ways[hut.way]).toBe('right');
+  });
+
+  it('in the Hedgerow, which has no hut, it is a hut in an open land', () => {
+    const w = createWorld();
+    unlockBiome(w, 'hedgerow');
+    expect(SUPPLY_POSTS.some((p) => p.biome === 'hedgerow')).toBe(false);
+    const hut = nearestHut(w, 'hedgerow', 0, -24)!;
+    expect(hut.land).toBe('meadow');
+    expect(hut.way).toBeGreaterThanOrEqual(0);
+    expect(hut.way).toBeLessThan(8);
+  });
+
+  it('never names a hut in a locked land, wherever the player stands', () => {
+    const w = createWorld();
+    unlockBiome(w, 'hedgerow');
+    unlockBiome(w, 'copse');
+    // The Woodland hut is nearer to this spot than the Meadow's, but the Woodland is locked.
+    const hut = nearestHut(w, 'copse', 0, -60)!;
+    expect(w.biomes[hut.land].unlocked).toBe(true);
+    expect(hut.land).toBe('meadow');
+    for (const p of SUPPLY_POSTS) {
+      const h = nearestHut(w, 'meadow', p.x, p.y);
+      expect(h === null || w.biomes[h.land].unlocked).toBe(true);
+    }
+  });
+
+  it('is null when no open land has a hut to reach', () => {
+    const w = createWorld();
+    w.biomes.meadow.unlocked = false;
+    expect(nearestHut(w, 'meadow', 0, 0)).toBeNull();
   });
 });

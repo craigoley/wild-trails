@@ -79,3 +79,25 @@ describe('BaitPanel — by keyboard and screen reader', () => {
     expect(p.isOpen()).toBe(false);
   });
 });
+
+describe('WILDTRAILS-T54 the bait panel says where to buy more', () => {
+  it('shows the line above the rows, inside the scroll body', () => {
+    const p = new BaitPanel(document.body, vi.fn());
+    p.refresh(createBaitState(), () => true, 'Buy more at the Field Supply, the wooden hut in the Meadow. Go right.');
+    const help = document.querySelector('.bait-scroll > .bait-help') as HTMLElement;
+    expect(help.textContent).toContain('Field Supply');
+    expect(help.style.display).not.toBe('none');
+    const list = document.querySelector('.bait-scroll > .bait-select-list')!;
+    expect(help.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelectorAll('.bait-select-row').length).toBeGreaterThan(0);
+  });
+
+  it('shows no line without a text, and drops an old one', () => {
+    const p = new BaitPanel(document.body, vi.fn());
+    p.refresh(createBaitState(), () => true, 'Buy more here.');
+    p.refresh(createBaitState(), () => true);
+    const help = document.querySelector('.bait-help') as HTMLElement;
+    expect(help.textContent).toBe('');
+    expect(help.style.display).toBe('none');
+  });
+});
